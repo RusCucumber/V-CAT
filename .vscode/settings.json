@@ -5,7 +5,20 @@
             "source.organizeImports.ruff": "explicit"
         }
     },
+    "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+    "ruff.path": [
+        "${workspaceFolder}/.venv/bin/ruff"
+    ],
+    "ruff.configuration": "${workspaceFolder}/pyproject.toml",
+    "mypy-type-checker.path": [
+        "${workspaceFolder}/.venv/bin/mypy"
+    ],
+    "mypy-type-checker.args": [
+        "--config=${workspaceFolder}/pyproject.toml"
+    ],
+    "python.analysis.autoImportCompletions": true,
+    "python.analysis.completeFunctionParens": true,
     "python.analysis.extraPaths": [
-        "./src/***" // TODO: change path
+        "${workspaceFolder}/src/vsf_freq_counter/"
     ]
 }
