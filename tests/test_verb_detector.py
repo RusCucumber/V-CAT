@@ -3,10 +3,11 @@ from contextlib import nullcontext
 import numpy as np
 import pytest
 import spacy
-from spacy.tokens import Doc
+from spacy.tokens import Doc, Token
 
 from vsf_freq_counter.pipeline.vsf_constructor_modules.target_verb_detector import TargetVerbDetector
 
+Token.set_extension("dep_udv2_", default="")
 
 @pytest.mark.parametrize(("target_verb_list", "expectation"), [
     # 正常系
@@ -68,7 +69,7 @@ def test_is_verb(token_w_xpos, expectation):
 def token_w_dep(nlp, request):
     doc = Doc(nlp.vocab, words=["TOKEN"], spaces=[False])
     token = doc[0]
-    token.dep_ = request.param
+    token._.dep_udv2_ = request.param
 
     return token
 
@@ -124,7 +125,7 @@ def doc(nlp):
     lemma = ["I", "have", "to", "study", "math", "and", "have", "dinner", "."]
     for idx, token in enumerate(doc):
         token.tag_ = xpos[idx]
-        token.dep_ = dep[idx]
+        token._.dep_udv2_ = dep[idx]
         token.lemma_ = lemma[idx]
 
     return doc

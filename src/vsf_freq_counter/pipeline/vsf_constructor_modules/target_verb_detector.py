@@ -31,7 +31,7 @@ class TargetVerbDetector:
         return False
 
     def is_eligible_verb(self, token: Token) -> bool:
-        if token.dep_ in INELIGIBLE_DEPENDENCY_LIST:
+        if token._.dep_udv2_ in INELIGIBLE_DEPENDENCY_LIST:
             return False
 
         return True
