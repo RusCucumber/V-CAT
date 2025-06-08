@@ -2,14 +2,14 @@ from typing import Iterator, List
 
 from spacy.tokens import Token
 
-PUNCTUATION_DEP_TAG = ["punct"]
+PUNCTUATION_DEP_TAG = ["punct", "discourse"]
 
 class VerbDependentTokenIdentifier:
     def __init__(self):
         pass
 
     def is_punctuation(self, token: Token) -> bool:
-        if token.dep_ in PUNCTUATION_DEP_TAG:
+        if token._.dep_udv2_ in PUNCTUATION_DEP_TAG:
             return True
 
         return False

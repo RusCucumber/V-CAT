@@ -1,11 +1,12 @@
 import pytest
 import spacy
-from spacy.tokens import Doc
+from spacy.tokens import Doc, Token
 
 from vsf_freq_counter.pipeline.vsf_constructor_modules.verb_dependent_token_identifier import (
     VerbDependentTokenIdentifier,
 )
 
+Token.set_extension("dep_udv2_", default="")
 
 @pytest.fixture(scope="module")
 def nlp():
@@ -25,7 +26,7 @@ def doc(nlp):
     head = [3, 3, 1, 3, 3, 3, 5, 6, 6]
     for idx, token in enumerate(doc):
         token.tag_ = xpos[idx]
-        token.dep_ = dep[idx]
+        token._.dep_udv2_ = dep[idx]
         token.lemma_ = lemma[idx]
         token.head = doc[head[idx]]
 
