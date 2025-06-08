@@ -1,0 +1,45 @@
+from typing import Iterator, List
+
+from spacy.tokens import Token
+
+PUNCTUATION_DEP_TAG = ["punct"]
+
+class VerbDependentTokenIdentifier:
+    def __init__(self):
+        pass
+
+    def is_punctuation(self, token: Token) -> bool:
+        if token.dep_ in PUNCTUATION_DEP_TAG:
+            return True
+
+        return False
+
+    def identify_eligible_adjacent_tokens(self, adjacent_token_generator: Iterator) -> List[Token]:
+        adjacent_token_list = []
+        for adjacent_token in adjacent_token_generator:
+            if self.is_punctuation(adjacent_token):
+                continue
+
+            adjacent_token_list.append(adjacent_token)
+
+        return adjacent_token_list
+
+    def identify_verb_dependent_tokens(self, verb: Token) -> List[Token]:
+        adjacent_left_token_list = self.identify_eligible_adjacent_tokens(verb.lefts)
+        adjacent_right_token_list = self.identify_eligible_adjacent_tokens(verb.rights)
+
+        verb_depndent_token_list = adjacent_left_token_list + [verb] + adjacent_right_token_list
+
+        return verb_depndent_token_list
+
+    def identify_verb_dependent_tokens_from_list(self, verb_list: List[Token]) -> List[List[Token]]:
+        verb_depedent_tokens_list = []
+        for verb in verb_list:
+            verb_depndent_tokens = self.identify_verb_dependent_tokens(verb)
+            verb_depedent_tokens_list.append(verb_depndent_tokens)
+
+        return verb_depedent_tokens_list
+
+
+    def __call__(self, verb_list: List[Token]) -> List[List[Token]]:
+        return self.identify_verb_dependent_tokens_from_list(verb_list)
