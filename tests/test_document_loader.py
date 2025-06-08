@@ -1,0 +1,176 @@
+from pathlib import Path
+
+import pytest
+
+from vsf_freq_counter.pipeline.document_loader import DocumentLoader, InvalidExtensionError
+
+
+@pytest.fixture
+def max_length() -> int:
+    return 100
+
+@pytest.fixture
+def document_loader(max_length):
+    document_loader = DocumentLoader(max_length)
+
+    return document_loader
+
+def test_to_path(document_loader):
+    # 正常系
+    result = document_loader.to_path("data/raw/sample_1.txt")
+    assert isinstance(result, Path)
+
+    result = document_loader.to_path(Path("data/raw/sample_1.txt"))
+    assert isinstance(result, Path)
+
+    # 異常系
+    with pytest.raises(ValueError) as excinfo:
+        document_loader.to_path(0)
+        assert "is not str or os.PathLike object, but" in str(excinfo.value)
+
+    with pytest.raises(ValueError) as excinfo:
+        document_loader.to_path(0.1)
+        assert "is not str or os.PathLike object, but" in str(excinfo.value)
+
+    with pytest.raises(ValueError) as excinfo:
+        document_loader.to_path(b"data/raw/sample_1.txt")
+        assert "is not str or os.PathLike object, but" in str(excinfo.value)
+
+def test_check_is_exist(document_loader):
+    # 正常系
+    result = document_loader.check_is_exist(Path("data/raw/sample_1.txt"))
+    assert result is None
+
+    result = document_loader.check_is_exist(Path("data/raw/sample_2.txt"))
+    assert result is None
+
+    result = document_loader.check_is_exist(Path("data/raw/sample_3.tsv"))
+    assert result is None
+
+    # 異常系
+    with pytest.raises(FileNotFoundError) as excinfo:
+        document_loader.check_is_exist(Path("data/raw/sample_4.txt"))
+        assert "was not found." in str(excinfo.value)
+
+def test_check_is_txt_file(document_loader):
+    # 正常系
+    result = document_loader.check_is_txt_file(Path("data/raw/sample_1.txt"))
+    assert result is None
+
+    result = document_loader.check_is_txt_file(Path("data/raw/sample_2.txt"))
+    assert result is None
+
+    result = document_loader.check_is_txt_file(Path("data/raw/sample_4.txt"))
+    assert result is None
+
+    # 異常系
+    with pytest.raises(InvalidExtensionError) as excinfo:
+        document_loader.check_is_txt_file(Path("data/raw/sample_3.tsv"))
+        assert "is invalid extension. Use .txt file." in str(excinfo.value)
+
+@pytest.mark.parametrize(("sentence_raw", "expected"),[
+    ("He helps me solve this problem.", "He helps me solve this problem."),
+    ("He helps me solve this problem!", "He helps me solve this problem!"),
+    ("He helps me solve this problem?", "He helps me solve this problem?"),
+    ("I enjoy    reading books.", "I enjoy reading books."),
+    ("You stopped to drink coffee", "You stopped to drink coffee."),
+    ("I had to study math. ", "I had to study math."),
+    (" I live in Tokyo.", "I live in Tokyo."),
+])
+def test_clean_sentence(document_loader, sentence_raw, expected):
+    sentence_clean = document_loader.clean_sentence(sentence_raw)
+    assert sentence_clean == expected
+
+def test_doc_2_sentence_list(document_loader, mocker):
+    doc_str_raw = """He helps me solve this problem.
+    He helps me solve this problem!
+    He helps me solve this problem?
+
+    I enjoy    reading books.
+    You stopped to drink coffee
+    I had to study math. 
+
+     I live in Tokyo."""
+
+    expected = [
+        "THIS IS A FAKE SENTENCE.",
+        "THIS IS A FAKE SENTENCE.",
+        "THIS IS A FAKE SENTENCE.",
+        "THIS IS A FAKE SENTENCE.",
+        "THIS IS A FAKE SENTENCE.",
+        "THIS IS A FAKE SENTENCE.",
+        "THIS IS A FAKE SENTENCE.",
+    ]
+
+    fake_sentence_clean = "THIS IS A FAKE SENTENCE."
+
+    mock_clean_sentece = mocker.patch.object(DocumentLoader, "clean_sentence", return_value=fake_sentence_clean)
+
+    result = document_loader.doc_2_sentence_list(doc_str_raw)
+    assert result == expected
+    mock_clean_sentece.assert_called()
+
+def test_concat_sentences(document_loader):
+    sentence_list = [
+        "He helps me solve this problem.",
+        "He helps me solve this problem!",
+        "He helps me solve this problem?",
+        "I enjoy reading books.",
+        "You stopped to drink coffee.",
+        "I had to study math.",
+        "I live in Tokyo."
+    ]
+
+    expected = [
+        "He helps me solve this problem. He helps me solve this problem! He helps me solve this problem? ",
+        "I enjoy reading books. You stopped to drink coffee. I had to study math. I live in Tokyo. "
+    ]
+
+    result = document_loader.concat_sentences(sentence_list)
+    assert result == expected
+
+# 上記メソッドの統合テスト
+def test_load_document(document_loader):
+    expected = [
+        "He helps me solve this problem. He helps me solve this problem! He helps me solve this problem? ",
+        "I enjoy reading books. You stopped to drink coffee. They ask me to share documents. I live in Tokyo. ",
+        "He is a professor. I had to study math. We should sleep now. "
+    ]
+
+    # 正常系
+    doc_str_raw_1 = "data/raw/sample_1.txt"
+    result_1 = document_loader.load_document(doc_str_raw_1)
+    assert result_1 == expected
+
+    doc_str_raw_2 = Path("data/raw/sample_2.txt")
+    result_2 = document_loader.load_document(doc_str_raw_2)
+    assert result_2 == expected
+
+    # 異常系
+    ## 無効なパスが入力された場合
+    doc_str_raw_3 = 0
+    with pytest.raises(ValueError) as excinfo:
+        document_loader.load_document(doc_str_raw_3)
+        assert "is not str or os.PathLike object, but" in str(excinfo.value)
+
+    doc_str_raw_4 = 0.1
+    with pytest.raises(ValueError) as excinfo:
+        document_loader.load_document(doc_str_raw_4)
+        assert "is not str or os.PathLike object, but" in str(excinfo.value)
+
+    doc_str_raw_5 = b"/data/raw/sample_1.txt"
+    with pytest.raises(ValueError) as excinfo:
+        document_loader.load_document(doc_str_raw_5)
+        assert "is not str or os.PathLike object, but" in str(excinfo.value)
+
+    ## 存在しないパスが入力された場合
+    doc_str_raw_6 = Path("data/raw/sample_4.txt")
+    with pytest.raises(FileNotFoundError) as excinfo:
+        document_loader.load_document(doc_str_raw_6)
+        assert "was not found." in str(excinfo.value)
+
+    ## txt ファイル以外が入力された場合
+    doc_str_raw_6 = Path("data/raw/sample_3.tsv")
+    with pytest.raises(InvalidExtensionError) as excinfo:
+        document_loader.load_document(doc_str_raw_6)
+        assert "is invalid extension. Use .txt file." in str(excinfo.value)
