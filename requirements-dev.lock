@@ -15,6 +15,8 @@ annotated-types==0.7.0
 anyio==4.9.0
     # via httpx
     # via jupyter-server
+appnope==0.1.4
+    # via ipykernel
 argon2-cffi==25.1.0
     # via jupyter-server
 argon2-cffi-bindings==21.2.0
@@ -57,8 +59,6 @@ comm==0.2.2
 confection==0.1.5
     # via thinc
     # via weasel
-cupy-cuda12x==12.3.0
-    # via spacy
 curated-tokenizers==0.0.9
     # via spacy-curated-transformers
 curated-transformers==0.1.1
@@ -79,8 +79,6 @@ executing==2.2.0
     # via stack-data
 fastjsonschema==2.21.1
     # via nbformat
-fastrlock==0.8.3
-    # via cupy-cuda12x
 filelock==3.18.0
     # via torch
 fqdn==1.5.1
@@ -199,43 +197,8 @@ notebook-shim==0.2.4
     # via jupyterlab
 numpy==1.26.4
     # via blis
-    # via cupy-cuda12x
     # via spacy
     # via thinc
-nvidia-cublas-cu12==12.6.4.1
-    # via nvidia-cudnn-cu12
-    # via nvidia-cusolver-cu12
-    # via torch
-nvidia-cuda-cupti-cu12==12.6.80
-    # via torch
-nvidia-cuda-nvrtc-cu12==12.6.77
-    # via torch
-nvidia-cuda-runtime-cu12==12.6.77
-    # via torch
-nvidia-cudnn-cu12==9.5.1.17
-    # via torch
-nvidia-cufft-cu12==11.3.0.4
-    # via torch
-nvidia-cufile-cu12==1.11.1.6
-    # via torch
-nvidia-curand-cu12==10.3.7.77
-    # via torch
-nvidia-cusolver-cu12==11.7.1.2
-    # via torch
-nvidia-cusparse-cu12==12.5.4.2
-    # via nvidia-cusolver-cu12
-    # via torch
-nvidia-cusparselt-cu12==0.6.3
-    # via torch
-nvidia-nccl-cu12==2.26.2
-    # via torch
-nvidia-nvjitlink-cu12==12.6.85
-    # via nvidia-cufft-cu12
-    # via nvidia-cusolver-cu12
-    # via nvidia-cusparse-cu12
-    # via torch
-nvidia-nvtx-cu12==12.6.77
-    # via torch
 overrides==7.7.0
     # via jupyter-server
 packaging==25.0
@@ -334,7 +297,6 @@ setuptools==80.9.0
     # via spacy
     # via thinc
     # via torch
-    # via triton
 shellingham==1.5.4
     # via typer
 six==1.17.0
@@ -394,8 +356,6 @@ traitlets==5.14.3
     # via nbclient
     # via nbconvert
     # via nbformat
-triton==3.3.1
-    # via torch
 typer==0.16.0
     # via spacy
     # via weasel
