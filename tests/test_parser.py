@@ -2,22 +2,22 @@ import pytest
 import spacy
 from spacy.tokens import Doc
 
-from vsf_freq_counter.pipeline.vsf_constructor_modules.parser import Parser, map_spacy_trf_depparse_2_udv2
+from vsf_freq_counter.pipeline.vsf_constructor_modules.parser import (
+    Parser,
+    map_spacy_en_ud_L1_combined_trf_depparse_2_udv2,
+)
 
 
 @pytest.fixture
 def udv2_dep_list():
     dep_list = [
-        "ROOT", "acl", "xcomp", "advcl", "advmod",
-        "oblagent", "amod", "appos", "cop", "aux",
-        "auxpass", "case", "cc", "ccomp", "compound",
-        "conj", "csubj", "csubjpass", "iobj", "dep",
-        "det", "obj", "expl", "discourse", "mark",
-        "discourse", "advmod", "nmod", "nmodtmod", "nsubj",
-        "nsubjpass", "nummod", "obj", "parataxis", "pcomp",
-        "nmod", "nmodposs", "ccpreconj", "det", "case",
-        "compoundprt", "punct", "advmod", "aclrelcl", "xcomp"
+        "ROOT", "acl", "acl:relcl", "advcl", "advcl:relcl", "advmod", "amod", "appos", "aux", "aux:pass",
+        "case", "cc", "cc:preconj", "ccomp", "compound", "compound:prt", "conj", "cop", "csubj", "dep",
+        "det", "det:predet", "discourse", "dislocated", "expl", "fixed", "flat", "goeswith", "iobj", "list",
+        "mark", "nmod", "nmod:npmod", "nmod:poss", "nmod:tmod", "nsubj", "nsubj:outer", "nsubj:pass", "nummod", "obj",
+        "obl", "obl:agent", "obl:npmod", "obl:tmod", "orphan", "parataxis", "punct", "reparandum", "vocative", "xcomp"
     ]
+
     return dep_list
 
 @pytest.fixture(scope="module")
@@ -38,54 +38,22 @@ def token(parser, request):
     return doc[0]
 
 @pytest.mark.parametrize(("token", "expectation"), [
-    ("ROOT", "ROOT"),
-    ("acl", "acl"),
-    ("acomp", "xcomp"),
-    ("advcl", "advcl"),
-    ("advmod", "advmod"),
-    ("agent", "oblagent"),
-    ("amod", "amod"),
-    ("appos", "appos"),
-    ("attr", "cop"),
-    ("aux", "aux"),
-    ("auxpass", "auxpass"),
-    ("case", "case"),
-    ("cc", "cc"),
-    ("ccomp", "ccomp"),
-    ("compound", "compound"),
-    ("conj", "conj"),
-    ("csubj", "csubj"),
-    ("csubjpass", "csubjpass"),
-    ("dative", "iobj"),
-    ("dep", "dep"),
-    ("det", "det"),
-    ("dobj", "obj"),
-    ("expl", "expl"),
-    ("intj", "discourse"),
-    ("mark", "mark"),
-    ("meta", "discourse"),
-    ("neg", "advmod"),
-    ("nmod", "nmod"),
-    ("npadvmod", "nmodtmod"),
-    ("nsubj", "nsubj"),
-    ("nsubjpass", "nsubjpass"),
-    ("nummod", "nummod"),
-    ("oprd", "obj"),
-    ("parataxis", "parataxis"),
-    ("pcomp", "pcomp"),
-    ("pobj", "nmod"),
-    ("poss", "nmodposs"),
-    ("preconj", "ccpreconj"),
-    ("predet", "det"),
-    ("prep", "case"),
-    ("prt", "compoundprt"),
-    ("punct", "punct"),
-    ("quantmod", "advmod"),
-    ("relcl", "aclrelcl"),
-    ("xcomp", "xcomp")
+    ("ROOT", "ROOT"), ("acl", "acl"), ("acl:relcl", "acl:relcl"), ("advcl", "advcl"),
+    ("advcl:relcl", "advcl:relcl"), ("advmod", "advmod"), ("amod", "amod"), ("appos", "appos"),
+    ("aux", "aux"), ("aux:pass", "aux:pass"), ("case", "case"), ("cc", "cc"),
+    ("cc:preconj", "cc:preconj"), ("ccomp", "ccomp"), ("compound", "compound"), ("compound:prt", "compound:prt"),
+    ("conj", "conj"), ("cop", "cop"), ("csubj", "csubj"), ("dep", "dep"),
+    ("det", "det"), ("det:predet", "det:predet"), ("discourse", "discourse"), ("dislocated", "dislocated"),
+    ("expl", "expl"), ("fixed", "fixed"), ("flat", "flat"), ("goeswith", "goeswith"),
+    ("iobj", "iobj"), ("list", "list"), ("mark", "mark"), ("nmod", "nmod"),
+    ("nmod:npmod", "nmod:npmod"), ("nmod:poss", "nmod:poss"), ("nmod:tmod", "nmod:tmod"), ("nsubj", "nsubj"),
+    ("nsubj:outer", "nsubj:outer"), ("nsubj:pass", "nsubj:pass"), ("nummod", "nummod"), ("obj", "obj"),
+    ("obl", "obl"), ("obl:agent", "obl:agent"), ("obl:npmod", "obl:npmod"), ("obl:tmod", "obl:tmod"),
+    ("orphan", "orphan"), ("parataxis", "parataxis"), ("punct", "punct"), ("reparandum", "reparandum"),
+    ("vocative", "vocative"), ("xcomp", "xcomp")
 ], indirect=["token"])
-def test_map_spacy_trf_depparse_2_udv2(token, expectation):
-    result = map_spacy_trf_depparse_2_udv2(token)
+def test_map_spacy_en_ud_L1_combined_trf_depparse_2_udv2(token, expectation):
+    result = map_spacy_en_ud_L1_combined_trf_depparse_2_udv2(token)
 
     print(f"\nspacy-trf:{token.dep_}")
     print(f"UD v2:    {result}")
@@ -93,51 +61,19 @@ def test_map_spacy_trf_depparse_2_udv2(token, expectation):
     assert result == expectation
 
 @pytest.mark.parametrize(("doc_", "expectation"), [
-    ("ROOT", "ROOT"),
-    ("acl", "acl"),
-    ("acomp", "xcomp"),
-    ("advcl", "advcl"),
-    ("advmod", "advmod"),
-    ("agent", "oblagent"),
-    ("amod", "amod"),
-    ("appos", "appos"),
-    ("attr", "cop"),
-    ("aux", "aux"),
-    ("auxpass", "auxpass"),
-    ("case", "case"),
-    ("cc", "cc"),
-    ("ccomp", "ccomp"),
-    ("compound", "compound"),
-    ("conj", "conj"),
-    ("csubj", "csubj"),
-    ("csubjpass", "csubjpass"),
-    ("dative", "iobj"),
-    ("dep", "dep"),
-    ("det", "det"),
-    ("dobj", "obj"),
-    ("expl", "expl"),
-    ("intj", "discourse"),
-    ("mark", "mark"),
-    ("meta", "discourse"),
-    ("neg", "advmod"),
-    ("nmod", "nmod"),
-    ("npadvmod", "nmodtmod"),
-    ("nsubj", "nsubj"),
-    ("nsubjpass", "nsubjpass"),
-    ("nummod", "nummod"),
-    ("oprd", "obj"),
-    ("parataxis", "parataxis"),
-    ("pcomp", "pcomp"),
-    ("pobj", "nmod"),
-    ("poss", "nmodposs"),
-    ("preconj", "ccpreconj"),
-    ("predet", "det"),
-    ("prep", "case"),
-    ("prt", "compoundprt"),
-    ("punct", "punct"),
-    ("quantmod", "advmod"),
-    ("relcl", "aclrelcl"),
-    ("xcomp", "xcomp")
+    ("ROOT", "ROOT"), ("acl", "acl"), ("acl:relcl", "acl:relcl"), ("advcl", "advcl"),
+    ("advcl:relcl", "advcl:relcl"), ("advmod", "advmod"), ("amod", "amod"), ("appos", "appos"),
+    ("aux", "aux"), ("aux:pass", "aux:pass"), ("case", "case"), ("cc", "cc"),
+    ("cc:preconj", "cc:preconj"), ("ccomp", "ccomp"), ("compound", "compound"), ("compound:prt", "compound:prt"),
+    ("conj", "conj"), ("cop", "cop"), ("csubj", "csubj"), ("dep", "dep"),
+    ("det", "det"), ("det:predet", "det:predet"), ("discourse", "discourse"), ("dislocated", "dislocated"),
+    ("expl", "expl"), ("fixed", "fixed"), ("flat", "flat"), ("goeswith", "goeswith"),
+    ("iobj", "iobj"), ("list", "list"), ("mark", "mark"), ("nmod", "nmod"),
+    ("nmod:npmod", "nmod:npmod"), ("nmod:poss", "nmod:poss"), ("nmod:tmod", "nmod:tmod"), ("nsubj", "nsubj"),
+    ("nsubj:outer", "nsubj:outer"), ("nsubj:pass", "nsubj:pass"), ("nummod", "nummod"), ("obj", "obj"),
+    ("obl", "obl"), ("obl:agent", "obl:agent"), ("obl:npmod", "obl:npmod"), ("obl:tmod", "obl:tmod"),
+    ("orphan", "orphan"), ("parataxis", "parataxis"), ("punct", "punct"), ("reparandum", "reparandum"),
+    ("vocative", "vocative"), ("xcomp", "xcomp")
 ], indirect=["doc_"])
 def test_token_set_extension(mocker, parser, doc_, expectation):
     mocker.patch.object(spacy.language.Language, "__call__", return_value=doc_)
