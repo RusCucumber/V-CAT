@@ -6,9 +6,11 @@ authors = [
     { name = "Ryuki", email = "rmatsuur@andrew.cmu.edu" }
 ]
 dependencies = [
-    "spacy>=3.8.7",
-    "en-core-web-trf @ https://github.com/explosion/spacy-models/releases/download/en_core_web_trf-3.8.0/en_core_web_trf-3.8.0-py3-none-any.whl",
+    "spacy<3.6.0",
+    "en-core-web-trf @ https://github.com/explosion/spacy-models/releases/download/en_core_web_trf-3.5.0/en_core_web_trf-3.5.0-py3-none-any.whl",
     "jupyterlab>=4.4.3",
+    "numpy==1.26.4",
+    "en-ud-l1-combined-trf @ https://huggingface.co/RusCucumber/en_ud_L1_combined_trf/resolve/main/en_ud_L1_combined_trf-1.0.2-py3-none-any.whl",
 ]
 readme = "README.md"
 requires-python = ">= 3.8"
@@ -29,6 +31,7 @@ dev-dependencies = [
     "mypy>=1.16.0",
     "pytest>=8.4.0",
     "pytest-mock>=3.14.1",
+    "spacy-huggingface-hub>=0.0.10",
 ]
 
 [tool.hatch.metadata]
@@ -38,7 +41,7 @@ allow-direct-references = true
 packages = ["src/vsf_freq_counter"]
 
 [tool.ruff]
-target-version = "py312"
+target-version = "py311"
 line-length = 119
 exclude = [".mypy_cache"]
  
@@ -47,5 +50,5 @@ select = ["E", "W", "F", "I", "C90"]
 ignore = ["E203"]
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.11"
 ignore_missing_imports = true
