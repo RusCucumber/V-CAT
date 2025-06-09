@@ -10,7 +10,7 @@ Token.set_extension("dep_udv2_", default="")
 
 @pytest.fixture(scope="module")
 def nlp():
-    return spacy.load("en_core_web_trf")
+    return spacy.load("en_ud_L1_combined_trf")
 
 @pytest.fixture
 def doc(nlp):
