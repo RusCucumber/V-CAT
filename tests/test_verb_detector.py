@@ -7,7 +7,7 @@ from spacy.tokens import Doc, Token
 
 from vsf_freq_counter.pipeline.vsf_constructor_modules.target_verb_detector import TargetVerbDetector
 
-Token.set_extension("dep_udv2_", default="")
+Token.set_extension("dep_udv2_", default="", force=True)
 
 @pytest.mark.parametrize(("target_verb_list", "expectation"), [
     # 正常系
@@ -40,7 +40,7 @@ def test_init_target_verb_detector(target_verb_list, expectation):
 
 @pytest.fixture(scope="module")
 def nlp():
-    return spacy.load("en_core_web_trf")
+    return spacy.load("en_ud_L1_combined_trf")
 
 @pytest.fixture
 def token_w_xpos(nlp, request):
@@ -76,9 +76,9 @@ def token_w_dep(nlp, request):
 @pytest.mark.parametrize(("token_w_dep", "expectation"), [
     # 対象外の動詞
     pytest.param("aux", False, id="false_case(aux)"),
-    pytest.param("auxpass", False, id="false_case(auxpass)"),
+    pytest.param("aux:pass", False, id="false_case(aux:pass)"),
     pytest.param("nsubj", False, id="false_case(nsubj)"),
-    pytest.param("nsubjpass", False, id="false_case(nsubjpass)"),
+    pytest.param("nsubj:pass", False, id="false_case(nsubj:pass)"),
     pytest.param("iobj", False, id="false_case(iobj)"),
     pytest.param("iobj", False, id="false_case(iobj)"),
     # 対象の動詞

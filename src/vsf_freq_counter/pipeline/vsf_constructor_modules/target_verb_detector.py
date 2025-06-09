@@ -3,7 +3,7 @@ from typing import Iterable, List, Optional
 from spacy.tokens import Doc, Token
 
 VERB_XPOS_LIST = ["VB", "VBD", "VBG", "VBN", "VBP", "VBZ"]
-INELIGIBLE_DEPENDENCY_LIST = ["aux", "auxpass", "nsubj", "nsubjpass", "iobj", "amod"]
+INELIGIBLE_DEPENDENCY_LIST = ["aux", "aux:pass", "nsubj", "nsubj:pass", "iobj", "amod"]
 
 class TargetVerbDetector:
     def __init__(self, target_verb_list: Optional[Iterable[str]] =None):
