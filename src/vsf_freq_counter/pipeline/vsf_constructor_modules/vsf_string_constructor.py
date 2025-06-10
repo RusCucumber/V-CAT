@@ -79,7 +79,11 @@ class VSFStringConstructor:
         受け取ったトークンの依存関係ラベルが auxiliary の場合に True を返す
         """
 
-        return True
+        # modal という依存関係は UD v2 には存在しないが，TAASSC に基づいて検証する
+        target_dep = ["aux", "aux:pass", "modal"]
+        target_pos = [token.tag_]
+
+        return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
 
     # ncomp の判定
     def is_dep_ncomp(self, token: Token) -> bool:
