@@ -60,7 +60,7 @@ def test_classify_verb_or_copula(nlp, vsf_string_constructor):
     assert vsf_string_constructor.classify_verb_or_copula(verb) == "v"
 
     ### vcop を返す場合 ###
-    verb.dep_ = "vcop"
+    verb.dep_ = "cop"
     assert vsf_string_constructor.classify_verb_or_copula(verb) == "vcop"
 
 # TODO: merge 後に mocker で type check を True にする

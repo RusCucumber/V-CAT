@@ -41,8 +41,10 @@ class VSFStringConstructor:
         - output: verb_type (str) ... v or vcop
         受け取った動詞 verb に cop(xxxx, verb) という依存関係があるか解析し，ある場合に vcop ない場合に v を返す
         """
+        if verb.dep_ == "cop":
+            return "vcop"
 
-        return ""
+        return "v"
 
     # あるトークンが，特定の依存関係と品詞を満たすかテストする
     def test_dependency_and_pos(self, token: Token, target_dep: Collection[str], target_pos: Collection[str]) -> bool:
