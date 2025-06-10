@@ -29,7 +29,7 @@ def test_validate_iterable_of_str(value, expectation):
         if excinfo is not None:
             # 例外処理の検証
             print(str(excinfo.value))
-            assert "value must be an Iterable[str]" in str(excinfo.value)
+            assert "value must be Iterable[str]" in str(excinfo.value)
             return
 
         # 正常系
