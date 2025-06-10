@@ -1,4 +1,3 @@
-from contextlib import nullcontext
 
 import numpy as np
 import pytest
@@ -9,34 +8,79 @@ from vsf_freq_counter.pipeline.vsf_constructor_modules.target_verb_detector impo
 
 Token.set_extension("dep_udv2_", default="", force=True)
 
-@pytest.mark.parametrize(("target_verb_list", "expectation"), [
-    # 正常系
-    (None, nullcontext()),
-    (["help", "stop", "share"], nullcontext()), # list
-    ({"help", "stop", "share"}, nullcontext()), # set
-    (("help", "stop", "share"), nullcontext()), # tuple
-    ({"help": 0, "stop": 1, "share": 2}, nullcontext()), # dict w/ str keys
-    (np.array(["help", "stop", "share"]), nullcontext()), # np.ndarray
-    # 異常系
-    (0, pytest.raises(TypeError)), # non-Iterable object
-    ("help, stop, share", pytest.raises(TypeError)), # str
-    ({0: "help", 1: "stop", 2: "share"}, pytest.raises(TypeError)), # dict w/ str values
-    (["help", 0, "stop", "share"], pytest.raises(TypeError)), # list of the mix of str & others
-])
-def test_init_target_verb_detector(target_verb_list, expectation):
-    # 正常系
-    with expectation as excinfo:
-        target_verb_detector = TargetVerbDetector(target_verb_list)
+default_verb_xpos_list = ["VB", "VBD", "VBG", "VBN", "VBP", "VBZ"]
+default_ineligible_dependency_list = ["aux", "aux:pass", "nsubj", "nsubj:pass", "iobj", "amod"]
+default_target_verb_list = None
 
-        if excinfo is None: # 例外処理が発生していない場合
-            if target_verb_list is None: # target verb list がない場合
-                assert target_verb_detector.target_verb_list is None
-            elif isinstance(target_verb_list, np.ndarray):
-                assert np.array_equal(target_verb_detector.target_verb_list, target_verb_list) # type: ignore
-            else:
-                assert target_verb_detector.target_verb_list == target_verb_list
-        else:
-            assert "target_verb_list must be an Iterable oject of str" in str(excinfo.value)
+@pytest.mark.parametrize("verb_xpos_list", [
+    pytest.param(default_verb_xpos_list, id="verb_xpos_list=default"),
+    pytest.param(["TEST"], id="verb_xpos_list=list[str]"),
+    pytest.param({"TEST"}, id="verb_xpos_list=set[str]"),
+    pytest.param(("TEST", "TEST"), id="verb_xpos_list=tuple[str]"),
+    pytest.param({"TEST": 0}, id="verb_xpos_list=dict[str, int]"),
+    pytest.param(np.array(["TEST"]), id="verb_xpos_list=np.ndarray[str]")
+])
+@pytest.mark.parametrize("ineligible_dependency_list", [
+    pytest.param(default_ineligible_dependency_list, id="ineligible_dependency_list=default"),
+    pytest.param(["TEST"], id="ineligible_dependency_list=list[str]"),
+    pytest.param({"TEST"}, id="ineligible_dependency_list=set[str]"),
+    pytest.param(("TEST", "TEST"), id="ineligible_dependency_list=tuple[str]"),
+    pytest.param({"TEST": 0}, id="ineligible_dependency_list=dict[str, int]"),
+    pytest.param(np.array(["TEST"]), id="ineligible_dependency_list=np.ndarray[str]")
+])
+@pytest.mark.parametrize("target_verb_list", [
+    pytest.param(default_target_verb_list, id="target_verb_list=default"),
+    pytest.param(["TEST"], id="target_verb_list=list[str]"),
+    pytest.param({"TEST"}, id="target_verb_list=set[str]"),
+    pytest.param(("TEST", "TEST"), id="target_verb_list=tuple[str]"),
+    pytest.param({"TEST": 0}, id="target_verb_list=dict[str, int]"),
+    pytest.param(np.array(["TEST"]), id="target_verb_list=np.ndarray[str]")
+])
+def test_init_target_verb_detector_valid_case(verb_xpos_list, ineligible_dependency_list, target_verb_list):
+    print(f"verb_xpos_list = {verb_xpos_list}")
+    print(f"ineligible_dependency_list = {ineligible_dependency_list}")
+    print(f"target_verb_list = {target_verb_list}")
+
+    target_verb_detector = TargetVerbDetector(verb_xpos_list, ineligible_dependency_list, target_verb_list)
+
+    assert all(a == b for a, b in zip(verb_xpos_list, target_verb_detector.verb_xpos_list))
+    assert all(a == b for a, b in zip(ineligible_dependency_list, target_verb_detector.ineligible_dependency_list))
+
+    if target_verb_list is None:
+        assert target_verb_detector.target_verb_list is None
+        return
+
+    assert all(a == b for a, b in zip(target_verb_list, target_verb_detector.target_verb_list)) # type: ignore
+
+
+@pytest.mark.parametrize(("verb_xpos_list"), [
+    pytest.param(0, id="verb_xpos_list=int"),
+    pytest.param("TEST", id="verb_xpos_list=str"),
+    pytest.param(None, id="verb_xpos_list=None"),
+    pytest.param([0, 1], id="verb_xpos_list=Iterable[int]"),
+    pytest.param(["TEST", 0], id="verb_xpos_list=Iterable[Any]"),
+])
+@pytest.mark.parametrize(("ineligible_dependency_list"), [
+    pytest.param(0, id="ineligible_dependency_list=int"),
+    pytest.param("TEST", id="ineligible_dependency_list=str"),
+    pytest.param(None, id="ineligible_dependency_list=None"),
+    pytest.param([0, 1], id="ineligible_dependency_list=Iterable[int]"),
+    pytest.param(["TEST", 0], id="ineligible_dependency_list=Iterable[Any]"),
+])
+@pytest.mark.parametrize(("target_verb_list"), [
+    pytest.param(0, id="target_verb_list=int"),
+    pytest.param("TEST", id="target_verb_list=str"),
+    pytest.param([0, 1], id="target_verb_list=Iterable[int]"),
+    pytest.param(["TEST", 0], id="target_verb_list=Iterable[Any]"),
+])
+def test_init_target_verb_detector_invalid_case(verb_xpos_list, ineligible_dependency_list, target_verb_list):
+    print(f"verb_xpos_list = {verb_xpos_list}")
+    print(f"ineligible_dependency_list = {ineligible_dependency_list}")
+    print(f"target_verb_list = {target_verb_list}")
+
+    with pytest.raises(TypeError) as excinfo:
+        TargetVerbDetector(verb_xpos_list, ineligible_dependency_list, target_verb_list)
+        assert "value must be Iterable[str]" in str(excinfo.value)
 
 @pytest.fixture(scope="module")
 def nlp():
@@ -69,7 +113,7 @@ def test_is_verb(token_w_xpos, expectation):
 def token_w_dep(nlp, request):
     doc = Doc(nlp.vocab, words=["TOKEN"], spaces=[False])
     token = doc[0]
-    token._.dep_udv2_ = request.param
+    token.dep_ = request.param
 
     return token
 
@@ -125,7 +169,7 @@ def doc(nlp):
     lemma = ["I", "have", "to", "study", "math", "and", "have", "dinner", "."]
     for idx, token in enumerate(doc):
         token.tag_ = xpos[idx]
-        token._.dep_udv2_ = dep[idx]
+        token.dep_ = dep[idx]
         token.lemma_ = lemma[idx]
 
     return doc
@@ -167,5 +211,5 @@ def test_integrated_detect_verbs(doc, target_verb_list, expectation):
     for idx in expectation:
         verb_list_true.append(doc[idx])
 
-    target_verb_detector = TargetVerbDetector(target_verb_list)
+    target_verb_detector = TargetVerbDetector(target_verb_list=target_verb_list)
     assert target_verb_detector(doc) == verb_list_true
