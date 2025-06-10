@@ -46,8 +46,13 @@ class VSFStringConstructor:
 
         return "v"
 
-    # あるトークンが，特定の依存関係と品詞を満たすかテストする
-    def test_dependency_and_pos(self, token: Token, target_dep: Collection[str], target_pos: Collection[str]) -> bool:
+    # あるトークンが，特定の依存関係と品詞を満たすか判定する
+    def does_token_satisfy_dependency_and_pos_condition(
+            self,
+            token: Token,
+            target_dep: Collection[str],
+            target_pos: Collection[str]
+    ) -> bool:
         """
         - input:
             token (Token) ... トークン
@@ -56,6 +61,11 @@ class VSFStringConstructor:
         - output: bool
         受け取ったトークンの依存関係ラベルを target_dep と target_pos に応じて検証する
         """
+        if token.dep_ not in target_dep:
+            return False
+
+        if token.tag_ not in target_pos:
+            return False
 
         return True
 

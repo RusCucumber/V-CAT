@@ -73,13 +73,20 @@ def test_classify_verb_or_copula(nlp, vsf_string_constructor):
     pytest.param(["nsubj"], ["PRP"], ("nsubj", "NN"), False, id="[False case 5] token.dep_=nsubj, token.tag_=NN"),
     pytest.param(["nsubj"], ["PRP"], ("xcomp", "NN"), False, id="[False case 6] token.dep_=xcomp, token.tag_=NN"),
 ])
-def test_dependency_and_pos(mocker, nlp, vsf_string_constructor, target_dep, target_pos, token_tag, expectation):
+def test_does_token_satisfy_dependency_and_pos_condition(
+    nlp,
+    vsf_string_constructor,
+    target_dep,
+    target_pos,
+    token_tag,
+    expectation
+):
     doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[True])
     token = doc[0]
     token.dep_ = token_tag[0]
     token.tag_ = token_tag[1]
 
-    result = vsf_string_constructor.test_dependency_and_pos(token, target_dep, target_pos)
+    result = vsf_string_constructor.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
     assert result == expectation
 
 @pytest.mark.parametrize("dep_", ["xcomp", "ccomp"])
