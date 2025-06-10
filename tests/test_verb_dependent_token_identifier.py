@@ -61,7 +61,7 @@ def test_init_verb_dependent_token_identifier(punct_dep_list, expectation):
             assert verb_dependent_token_identifier.punct_dep_list == punct_dep_list
             return
 
-        assert "value must be Iterable[str]" in str(excinfo.value)
+        assert "value must be Collection[str]" in str(excinfo.value)
 
 
 @pytest.fixture

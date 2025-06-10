@@ -1,37 +1,37 @@
-from collections.abc import Iterable
+from collections.abc import Collection
 from typing import Optional
 
 from spacy.tokens import Doc, Token
 
-from vsf_freq_counter.common.type_checker import validate_iterable_of_str
+from vsf_freq_counter.common.type_checker import validate_collection_of_str
 
 
 class TargetVerbDetector:
     def __init__(
             self,
-            verb_xpos_list: Iterable[str] =["VB", "VBD", "VBG", "VBN", "VBP", "VBZ"],
-            ineligible_dependency_list: Iterable[str] =["aux", "aux:pass", "nsubj", "nsubj:pass", "iobj", "amod"],
-            target_verb_list: Optional[Iterable[str]] =None
+            verb_xpos_list: Collection[str] =["VB", "VBD", "VBG", "VBN", "VBP", "VBZ"],
+            ineligible_dependency_list: Collection[str] =["aux", "aux:pass", "nsubj", "nsubj:pass", "iobj", "amod"],
+            target_verb_list: Optional[Collection[str]] =None
         ):
-        self._verb_xpos_list = validate_iterable_of_str(verb_xpos_list)
-        self._ineligible_dependency_list = validate_iterable_of_str(ineligible_dependency_list)
+        self._verb_xpos_list = validate_collection_of_str(verb_xpos_list)
+        self._ineligible_dependency_list = validate_collection_of_str(ineligible_dependency_list)
 
         if target_verb_list is None:
             self._target_verb_list = None
             return
 
-        self._target_verb_list = validate_iterable_of_str(target_verb_list)
+        self._target_verb_list = validate_collection_of_str(target_verb_list)
 
     @property
-    def verb_xpos_list(self) -> Iterable[str]:
+    def verb_xpos_list(self) -> Collection[str]:
         return self._verb_xpos_list
 
     @property
-    def ineligible_dependency_list(self) -> Iterable[str]:
+    def ineligible_dependency_list(self) -> Collection[str]:
         return self._ineligible_dependency_list
 
     @property
-    def target_verb_list(self) -> Iterable[str]|None:
+    def target_verb_list(self) -> Collection[str]|None:
         return self._target_verb_list
 
     def is_verb(self, token: Token) -> bool:

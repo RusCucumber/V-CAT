@@ -57,21 +57,21 @@ def test_init_target_verb_detector_valid_case(verb_xpos_list, ineligible_depende
     pytest.param(0, id="verb_xpos_list=int"),
     pytest.param("TEST", id="verb_xpos_list=str"),
     pytest.param(None, id="verb_xpos_list=None"),
-    pytest.param([0, 1], id="verb_xpos_list=Iterable[int]"),
-    pytest.param(["TEST", 0], id="verb_xpos_list=Iterable[Any]"),
+    pytest.param([0, 1], id="verb_xpos_list=Collection[int]"),
+    pytest.param(["TEST", 0], id="verb_xpos_list=Collection[Any]"),
 ])
 @pytest.mark.parametrize(("ineligible_dependency_list"), [
     pytest.param(0, id="ineligible_dependency_list=int"),
     pytest.param("TEST", id="ineligible_dependency_list=str"),
     pytest.param(None, id="ineligible_dependency_list=None"),
-    pytest.param([0, 1], id="ineligible_dependency_list=Iterable[int]"),
-    pytest.param(["TEST", 0], id="ineligible_dependency_list=Iterable[Any]"),
+    pytest.param([0, 1], id="ineligible_dependency_list=Collection[int]"),
+    pytest.param(["TEST", 0], id="ineligible_dependency_list=Collection[Any]"),
 ])
 @pytest.mark.parametrize(("target_verb_list"), [
     pytest.param(0, id="target_verb_list=int"),
     pytest.param("TEST", id="target_verb_list=str"),
-    pytest.param([0, 1], id="target_verb_list=Iterable[int]"),
-    pytest.param(["TEST", 0], id="target_verb_list=Iterable[Any]"),
+    pytest.param([0, 1], id="target_verb_list=Collection[int]"),
+    pytest.param(["TEST", 0], id="target_verb_list=Collection[Any]"),
 ])
 def test_init_target_verb_detector_invalid_case(verb_xpos_list, ineligible_dependency_list, target_verb_list):
     print(f"verb_xpos_list = {verb_xpos_list}")
@@ -80,7 +80,7 @@ def test_init_target_verb_detector_invalid_case(verb_xpos_list, ineligible_depen
 
     with pytest.raises(TypeError) as excinfo:
         TargetVerbDetector(verb_xpos_list, ineligible_dependency_list, target_verb_list)
-        assert "value must be Iterable[str]" in str(excinfo.value)
+        assert "value must be Collection[str]" in str(excinfo.value)
 
 @pytest.fixture(scope="module")
 def nlp():

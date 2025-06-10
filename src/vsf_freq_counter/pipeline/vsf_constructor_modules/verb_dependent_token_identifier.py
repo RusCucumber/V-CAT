@@ -1,16 +1,16 @@
-from collections.abc import Iterable, Iterator
+from collections.abc import Collection, Iterator
 
 from spacy.tokens import Token
 
-from vsf_freq_counter.common.type_checker import validate_iterable_of_str
+from vsf_freq_counter.common.type_checker import validate_collection_of_str
 
 
 class VerbDependentTokenIdentifier:
-    def __init__(self, punct_dep_list: Iterable[str] =["punct", "discourse"]):
-        self._punct_dep_list = validate_iterable_of_str(punct_dep_list)
+    def __init__(self, punct_dep_list: Collection[str] =["punct", "discourse"]):
+        self._punct_dep_list = validate_collection_of_str(punct_dep_list)
 
     @property
-    def punct_dep_list(self) -> Iterable[str]:
+    def punct_dep_list(self) -> Collection[str]:
         return self._punct_dep_list
 
     def is_punctuation(self, token: Token) -> bool:

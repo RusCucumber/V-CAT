@@ -3,7 +3,7 @@ from contextlib import nullcontext
 import numpy as np
 import pytest
 
-from vsf_freq_counter.common.type_checker import validate_iterable_of_str
+from vsf_freq_counter.common.type_checker import validate_collection_of_str
 
 
 @pytest.mark.parametrize(("value", "expectation"), [
@@ -23,22 +23,24 @@ from vsf_freq_counter.common.type_checker import validate_iterable_of_str
 ])
 def test_validate_iterable_of_str(value, expectation):
     with expectation as excinfo:
-        result = validate_iterable_of_str(value)
-
-        # 異常系
-        if excinfo is not None:
-            # 例外処理の検証
-            print(str(excinfo.value))
-            assert "value must be Iterable[str]" in str(excinfo.value)
-            return
+        result = validate_collection_of_str(value)
 
         # 正常系
-        print(result)
+        if excinfo is None:
+            print(result)
 
-        # np.ndarray の場合
-        if isinstance(value, np.ndarray):
-            assert np.array_equal(result, value) # type: ignore
+            # np.ndarray の場合
+            if isinstance(value, np.ndarray):
+                assert np.array_equal(result, value) # type: ignore
+                return
+
+            # それ以外
+            assert result == value
             return
 
-        # それ以外
-        assert result == value
+        # 異常系
+        # 例外処理の検証
+        print("invalid")
+        print(str(excinfo.value))
+        assert "value must be Collection[str]" in str(excinfo.value)
+        return
