@@ -1,12 +1,13 @@
+from contextlib import nullcontext
+
 import pytest
 import spacy
-from spacy.tokens import Doc, Token
+from spacy.tokens import Doc
 
 from vsf_freq_counter.pipeline.vsf_constructor_modules.verb_dependent_token_identifier import (
     VerbDependentTokenIdentifier,
 )
 
-Token.set_extension("dep_udv2_", default="")
 
 @pytest.fixture(scope="module")
 def nlp():
@@ -26,7 +27,7 @@ def doc(nlp):
     head = [3, 3, 1, 3, 3, 3, 5, 6, 6]
     for idx, token in enumerate(doc):
         token.tag_ = xpos[idx]
-        token._.dep_udv2_ = dep[idx]
+        token.dep_ = dep[idx]
         token.lemma_ = lemma[idx]
         token.head = doc[head[idx]]
 
@@ -42,7 +43,28 @@ def token(nlp):
 
     return doc[0]
 
-@pytest.fixture(scope="module")
+@pytest.mark.parametrize(("punct_dep_list", "expectation"), [
+    pytest.param("default", nullcontext(), id="default"),
+    pytest.param(["TEST"], nullcontext(), id="custom"),
+    pytest.param(None, pytest.raises(TypeError), id="invalid"),
+])
+def test_init_verb_dependent_token_identifier(punct_dep_list, expectation):
+    with expectation as excinfo:
+        if punct_dep_list == "default":
+            verb_dependent_token_identifier = VerbDependentTokenIdentifier()
+            assert verb_dependent_token_identifier.punct_dep_list == ['punct', 'discourse']
+            return
+
+        verb_dependent_token_identifier = VerbDependentTokenIdentifier(punct_dep_list)
+
+        if excinfo is None:
+            assert verb_dependent_token_identifier.punct_dep_list == punct_dep_list
+            return
+
+        assert "value must be Iterable[str]" in str(excinfo.value)
+
+
+@pytest.fixture
 def verb_dependent_token_identifier():
     return VerbDependentTokenIdentifier()
 

@@ -1,20 +1,25 @@
-from typing import Iterator, List
+from collections.abc import Iterable, Iterator
 
 from spacy.tokens import Token
 
-PUNCTUATION_DEP_TAG = ["punct", "discourse"]
+from vsf_freq_counter.common.type_checker import validate_iterable_of_str
+
 
 class VerbDependentTokenIdentifier:
-    def __init__(self):
-        pass
+    def __init__(self, punct_dep_list: Iterable[str] =["punct", "discourse"]):
+        self._punct_dep_list = validate_iterable_of_str(punct_dep_list)
+
+    @property
+    def punct_dep_list(self) -> Iterable[str]:
+        return self._punct_dep_list
 
     def is_punctuation(self, token: Token) -> bool:
-        if token._.dep_udv2_ in PUNCTUATION_DEP_TAG:
+        if token.dep_ in self.punct_dep_list:
             return True
 
         return False
 
-    def identify_eligible_adjacent_tokens(self, adjacent_token_generator: Iterator) -> List[Token]:
+    def identify_eligible_adjacent_tokens(self, adjacent_token_generator: Iterator) -> list[Token]:
         adjacent_token_list = []
         for adjacent_token in adjacent_token_generator:
             if self.is_punctuation(adjacent_token):
@@ -24,7 +29,7 @@ class VerbDependentTokenIdentifier:
 
         return adjacent_token_list
 
-    def identify_verb_dependent_tokens(self, verb: Token) -> List[Token]:
+    def identify_verb_dependent_tokens(self, verb: Token) -> list[Token]:
         adjacent_left_token_list = self.identify_eligible_adjacent_tokens(verb.lefts)
         adjacent_right_token_list = self.identify_eligible_adjacent_tokens(verb.rights)
 
@@ -32,7 +37,7 @@ class VerbDependentTokenIdentifier:
 
         return verb_depndent_token_list
 
-    def identify_verb_dependent_tokens_from_list(self, verb_list: List[Token]) -> List[List[Token]]:
+    def identify_verb_dependent_tokens_from_list(self, verb_list: list[Token]) -> list[list[Token]]:
         verb_depedent_tokens_list = []
         for verb in verb_list:
             verb_depndent_tokens = self.identify_verb_dependent_tokens(verb)
@@ -41,5 +46,5 @@ class VerbDependentTokenIdentifier:
         return verb_depedent_tokens_list
 
 
-    def __call__(self, verb_list: List[Token]) -> List[List[Token]]:
+    def __call__(self, verb_list: list[Token]) -> list[list[Token]]:
         return self.identify_verb_dependent_tokens_from_list(verb_list)
