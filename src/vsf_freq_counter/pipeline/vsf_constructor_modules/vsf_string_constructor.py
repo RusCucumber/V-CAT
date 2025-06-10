@@ -93,7 +93,10 @@ class VSFStringConstructor:
         受け取ったトークンの依存関係ラベルが xcomp か ccomp で，かつトークンの品詞が名詞の場合のみに True を返す
         """
 
-        return True
+        target_dep = ["xcomp", "ccomp"]
+        target_pos = ["NN", "NNP", "NNPS", "NNS", "PRP", "PRP$", "CD", "DT"]
+
+        return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
 
     # 補語が動詞かの判定
     # MEMO: test_dependency_and_pos のtarget_depにxcomp,ccomp，target_posに動詞で実装可能

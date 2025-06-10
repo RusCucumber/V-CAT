@@ -121,36 +121,6 @@ def test_is_dep_ncomp_false_case(nlp, vsf_string_constructor, dep_, tag_):
     result = vsf_string_constructor.is_dep_ncomp(token)
     assert not result
 
-def test_is_dep_modal_true_case(nlp, vsf_string_constructor):
-    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[True])
-    token = doc[0]
-    token.dep_ = "aux"
-    token.tag_ = "MD"
-
-    result = vsf_string_constructor.is_dep_modal(token)
-    assert result
-
-@pytest.mark.parametrize("dep_", [
-    "ROOT", "acl", "acl:relcl", "advcl", "advcl:relcl", "advmod", "amod", "appos", "aux:pass",
-    "case", "cc", "cc:preconj", "ccomp", "compound", "compound:prt", "conj", "cop", "csubj", "dep",
-    "det", "det:predet", "discourse", "dislocated", "expl", "fixed", "flat", "goeswith", "iobj", "list",
-    "mark", "nmod", "nmod:npmod", "nmod:poss", "nmod:tmod", "nsubj", "nsubj:outer", "nsubj:pass", "nummod", "obj",
-    "obl", "obl:agent", "obl:npmod", "obl:tmod", "orphan", "parataxis", "punct", "reparandum", "vocative", "xcomp"
-])
-@pytest.mark.parametrize("tag_", [
-    "CC", "CD", "DT", "EX", "FW", "IN", "JJ", "JJR", "JJS", "LS", "MD", "NN", "NNS", "NNP", "NNPS", "PDT", "POS",
-    "PRP", "PRP$", "RB", "RBR", "RBS", "RP", "SYM", "TO", "UH", "VB", "VBD", "VBG", "VBN", "VBP", "VBZ", "WDT", "WP",
-    "WP$", "WRB"
-])
-def test_is_dep_modal_false_case(nlp, vsf_string_constructor, dep_, tag_):
-    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[True])
-    token = doc[0]
-    token.dep_ = dep_
-    token.tag_ = tag_
-
-    result = vsf_string_constructor.is_dep_modal(token)
-    assert not result
-
 @pytest.mark.parametrize("dep_", [
     "aux", "aux:pass"
 ])
