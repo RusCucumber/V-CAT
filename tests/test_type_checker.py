@@ -1,0 +1,44 @@
+from contextlib import nullcontext
+
+import numpy as np
+import pytest
+
+from vsf_freq_counter.common.type_checker import validate_iterable_of_str
+
+
+@pytest.mark.parametrize(("value", "expectation"), [
+    # 正常系
+    pytest.param(["help", "stop", "share"], nullcontext(), id="list[str]"), # list
+    pytest.param({"help", "stop", "share"}, nullcontext(), id="set[str]"), # set
+    pytest.param(("help", "stop", "share"), nullcontext(), id="tuple[str]"), # tuple
+    pytest.param({"help": 0, "stop": 1, "share": 2}, nullcontext(), id="dict[str, Any]"), # dict w/ str keys
+    pytest.param(np.array(["help", "stop", "share"]), nullcontext(), id="np.ndarray[str]"), # np.ndarray
+    pytest.param([], nullcontext(), id="empty list"),
+    # 異常系
+    pytest.param(0, pytest.raises(TypeError), id="int"), # non-Iterable object
+    pytest.param(None, pytest.raises(TypeError), id="None"),
+    pytest.param("help, stop, share", pytest.raises(TypeError), id="str"), # str
+    pytest.param({0: "help", 1: "stop", 2: "share"}, pytest.raises(TypeError), id="dict[int, str]"),
+    pytest.param(["help", 0, "stop", "share"], pytest.raises(TypeError), id="list[Any]"),
+])
+def test_validate_iterable_of_str(value, expectation):
+    with expectation as excinfo:
+        result = validate_iterable_of_str(value)
+
+        # 異常系
+        if excinfo is not None:
+            # 例外処理の検証
+            print(str(excinfo.value))
+            assert "value must be an Iterable[str]" in str(excinfo.value)
+            return
+
+        # 正常系
+        print(result)
+
+        # np.ndarray の場合
+        if isinstance(value, np.ndarray):
+            assert np.array_equal(result, value) # type: ignore
+            return
+
+        # それ以外
+        assert result == value
