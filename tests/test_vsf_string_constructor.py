@@ -587,20 +587,23 @@ def construct_vsf_string_inputs_3(nlp):
 
 @pytest.mark.parametrize(("list_pattern"), [
     [0, 0, 0], [0, 0, 1], [0, 0, 2], [0, 0, 3],
-    [0, 1, 0], [0, 1, 1], [0, 1, 2], [0, 1, 3],
-    [0, 2, 0], [0, 2, 1], [0, 2, 2], [0, 2, 3],
-    [0, 3, 0], [0, 3, 1], [0, 3, 2], [0, 3, 3],
+               [0, 1, 1], [0, 1, 2], [0, 1, 3],
+               [0, 2, 1], [0, 2, 2], [0, 2, 3],
+               [0, 3, 1], [0, 3, 2], [0, 3, 3],
 
                [1, 1, 1], [1, 1, 2], [1, 1, 3],
-                          [1, 2, 2], [1, 2, 3],
-                                     [1, 3, 3],
+               [1, 2, 1], [1, 2, 2], [1, 2, 3],
+               [1, 3, 1], [1, 3, 2], [1, 3, 3],
 
-                          [2, 2, 2], [2, 2, 3],
-                                     [2, 3, 3],
+               [2, 1, 1], [2, 1, 2], [2, 1, 3],
+               [2, 2, 1], [2, 2, 2], [2, 2, 3],
+               [2, 3, 1], [2, 3, 2], [2, 3, 3],
 
-                                     [3, 3, 3]
+               [3, 1, 1], [3, 1, 2], [3, 1, 3],
+               [3, 2, 1], [3, 2, 2], [3, 2, 3],
+               [3, 3, 1], [3, 3, 2], [3, 3, 3]
 ])
-def test_construct_vsf_string_from_list(
+def test_construct_vsf_string_from_list_valid_case(
     mocker,
     vsf_string_constructor,
     construct_vsf_string_inputs_1,
@@ -640,3 +643,57 @@ def test_construct_vsf_string_from_list(
     result = vsf_string_constructor.construct_vsf_string_from_list(verb_list, verb_dependent_tokens_list)
     print(f"result = {result}")
     assert result == expectation
+
+@pytest.mark.parametrize(("list_pattern"), [
+    [1, 1], [1, 2], [1, 3],
+    [2, 1], [2, 2], [2, 3],
+    [3, 1], [3, 2], [3, 3]
+])
+@pytest.mark.parametrize(("shorter"), [
+    ("verb_list"),
+    ("verb_dependent_tokens_list"),
+])
+def test_construct_vsf_string_from_list_invalid_case(
+    mocker,
+    vsf_string_constructor,
+    construct_vsf_string_inputs_1,
+    construct_vsf_string_inputs_2,
+    construct_vsf_string_inputs_3,
+    list_pattern,
+    shorter,
+):
+    mocker.patch.object(VSFStringConstructor, "construct_vsf_string", return_value="VSF")
+
+    verb_list = []
+    verb_dependent_tokens_list = []
+    for key in list_pattern:
+        if key == 0:
+            continue
+        if key == 1:
+            verb, verb_dependent_tokens = construct_vsf_string_inputs_1
+            verb_list.append(verb)
+            verb_dependent_tokens_list.append((verb_dependent_tokens))
+            continue
+        if key == 2:
+            verb, verb_dependent_tokens = construct_vsf_string_inputs_2
+            verb_list.append(verb)
+            verb_dependent_tokens_list.append((verb_dependent_tokens))
+            continue
+        if key == 3:
+            verb, verb_dependent_tokens = construct_vsf_string_inputs_3
+            verb_list.append(verb)
+            verb_dependent_tokens_list.append((verb_dependent_tokens))
+            continue
+
+    if shorter == "verb_list":
+        verb_list.pop()
+    elif shorter == "verb_dependent_tokens_list":
+        verb_dependent_tokens_list.pop()
+
+    print(f"verb_list = {verb_list}")
+    print(f"verb_dependent_tokens_list = {verb_dependent_tokens_list}")
+
+    with pytest.raises(ValueError) as excinfo:
+        result = vsf_string_constructor.construct_vsf_string_from_list(verb_list, verb_dependent_tokens_list)
+        print(result)
+        assert "Lengths must be same." in str(excinfo.value)

@@ -2,6 +2,8 @@ from collections.abc import Collection
 
 from spacy.tokens import Token
 
+from vsf_freq_counter.common.value_checker import validate_all_lengths_same
+
 
 class VSFStringConstructor:
     def __init__(self):
@@ -173,6 +175,7 @@ class VSFStringConstructor:
         return ""
 
     # VSF文字列の構築
+    # TODO: verb と verb_dependent_token_list の組み合わせが妥当か検証する処理を追加
     # MEMO: verb_depedent_token_list をループで回して，verb と一致する場合のみ，諸々の処理をスキップするようにすれば良さそう
     # MEMO: ineligible verb の場合，None を返す
     def construct_vsf_string(self, verb: Token, verb_dependent_token_list: list[Token]) -> str|None:
@@ -235,6 +238,8 @@ class VSFStringConstructor:
             verb_dependent_tokens_list (list[list[Token]]) ... 動詞とその動詞と隣接するトークンのリストのリスト
         - output: vsf_string_list (list[str]) ... VSF文字列のリスト
         """
+        validate_all_lengths_same(verb_list, verb_dependent_tokens_list)
+
         vsf_string_list = []
         for verb, verb_dependent_tokens in zip(verb_list, verb_dependent_tokens_list):
             vsf_string = self.construct_vsf_string(verb, verb_dependent_tokens)
