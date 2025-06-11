@@ -128,15 +128,16 @@ class VSFStringConstructor:
         return False
 
     # 動名詞判定
-    # MEMO: タグが VBG
     def is_gerund(self, verb: Token) -> bool:
         """
         - input: verb (Token) ... 動詞
         - output: bool
         動詞が動名詞（-ing形) の場合に True を返す
         """
+        if verb.tag_ == "VBG":
+            return True
 
-        return True
+        return False
 
     # 過去分詞判定
     # MEMO: タグが VBN
