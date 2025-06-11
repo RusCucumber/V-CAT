@@ -204,6 +204,9 @@ class VSFStringConstructor:
         vsf文字列を構築する
         """
 
+        # 入力値の validation
+        self.validate_verb_and_verb_dependent_token_list_pair(verb, verb_dependent_token_list)
+
         # vsf構築の条件を満たすか検証
         if not self.is_eligible_for_vsf_construction(verb_dependent_token_list):
             return None

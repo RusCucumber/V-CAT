@@ -413,6 +413,50 @@ def construct_vsf_string_inputs(nlp, request):
     ],
     indirect=["construct_vsf_string_inputs"]
 )
+@pytest.mark.parametrize(("is_eligible_for_vsf_construction_res"), [True, False])
+@pytest.mark.parametrize(("classify_verb_or_copula_res"), ["v", "vcop"])
+@pytest.mark.parametrize(("is_auxiliary_token_res"), [True, False])
+@pytest.mark.parametrize(("is_dep_ncomp_res"), [True, False])
+@pytest.mark.parametrize(("is_complement_verb_res"), [True, False])
+@pytest.mark.parametrize(("classify_verb_form_res"), ["", "to-inf", "-ing", "-ed"])
+def test_vsf_string_constructor_case_0(
+    mocker,
+    vsf_string_constructor,
+    construct_vsf_string_inputs,
+    is_eligible_for_vsf_construction_res,
+    classify_verb_or_copula_res,
+    is_auxiliary_token_res,
+    is_dep_ncomp_res,
+    is_complement_verb_res,
+    classify_verb_form_res
+):
+    mocker.patch.object(
+        VSFStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", side_effect=ValueError
+    )
+    mocker.patch.object(
+        VSFStringConstructor, "is_eligible_for_vsf_construction", return_value=is_eligible_for_vsf_construction_res
+    )
+    mocker.patch.object(VSFStringConstructor, "classify_verb_or_copula", return_value=classify_verb_or_copula_res)
+    mocker.patch.object(VSFStringConstructor, "is_auxiliary_token", return_value=is_auxiliary_token_res)
+    mocker.patch.object(VSFStringConstructor, "is_dep_ncomp", return_value=is_dep_ncomp_res)
+    mocker.patch.object(VSFStringConstructor, "is_complement_verb", return_value=is_complement_verb_res)
+    mocker.patch.object(VSFStringConstructor, "classify_verb_form", return_value=classify_verb_form_res)
+
+    verb, verb_dependent_token_list = construct_vsf_string_inputs
+
+    with pytest.raises(ValueError):
+        vsf_string_constructor.construct_vsf_string(verb, verb_dependent_token_list)
+
+
+@pytest.mark.parametrize(
+    ("construct_vsf_string_inputs"),
+    [
+        "v, [v]",
+        "v, [v, t]",
+        "v, [t, v]"
+    ],
+    indirect=["construct_vsf_string_inputs"]
+)
 @pytest.mark.parametrize(("classify_verb_or_copula_res"), ["v", "vcop"])
 @pytest.mark.parametrize(("is_auxiliary_token_res"), [True, False])
 @pytest.mark.parametrize(("is_dep_ncomp_res"), [True, False])
@@ -428,6 +472,9 @@ def test_vsf_string_constructor_case_1(
     is_complement_verb_res,
     classify_verb_form_res
 ):
+    mocker.patch.object(
+        VSFStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
+    )
     mocker.patch.object(VSFStringConstructor, "is_eligible_for_vsf_construction", return_value=False)
     mocker.patch.object(VSFStringConstructor, "classify_verb_or_copula", return_value=classify_verb_or_copula_res)
     mocker.patch.object(VSFStringConstructor, "is_auxiliary_token", return_value=is_auxiliary_token_res)
@@ -463,6 +510,9 @@ def test_vsf_string_constructor_case_2(
     is_complement_verb_res,
     classify_verb_form_res
 ):
+    mocker.patch.object(
+        VSFStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
+    )
     # is_eligible_for_vsf_construction=False のときの動作は，case 1 で検証
     mocker.patch.object(VSFStringConstructor, "is_eligible_for_vsf_construction", return_value=True)
     mocker.patch.object(VSFStringConstructor, "classify_verb_or_copula", return_value=classify_verb_or_copula_res)
@@ -501,6 +551,9 @@ def test_vsf_string_constructor_case_3(
     is_complement_verb_res,
     classify_verb_form_res
 ):
+    mocker.patch.object(
+        VSFStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
+    )
     # is_eligible_for_vsf_construction=False のときの動作は，case 1 で検証
     mocker.patch.object(VSFStringConstructor, "is_eligible_for_vsf_construction", return_value=True)
     mocker.patch.object(VSFStringConstructor, "classify_verb_or_copula", return_value=classify_verb_or_copula_res)
@@ -538,6 +591,9 @@ def test_vsf_string_constructor_case_4(
     classify_verb_or_copula_res,
     classify_verb_form_res
 ):
+    mocker.patch.object(
+        VSFStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
+    )
     # is_eligible_for_vsf_construction=False のときの動作は，case 1 で検証
     mocker.patch.object(VSFStringConstructor, "is_eligible_for_vsf_construction", return_value=True)
     mocker.patch.object(VSFStringConstructor, "classify_verb_or_copula", return_value=classify_verb_or_copula_res)
@@ -576,6 +632,9 @@ def test_vsf_string_constructor_case_5(
     classify_verb_or_copula_res,
     classify_verb_form_res
 ):
+    mocker.patch.object(
+        VSFStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
+    )
     # is_eligible_for_vsf_construction=False のときの動作は，case 1 で検証
     mocker.patch.object(VSFStringConstructor, "is_eligible_for_vsf_construction", return_value=True)
     mocker.patch.object(VSFStringConstructor, "classify_verb_or_copula", return_value=classify_verb_or_copula_res)
