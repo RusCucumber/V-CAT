@@ -140,15 +140,16 @@ class VSFStringConstructor:
         return False
 
     # 過去分詞判定
-    # MEMO: タグが VBN
     def is_past_participle(self, verb: Token) -> bool:
         """
         - input: verb (Token) ... 動詞
         - output: bool
         動詞がが過去分詞 (-ed) の場合に True を返す
         """
+        if verb.tag_ == "VBN":
+            return True
 
-        return True
+        return False
 
     # 動詞の活用判定
     def classify_verb_form(self, verb: Token) -> str:
