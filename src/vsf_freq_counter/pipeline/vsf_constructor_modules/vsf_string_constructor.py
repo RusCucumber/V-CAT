@@ -121,6 +121,9 @@ class VSFStringConstructor:
         if verb.tag_ != "VB":
             return False
 
+        # TODO: copular verb の場合は verb.lefts に to が含まれない
+        #       verb の head にアクセスし，その head の lefts に "TO" が含まれるか
+        #       検証する必要あり！
         for left_token in verb.lefts:
             if left_token.tag_ == "TO":
                 return True
@@ -172,7 +175,7 @@ class VSFStringConstructor:
     # VSF文字列の構築
     # MEMO: verb_depedent_token_list をループで回して，verb と一致する場合のみ，諸々の処理をスキップするようにすれば良さそう
     # MEMO: ineligible verb の場合，None を返す
-    def construct_vsf_string(self, verb: Token, verb_dependent_token_list: Token) -> str|None:
+    def construct_vsf_string(self, verb: Token, verb_dependent_token_list: list[Token]) -> str|None:
         """
         - input:
             verb (Token) ... 動詞
@@ -181,7 +184,44 @@ class VSFStringConstructor:
         vsf文字列を構築する
         """
 
-        return ""
+        # vsf構築の条件を満たすか検証
+        if not self.is_eligible_for_vsf_construction(verb_dependent_token_list):
+            return None
+
+        vsf_label_list = []
+        complement_verb_tag = ""
+        for token in verb_dependent_token_list:
+            # vsf構築対象の動詞への処理
+            if token == verb:
+                vsf_label = self.classify_verb_or_copula(verb)
+                vsf_label_list.append(vsf_label)
+                continue
+
+            # 「vsf構築対象の動詞」の隣接トークンへの処理
+            if self.is_auxiliary_token(token):
+                continue
+            if self.is_dep_ncomp(token):
+                vsf_label_list.append("ncomp")
+                continue
+
+            vsf_label_list.append(token.dep_)
+            if self.is_complement_verb(token):
+                # TODO: 現状の実装だと，目的語と補語の両方が動詞のvsfに対応できない
+                # MEMO: 例) "I consider eating apples to make us happy."
+                #       理論的に，上記の文は 2つの「動詞-xcomp->動詞句」依存関係がある
+                #       1. consider-xcomp[-ing]->eating
+                #       2. consider-xcomp[-to-inf]->make
+                #       現状の実装では，上記の例の場合，後に現れる[-to-inf]がタグ付けされる
+                # MEMO: ただ，en_ud_L1_combined_trf では "to make us happy" を "eating applese" の
+                #       副詞節とみなす傾向にある．そのため，動詞に2つの動詞句が補語として自動アノテーションされる
+                #       ケースは少ないかもしれない
+                complement_verb_tag = self.classify_verb_form(token)
+
+        vsf_string = "-".join(vsf_label_list)
+        if complement_verb_tag != "":
+            vsf_string += f"[{complement_verb_tag}]"
+
+        return vsf_string
 
     # VSF文字列の構築（リスト版）
     def construct_vsf_string_from_list(

@@ -545,14 +545,14 @@ def test_vsf_string_constructor_case_5(
     mocker.patch.object(VSFStringConstructor, "is_auxiliary_token", return_value=False)
     # is_dep_ncomp=True のときの動作は，case 3 で検証
     mocker.patch.object(VSFStringConstructor, "is_dep_ncomp", return_value=False)
-    # is_complement_verb=True のときの動作は，case 4 で検証
-    mocker.patch.object(VSFStringConstructor, "is_complement_verb", return_value=False)
+    # is_complement_verb=False のときの動作は，case 4 で検証
+    mocker.patch.object(VSFStringConstructor, "is_complement_verb", return_value=True)
     mocker.patch.object(VSFStringConstructor, "classify_verb_form", return_value=classify_verb_form_res)
 
     verb, verb_dependent_token_list = construct_vsf_string_inputs
 
     expectation = expected_format.format(classify_verb_or_copula_res)
-    if classify_verb_form_res != "":
+    if len(verb_dependent_token_list) > 1 and classify_verb_form_res != "":
         expectation += f"[{classify_verb_form_res}]"
     print(f"expectation = {expectation}")
 
