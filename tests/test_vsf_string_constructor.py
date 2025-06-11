@@ -163,14 +163,14 @@ def test_is_auxiliary_token_false_case(nlp, vsf_string_constructor, dep_, tag_):
     assert not result
 
 @pytest.mark.parametrize("dep_", ["ccomp", "xcomp"])
-@pytest.mark.parametrize("tag_", ["VBD", "VBG", "VBN", "VBP", "VBZ"])
-def test_is_complement_true_case(nlp, vsf_string_constructor, dep_, tag_):
+@pytest.mark.parametrize("tag_", ["VB", "VBD", "VBG", "VBN", "VBP", "VBZ"])
+def test_is_complement_verb_true_case(nlp, vsf_string_constructor, dep_, tag_):
     doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[True])
     token = doc[0]
     token.dep_ = dep_
     token.tag_ = tag_
 
-    result = vsf_string_constructor.is_auxiliary_token(token)
+    result = vsf_string_constructor.is_complement_verb(token)
     assert result
 
 @pytest.mark.parametrize("dep_", [
@@ -185,13 +185,13 @@ def test_is_complement_true_case(nlp, vsf_string_constructor, dep_, tag_):
     "NN", "NNS", "NNP", "NNPS", "PDT", "POS", "PRP", "PRP$", "RB", "RBR",
     "RBS", "RP", "SYM", "TO", "UH", "WDT", "WP", "WP$", "WRB"
 ])
-def test_is_complement_false_case(nlp, vsf_string_constructor, dep_, tag_):
+def test_is_complement_verb_false_case(nlp, vsf_string_constructor, dep_, tag_):
     doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[True])
     token = doc[0]
     token.dep_ = dep_
     token.tag_ = tag_
 
-    result = vsf_string_constructor.is_auxiliary_token(token)
+    result = vsf_string_constructor.is_complement_verb(token)
     assert not result
 
 def test_is_to_infinitive_true_case(nlp, vsf_string_constructor):

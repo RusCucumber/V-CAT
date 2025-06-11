@@ -71,7 +71,6 @@ class VSFStringConstructor:
 
     # 動詞の auxiliary かの判定 (e.g., 助動詞や受動態のための be 動詞)
     # NOTE: TAASSCではaux(MD, VERB)の関係性があるとき，auxをmodalと変更する処理があるが，vsf構築には関係ないため未実装
-    # MEMO: 受け取った token の xpos tag を test_depedency_and_pos の target_pos に入れれば，xposの検証を必ず通せる
     def is_auxiliary_token(self, token: Token) -> bool:
         """
         - input: token (Token) ... トークン
@@ -99,7 +98,6 @@ class VSFStringConstructor:
         return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
 
     # 補語が動詞かの判定
-    # MEMO: test_dependency_and_pos のtarget_depにxcomp,ccomp，target_posに動詞で実装可能
     def is_complement_verb(self, token: Token) -> bool:
         """
         - input: token (Token) ... トークン
@@ -107,7 +105,10 @@ class VSFStringConstructor:
         受け取ったトークンが動詞でかつ，ある動詞の補語として使われている場合 True を返す
         """
 
-        return True
+        target_dep = ["xcomp", "ccomp"]
+        target_pos = ["VB", "VBD", "VBG", "VBN", "VBP", "VBZ"]
+
+        return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
 
     # to-inf 判定
     # MEMO: VBタグがあり，lefts に TO タグが含まれるトークンが存在
@@ -117,6 +118,8 @@ class VSFStringConstructor:
         - output: bool
         動詞が to+不定詞の場合に True を返す
         """
+
+
 
         return True
 
