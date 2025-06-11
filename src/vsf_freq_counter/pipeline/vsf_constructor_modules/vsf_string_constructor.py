@@ -235,7 +235,12 @@ class VSFStringConstructor:
             verb_dependent_tokens_list (list[list[Token]]) ... 動詞とその動詞と隣接するトークンのリストのリスト
         - output: vsf_string_list (list[str]) ... VSF文字列のリスト
         """
-        return [""]
+        vsf_string_list = []
+        for verb, verb_dependent_tokens in zip(verb_list, verb_dependent_tokens_list):
+            vsf_string = self.construct_vsf_string(verb, verb_dependent_tokens)
+            vsf_string_list.append(vsf_string)
+
+        return vsf_string_list
 
     def __call__(
             self,
@@ -248,4 +253,5 @@ class VSFStringConstructor:
             verb_dependent_tokens_list (list[list[Token]]) ... 動詞とその動詞と隣接するトークンのリストのリスト
         - output: vsf_string_list (list[str]) ... VSF文字列のリスト
         """
+
         return self.construct_vsf_string_from_list(verb_list, verb_dependent_tokens_list)
