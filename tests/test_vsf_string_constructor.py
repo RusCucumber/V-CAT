@@ -14,6 +14,44 @@ def nlp():
 def vsf_string_constructor():
     return VSFStringConstructor()
 
+
+def test_validate_verb_and_verb_dependent_token_list_pair(nlp, vsf_string_constructor):
+    doc = Doc(vocab=nlp.vocab, words=["TEST", "TEST"], spaces=[True, False])
+    verb = doc[0]
+    token = doc[1]
+
+    ### Valid Case ###
+    # 1. verb_dependent_token_list=[verb]
+    verb_dependent_token_list = [verb]
+    result_1 = vsf_string_constructor.validate_verb_and_verb_dependent_token_list_pair(verb, verb_dependent_token_list)
+    assert result_1 is None
+
+    # 2. verb_dependent_token_list=[verb, token]
+    verb_dependent_token_list = [verb, token]
+    result_2 = vsf_string_constructor.validate_verb_and_verb_dependent_token_list_pair(verb, verb_dependent_token_list)
+    assert result_2 is None
+
+    # 3. verb_dependent_token_list=[token, verb]
+    verb_dependent_token_list = [token, verb]
+    result_3 = vsf_string_constructor.validate_verb_and_verb_dependent_token_list_pair(verb, verb_dependent_token_list)
+    assert result_3 is None
+
+    ### Invalid Case ###
+    # 4. verb_dependent_tokne_list=[]
+    verb_dependent_token_list = []
+    with pytest.raises(ValueError):
+        vsf_string_constructor.validate_verb_and_verb_dependent_token_list_pair(verb, verb_dependent_token_list)
+
+    # 5. verb_dependent_tokne_list=[token]
+    verb_dependent_token_list = [token]
+    with pytest.raises(ValueError):
+        vsf_string_constructor.validate_verb_and_verb_dependent_token_list_pair(verb, verb_dependent_token_list)
+
+    # 6. verb_dependent_tokne_list=[verb, verb]
+    verb_dependent_token_list = [verb, verb]
+    with pytest.raises(ValueError):
+        vsf_string_constructor.validate_verb_and_verb_dependent_token_list_pair(verb, verb_dependent_token_list)
+
 def test_is_eligible_for_vsf_construction(nlp, vsf_string_constructor):
     doc = Doc(vocab=nlp.vocab, words=["TEST", "TEST", "TEST"], spaces=[True, True, False])
     verb = doc[0]

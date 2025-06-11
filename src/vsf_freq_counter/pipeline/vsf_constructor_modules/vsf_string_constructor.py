@@ -9,6 +9,23 @@ class VSFStringConstructor:
     def __init__(self):
         pass
 
+    def validate_verb_and_verb_dependent_token_list_pair(
+            self,
+            verb: Token,
+            verb_dependent_token_list: list[Token]
+    ) -> None:
+        if verb not in verb_dependent_token_list:
+            raise ValueError(f"{verb} must be in {verb_dependent_token_list}.")
+
+        n_verb = 0
+        for token in verb_dependent_token_list:
+            if token == verb:
+                n_verb += 1
+            if n_verb > 1:
+                raise ValueError(f"Only one {verb} must be included in {verb_dependent_token_list}")
+
+        return
+
     # VSF 構築の適正検証
     def is_eligible_for_vsf_construction(self, verb_depedent_token_list: list[Token]) -> bool:
         """
