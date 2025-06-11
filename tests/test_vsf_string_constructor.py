@@ -226,7 +226,7 @@ def test_is_to_infinitive_false_case(nlp, vsf_string_constructor):
     tag_list_wo_TO = [
         "CC", "CD", "DT", "EX", "FW", "IN", "JJ", "JJR", "JJS", "LS", "MD",
         "NN", "NNS", "NNP", "NNPS", "PDT", "POS", "PRP", "PRP$", "RB", "RBR",
-        "RBS", "RP", "SYM", "TO", "UH", "VB", "VBD", "VBG", "VBN", "VBP",
+        "RBS", "RP", "SYM", "UH", "VB", "VBD", "VBG", "VBN", "VBP",
         "VBZ", "WDT", "WP", "WP$", "WRB"
     ]
 

@@ -111,17 +111,21 @@ class VSFStringConstructor:
         return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
 
     # to-inf 判定
-    # MEMO: VBタグがあり，lefts に TO タグが含まれるトークンが存在
     def is_to_infinitive(self, verb: Token) -> bool:
         """
         - input: verb (Token) ... 動詞
         - output: bool
         動詞が to+不定詞の場合に True を返す
+
         """
+        if verb.tag_ != "VB":
+            return False
 
+        for left_token in verb.lefts:
+            if left_token.tag_ == "TO":
+                return True
 
-
-        return True
+        return False
 
     # 動名詞判定
     # MEMO: タグが VBG
