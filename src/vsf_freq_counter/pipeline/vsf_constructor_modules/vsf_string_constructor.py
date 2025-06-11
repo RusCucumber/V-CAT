@@ -158,6 +158,14 @@ class VSFStringConstructor:
         - output: "to-inf.", "-ing", "-ed", ""
         動詞の活用を to+不定詞，動名詞，過去分詞，それ以外 に判定する
         """
+        if self.is_to_infinitive(verb):
+            return "to-inf"
+
+        if self.is_gerund(verb):
+            return "-ing"
+
+        if self.is_past_participle(verb):
+            return "-ed"
 
         return ""
 

@@ -314,8 +314,15 @@ def test_is_past_participle_false_case(nlp, vsf_string_constructor, tag_):
 
 @pytest.mark.parametrize(("is_to_infinitive_res", "is_gerund_res", "is_past_particle_res", "expectation"), [
     pytest.param(True, False, False, "to-inf", id="to-inf_case"),
+    pytest.param(True, False, True, "to-inf", id="to-inf_case"),
+    pytest.param(True, True, False, "to-inf", id="to-inf_case"),
+    pytest.param(True, True, True, "to-inf", id="to-inf_case"),
+
     pytest.param(False, True, False, "-ing", id="-ing_case"),
+    pytest.param(False, True, True, "-ing", id="-ing_case"),
+
     pytest.param(False, False, True, "-ed", id="-ed_case"),
+
     pytest.param(False, False, False, "", id="past_or_present_case"),
 ])
 def test_classify_verb_form(
