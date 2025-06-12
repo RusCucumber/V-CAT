@@ -96,6 +96,24 @@ def df_vsf_frequency():
 
     return df_vsf_frequency
 
+@pytest.fixture
+def df_normalized_vsf_frequency(df_vsf_frequency, request):
+    normalization_unit = request.param
+
+    normalized_value = [
+        [3 / 7 * normalization_unit, 3 / 7 * normalization_unit, 2 / 7 * normalization_unit],
+        [3 / 7 * normalization_unit, 2 / 7 * normalization_unit, 2 / 7 * normalization_unit],
+        [3 / 7 * normalization_unit, 1 / 7 * normalization_unit, 1 / 7 * normalization_unit],
+        [1 / 7 * normalization_unit, 3 / 7 * normalization_unit, 1 / 7 * normalization_unit],
+        [3 / 7 * normalization_unit, 1 / 7 * normalization_unit, 1 / 7 * normalization_unit],
+    ]
+
+    df_normalized_vsf_frequency: pd.DataFrame = df_vsf_frequency.copy(deep=True)
+    df_normalized_vsf_frequency.loc[:, :] = normalized_value
+
+    print(df_normalized_vsf_frequency)
+
+    return df_normalized_vsf_frequency
 
 @pytest.mark.parametrize(("min_frequency"), [
     pytest.param(1000, id="default"),
@@ -273,3 +291,13 @@ def test_filter_by_min_frequency(vsf_frequency_table_maker, min_freq, expected_l
 
     assert len(result) == expected_length
     assert (result["verb_construction_frequency"] > min_freq).all()
+
+@pytest.mark.parametrize(("vsf_frequency_table_maker", "df_normalized_vsf_frequency"), [
+    pytest.param((10, 10), 10, id="norm_unit=10"),
+    pytest.param((10, 1), 1, id="norm_unit=1"),
+    pytest.param((10, None), 7, id="norm_unit=None"),
+], indirect=["vsf_frequency_table_maker", "df_normalized_vsf_frequency"])
+def test_normalize_vsf_frequency(vsf_frequency_table_maker, df_normalized_vsf_frequency, df_vsf_frequency):
+    result = vsf_frequency_table_maker.normalize_vsf_frequency(df_vsf_frequency)
+
+    assert (result == df_normalized_vsf_frequency).all().all()

@@ -73,7 +73,13 @@ class VSFFrequencyTableMaker:
         return df_filtered_vsf_frequency
 
     def normalize_vsf_frequency(self, df_vsf_frequency: pd.DataFrame) -> pd.DataFrame:
-        pass
+        if self.normalization_unit is None:
+            return df_vsf_frequency
+
+        n_construction = df_vsf_frequency["verb_construction_frequency"].sum()
+        df_normalized_vsf_frequency = (df_vsf_frequency / n_construction) * self.normalization_unit
+
+        return df_normalized_vsf_frequency
 
     def make_vsf_frequency_table(self, verb_list: list[Token], vsf_string_list: list[str]) -> pd.DataFrame:
         # 入力値の validation
