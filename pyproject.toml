@@ -10,6 +10,7 @@ dependencies = [
     "jupyterlab>=4.4.3",
     "numpy==1.26.4",
     "en-ud-l1-combined-trf @ https://huggingface.co/RusCucumber/en_ud_L1_combined_trf/resolve/main/en_ud_L1_combined_trf-1.0.2-py3-none-any.whl",
+    "pandas>=2.3.0",
 ]
 readme = "README.md"
 requires-python = ">= 3.8"
