@@ -1,6 +1,8 @@
+from contextlib import nullcontext
+
 import pytest
 
-from vsf_freq_counter.common.value_checker import validate_all_lengths_same
+from vsf_freq_counter.common.value_checker import validate_all_lengths_same, validate_natural_number
 
 
 @pytest.mark.parametrize(("args"), [
@@ -72,3 +74,29 @@ def test_validate_all_lengths_same_type_error_case(args):
 
     with pytest.raises(TypeError):
         validate_all_lengths_same(*args)
+
+@pytest.mark.parametrize(("value", "expectation"), [
+    pytest.param(100, nullcontext(), id="[valid case] 100"),
+    pytest.param(1000, nullcontext(), id="[valid case] 1000"),
+    pytest.param(2, nullcontext(), id="[valid case] 2"),
+    pytest.param(1, nullcontext(), id="[valid case] 1(boundary value)"),
+
+    pytest.param(-100, pytest.raises(ValueError), id="[invalid case] -100"),
+    pytest.param(-1000, pytest.raises(ValueError), id="[invalid case] -1000"),
+    pytest.param(-2, pytest.raises(ValueError), id="[invalid case] -2"),
+    pytest.param(-1, pytest.raises(ValueError), id="[invalid case] -1"),
+    pytest.param(0, pytest.raises(ValueError), id="[invalid case] 0(boundary case)"),
+
+    pytest.param(3.14, pytest.raises(TypeError), id="[invalid case] 3.14"),
+    pytest.param(1.0, pytest.raises(TypeError), id="[invalid case] 1.0"),
+    pytest.param(0.0, pytest.raises(TypeError), id="[invalid case] 0.0"),
+    pytest.param(-1.0, pytest.raises(TypeError), id="[invalid case] -1.0"),
+    pytest.param(-100.0, pytest.raises(TypeError), id="[invalid case] -100.0"),
+
+    pytest.param(None, pytest.raises(TypeError), id="[invalid case] None"),
+    pytest.param("100", pytest.raises(TypeError), id="[invalid case] str"),
+    pytest.param([0, 1, 2], pytest.raises(TypeError), id="[invalid case] list[int]"),
+])
+def test_validate_natural_number(value, expectation):
+    with expectation:
+        validate_natural_number(value)

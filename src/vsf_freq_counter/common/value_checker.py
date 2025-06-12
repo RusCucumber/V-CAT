@@ -1,4 +1,5 @@
 from collections.abc import Collection
+from numbers import Number
 from typing import Any
 
 
@@ -20,3 +21,15 @@ def validate_all_lengths_same(arg1: Collection[Any], arg2: Collection[Any], *arg
         return
 
     raise ValueError(f"Lengths must be same. Including lengths = {len_set}")
+
+def validate_natural_number(value: Number) -> None:
+    if not isinstance(value, Number):
+        raise TypeError(f"Value must be a number, not {type(value)}")
+
+    if not isinstance(value, int):
+        raise TypeError(f"Value must be int, not {type(value)}")
+
+    if value < 1:
+        raise ValueError(f"Value must be bigger than 0, but received {value}")
+
+    return
