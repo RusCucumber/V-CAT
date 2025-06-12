@@ -1,5 +1,7 @@
 import pandas as pd
 import pytest
+import spacy
+from spacy.tokens import Doc
 
 from vsf_freq_counter.pipeline.vsf_frequency_table_maker import VSFFrequencyTableMaker
 
@@ -14,8 +16,42 @@ def vsf_frequency_table_maker(request):
 
     return vsf_frequency_table_maker
 
+@pytest.fixture(scope="module")
+def nlp():
+    nlp = spacy.load("en_ud_L1_combined_trf")
+
+    return nlp
+
 @pytest.fixture
-def verb_list():
+def doc(nlp):
+    doc = Doc(vocab=nlp.vocab, words=["ate", "had", "made"], spaces=[False, False, False])
+    doc[0].lemma_ = "eat"
+    doc[1].lemma_ = "have"
+    doc[2].lemma_ = "make"
+
+    return doc
+
+@pytest.fixture
+def verb_list(doc):
+    eat = doc[0]
+    have = doc[1]
+    make = doc[2]
+
+    verb_list = [
+        eat,
+        have,
+        make,
+        eat,
+        eat,
+        make,
+        eat,
+        make
+    ]
+
+    return verb_list
+
+@pytest.fixture
+def str_verb_list():
     return [
         "eat",
         "have",
@@ -24,7 +60,7 @@ def verb_list():
         "eat",
         "make",
         "eat",
-        "make",
+        "make"
     ]
 
 @pytest.fixture
@@ -33,10 +69,10 @@ def vsf_string_list():
         "nsubj-v-obj",
         "nsubj-v-obj",
         "nsubj-v-obj-xcomp[-ing]",
-        "nsubj-v-obj-xcomp",
-        None,
         "nsubj-v-obj",
-        "nbusj-v-obj-advcl",
+        None,
+        "nsubj-v-obj-xcomp",
+        "nsubj-v-obj-advcl",
         "nsubj-v-obj-xcomp"
     ]
 
@@ -48,7 +84,7 @@ def df_vsf_frequency():
     ]
     data = [
         ["eat", "nsubj-v-obj", "eat_nsubj-v-obj", 3, 3, 2],
-        ["make", "nsubj-v-obj-xcomp", "make_nsubj-v-obj", 3, 2, 2],
+        ["make", "nsubj-v-obj-xcomp", "make_nsubj-v-obj-xcomp", 3, 2, 2],
         ["eat", "nsubj-v-obj-advcl", "eat_nsubj-v-obj-advcl", 3, 1, 1],
         ["have", "nsubj-v-obj", "have_nsubj-v-obj", 1, 3, 1],
         ["make", "nsubj-v-obj-xcomp[-ing]", "make_nsubj-v-obj-xcomp[-ing]", 3, 1, 1],
@@ -193,5 +229,34 @@ def test_init_vsf_frequency_table_maker_invalid_case(min_frequency, normalizatio
     with expectation:
         VSFFrequencyTableMaker(min_frequency, normalization_unit)
 
-def test_count_vsf_frequency(vsf_frequency_table_maker, verb_list, vsf_string_list, df_vsf_frequency):
-    pass
+@pytest.mark.parametrize("vsf_frequency_table_maker", [((1, 10))], indirect=["vsf_frequency_table_maker"])
+def test_count_vsf_frequency(vsf_frequency_table_maker, verb_list, str_verb_list, vsf_string_list, df_vsf_frequency):
+    output = vsf_frequency_table_maker.count_vsf_frequency(verb_list, vsf_string_list)
+
+    print(output)
+
+    ### valid case ###
+    # 1. test columns name & order
+    result_1 = (df_vsf_frequency.columns == output.columns).all()
+    assert result_1
+
+    # 2. test index name & order
+    result_2 = (df_vsf_frequency.index == output.index).all()
+    assert result_2
+
+    # 3. test values
+    result_3 = (df_vsf_frequency == output).all().all()
+    assert result_3
+
+    ### invalid case ###
+    # 4. the lengths of verb_list & vsf_string_list are different
+    short_verb_list = verb_list[:3]
+    short_vsf_string_list = vsf_string_list[:3]
+
+    with pytest.raises(ValueError):
+        vsf_frequency_table_maker.count_vsf_frequency(short_verb_list, vsf_string_list)
+        vsf_frequency_table_maker.count_vsf_frequency(verb_list, short_vsf_string_list)
+
+    # 5. verb_list is list[str]
+    with pytest.raises(AttributeError):
+        vsf_frequency_table_maker.count_vsf_frequency(str_verb_list, vsf_string_list)

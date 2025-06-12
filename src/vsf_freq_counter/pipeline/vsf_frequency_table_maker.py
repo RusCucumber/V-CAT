@@ -3,7 +3,7 @@ from typing import Optional
 import pandas as pd
 from spacy.tokens import Token
 
-from vsf_freq_counter.common.value_checker import validate_natural_number
+from vsf_freq_counter.common.value_checker import validate_all_lengths_same, validate_natural_number
 
 
 class VSFFrequencyTableMaker:
@@ -27,8 +27,43 @@ class VSFFrequencyTableMaker:
     def normalization_unit(self) -> int|None:
         return self._normalization_unit
 
-    def count_vsf_frequency(self, verb_list: list[Token], vsf_string_list: list[str]) -> pd.DataFrame:
-        pass
+    def count_vsf_frequency(self, verb_list: list[Token], vsf_string_list: list[str|None]) -> pd.DataFrame:
+        validate_all_lengths_same(verb_list, vsf_string_list)
+
+        verb_lemma_list = [verb.lemma_ for verb in verb_list]
+
+        df_verb_vsf = pd.DataFrame({
+            "verb": verb_lemma_list,
+            "construction": vsf_string_list
+        }).dropna(
+            axis=0
+        ).eval(
+            "verb_construction = verb.add('_') + construction"
+        )
+
+        group_verb_vsf = df_verb_vsf.groupby(by=["verb", "construction", "verb_construction"]) # type: ignore
+        df_verb_construction_frequency = group_verb_vsf.agg(verb_construction_frequency=("verb_construction", "count"))
+
+        sr_verb_frequency =\
+              df_verb_construction_frequency.groupby("verb")["verb_construction_frequency"].transform("sum")
+        sr_verb_frequency = sr_verb_frequency.rename("verb_frequency")
+
+        sr_construction_frequency =\
+              df_verb_construction_frequency.groupby("construction")["verb_construction_frequency"].transform("sum")
+        sr_construction_frequency = sr_construction_frequency.rename("construction_frequency")
+
+        df_vsf_frequency = df_verb_construction_frequency.join(
+            [sr_verb_frequency, sr_construction_frequency],
+            how="left"
+        ).sort_values(
+            by=["verb_construction_frequency", "verb_construction"],
+            ascending=[False, True]
+        )
+
+        column_order = ["verb_frequency", "construction_frequency", "verb_construction_frequency"]
+        df_vsf_frequency = df_vsf_frequency[column_order]
+
+        return df_vsf_frequency
 
     def filter_vsf_frequency_by_min(self, df_vsf_frequency: pd.DataFrame) -> pd.DataFrame:
         pass
