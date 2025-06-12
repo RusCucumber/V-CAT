@@ -260,3 +260,16 @@ def test_count_vsf_frequency(vsf_frequency_table_maker, verb_list, str_verb_list
     # 5. verb_list is list[str]
     with pytest.raises(AttributeError):
         vsf_frequency_table_maker.count_vsf_frequency(str_verb_list, vsf_string_list)
+
+@pytest.mark.parametrize(("vsf_frequency_table_maker", "min_freq", "expected_length"), [
+    pytest.param((1, 10), 1, 2, id="min_freq=1"),
+    pytest.param((10, 10), 10, 0, id="min_freq=10"),
+    pytest.param((None, 10), 0, 5, id="min_freq=None"),
+], indirect=["vsf_frequency_table_maker"])
+def test_filter_by_min_frequency(vsf_frequency_table_maker, min_freq, expected_length, df_vsf_frequency):
+    result = vsf_frequency_table_maker.filter_by_min_frequency(df_vsf_frequency)
+
+    print(result)
+
+    assert len(result) == expected_length
+    assert (result["verb_construction_frequency"] > min_freq).all()

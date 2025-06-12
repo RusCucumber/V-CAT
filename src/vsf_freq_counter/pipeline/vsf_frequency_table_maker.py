@@ -65,8 +65,12 @@ class VSFFrequencyTableMaker:
 
         return df_vsf_frequency
 
-    def filter_vsf_frequency_by_min(self, df_vsf_frequency: pd.DataFrame) -> pd.DataFrame:
-        pass
+    def filter_by_min_frequency(self, df_vsf_frequency: pd.DataFrame) -> pd.DataFrame:
+        if self.min_frequency is None:
+            return df_vsf_frequency
+
+        df_filtered_vsf_frequency = df_vsf_frequency.query(f"verb_construction_frequency > {self.min_frequency}")
+        return df_filtered_vsf_frequency
 
     def normalize_vsf_frequency(self, df_vsf_frequency: pd.DataFrame) -> pd.DataFrame:
         pass
