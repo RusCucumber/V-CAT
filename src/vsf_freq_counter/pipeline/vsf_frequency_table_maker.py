@@ -6,7 +6,7 @@ from spacy.tokens import Token
 from vsf_freq_counter.common.value_checker import validate_natural_number
 
 
-class VSFFrequencyTableGenerator:
+class VSFFrequencyTableMaker:
     def __init__(self, min_frequency: Optional[int]=1000, normalization_unit: Optional[int]=1_000_000):
         self._min_frequency = None
         self._normalization_unit = None
@@ -36,7 +36,7 @@ class VSFFrequencyTableGenerator:
     def normalize_vsf_frequency(self, df_vsf_frequency: pd.DataFrame) -> pd.DataFrame:
         pass
 
-    def generate_vsf_frequency_table(self, verb_list: list[Token], vsf_string_list: list[str]) -> pd.DataFrame:
+    def make_vsf_frequency_table(self, verb_list: list[Token], vsf_string_list: list[str]) -> pd.DataFrame:
         # 入力値の validation
 
         df_vsf_frequency_raw = self.count_vsf_frequency(verb_list, vsf_string_list)
