@@ -1,6 +1,6 @@
 import pytest
 
-from vsf_freq_counter.pipeline.vsf_constructor_modules.parser import Parser
+from vsf_freq_counter.pipeline.vsf_constructor_modules.parser import EnUdL1CombinedTrfParser
 
 
 @pytest.fixture
@@ -17,7 +17,7 @@ def udv2_dep_list():
 
 @pytest.fixture(scope="module")
 def parser():
-    return Parser()
+    return EnUdL1CombinedTrfParser()
 
 @pytest.mark.parametrize(("doc_str", "expected"),[
     (

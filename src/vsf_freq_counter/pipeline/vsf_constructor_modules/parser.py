@@ -1,3 +1,5 @@
+from abc import ABCMeta, abstractmethod
+
 import spacy
 from spacy.tokens import Doc
 
@@ -5,7 +7,12 @@ from spacy.tokens import Doc
 # MEMO: pipeline module 同士をなるべく疎結合にするため，spacy の Token object に extension を付ける方法を避ける
 # MEMO: parser による品詞タグ・依存関係ラベルの揺れは，各モジュールのクラス変数で対応
 
-class Parser:
+class Parser(metaclass=ABCMeta):
+    @abstractmethod
+    def parse(self, doc: str) -> Doc:
+        raise NotImplementedError
+
+class EnUdL1CombinedTrfParser(Parser):
     def __init__(self):
         spacy.prefer_gpu() # type: ignore
         self.nlp = spacy.load("en_ud_L1_combined_trf")
