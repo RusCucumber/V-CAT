@@ -3,14 +3,12 @@ import re
 from pathlib import Path
 from typing import List
 
-MAX_LENGTH = 1000000
-EOS_PUNCTUATION = [".", "!", "?"]
 
 class InvalidExtensionError(OSError):
     pass
 
 class DocumentLoader:
-    def __init__(self, max_length: int =MAX_LENGTH, eos_punctuation: List[str] =EOS_PUNCTUATION):
+    def __init__(self, max_length: int =1000000, eos_punctuation: List[str] =[".", "!", "?"]):
         self.__max_length = max_length
         self.__eos_punctuation = eos_punctuation
 
