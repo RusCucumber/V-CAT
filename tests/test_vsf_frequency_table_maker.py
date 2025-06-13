@@ -108,12 +108,69 @@ def df_normalized_vsf_frequency(df_vsf_frequency, request):
         [3 / 7 * normalization_unit, 1 / 7 * normalization_unit, 1 / 7 * normalization_unit],
     ]
 
+
     df_normalized_vsf_frequency: pd.DataFrame = df_vsf_frequency.copy(deep=True)
     df_normalized_vsf_frequency.loc[:, :] = normalized_value
+
+    df_normalized_vsf_frequency.columns = [
+        "normalized_verb_frequency",
+        "normalized_construction_frequency",
+        "normalized_verb_construction_frequency"
+    ]
+
+    if normalization_unit == 7:
+        df_normalized_vsf_frequency = df_normalized_vsf_frequency.astype(int)
 
     print(df_normalized_vsf_frequency)
 
     return df_normalized_vsf_frequency
+
+@pytest.fixture
+def df_vsf_frequency_table(df_vsf_frequency, request):
+    min_frequency, normalization_unit = request.param
+
+    if min_frequency is None:
+        min_frequency = 0
+    if normalization_unit is None:
+        normalization_unit = 7
+
+    if min_frequency > 2:
+        mask = [False, False, False, False, False]
+    elif min_frequency > 1:
+        mask = [True, False, False, False, False]
+    elif min_frequency > 0:
+        mask = [True, True, False, False, False]
+    else:
+        mask = [True, True, True, True, True]
+
+    normalized_value = [
+        [3 / 7 * normalization_unit, 3 / 7 * normalization_unit, 2 / 7 * normalization_unit],
+        [3 / 7 * normalization_unit, 2 / 7 * normalization_unit, 2 / 7 * normalization_unit],
+        [3 / 7 * normalization_unit, 1 / 7 * normalization_unit, 1 / 7 * normalization_unit],
+        [1 / 7 * normalization_unit, 3 / 7 * normalization_unit, 1 / 7 * normalization_unit],
+        [3 / 7 * normalization_unit, 1 / 7 * normalization_unit, 1 / 7 * normalization_unit],
+    ]
+
+    df_normalized_vsf_frequency: pd.DataFrame = df_vsf_frequency.copy(deep=True)
+    df_normalized_vsf_frequency.loc[:, :] = normalized_value
+
+    df_normalized_vsf_frequency.columns = [
+        "normalized_verb_frequency",
+        "normalized_construction_frequency",
+        "normalized_verb_construction_frequency"
+    ]
+
+    if normalization_unit == 7:
+        df_normalized_vsf_frequency = df_normalized_vsf_frequency.astype(int)
+
+    df_filtered_vsf_frequency = df_vsf_frequency[mask]
+    df_filtered_normalized_vsf_frequency = df_normalized_vsf_frequency[mask]
+
+    df_vsf_frequency_table = pd.concat([df_filtered_vsf_frequency, df_filtered_normalized_vsf_frequency], axis=1)
+
+    print(df_vsf_frequency_table)
+
+    return df_vsf_frequency_table
 
 @pytest.mark.parametrize(("min_frequency"), [
     pytest.param(1000, id="default"),
@@ -300,4 +357,31 @@ def test_filter_by_min_frequency(vsf_frequency_table_maker, min_freq, expected_l
 def test_normalize_vsf_frequency(vsf_frequency_table_maker, df_normalized_vsf_frequency, df_vsf_frequency):
     result = vsf_frequency_table_maker.normalize_vsf_frequency(df_vsf_frequency)
 
+    print(result)
+
     assert (result == df_normalized_vsf_frequency).all().all()
+
+@pytest.mark.parametrize(("vsf_frequency_table_maker", "df_vsf_frequency_table"), [
+    pytest.param((10, 10), (10, 10), id="min_freq=10, norm_unit=10"),
+    pytest.param((10, 1), (10, 1), id="min_freq=10, norm_unit=1"),
+    pytest.param((10, None), (10, None), id="min_freq=10, norm_unit=None"),
+    pytest.param((1, 10), (1, 10), id="min_freq=1, norm_unit=10"),
+    pytest.param((1, 1), (1, 1), id="min_freq=1, norm_unit=1"),
+    pytest.param((1, None), (1, None), id="min_freq=1, norm_unit=None"),
+    pytest.param((None, 10), (None, 10), id="min_freq=None, norm_unit=10"),
+    pytest.param((None, 1), (None, 1), id="min_freq=None, norm_unit=1"),
+    pytest.param((None, None), (None, None), id="min_freq=None, norm_unit=None"),
+], indirect=["vsf_frequency_table_maker", "df_vsf_frequency_table"])
+def test_make_vsf_frequency_table(vsf_frequency_table_maker, df_vsf_frequency_table, verb_list, vsf_string_list):
+    result = vsf_frequency_table_maker.make_vsf_frequency_table(verb_list, vsf_string_list)
+
+    print(result)
+
+    # column の検証
+    assert (result.columns == df_vsf_frequency_table.columns).all()
+
+    # index の検証
+    assert (result.index == df_vsf_frequency_table.index).all()
+
+    # 値の検証
+    assert (result == df_vsf_frequency_table).all().all()

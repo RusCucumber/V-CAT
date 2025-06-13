@@ -73,20 +73,27 @@ class VSFFrequencyTableMaker:
         return df_filtered_vsf_frequency
 
     def normalize_vsf_frequency(self, df_vsf_frequency: pd.DataFrame) -> pd.DataFrame:
+        column_mapper = {
+            "verb_frequency": "normalized_verb_frequency",
+            "construction_frequency": "normalized_construction_frequency",
+            "verb_construction_frequency": "normalized_verb_construction_frequency",
+        }
+
         if self.normalization_unit is None:
-            return df_vsf_frequency
+            df_normalized_vsf_frequency = df_vsf_frequency.rename(columns=column_mapper)
+            return df_normalized_vsf_frequency
 
         n_construction = df_vsf_frequency["verb_construction_frequency"].sum()
-        df_normalized_vsf_frequency = (df_vsf_frequency / n_construction) * self.normalization_unit
+        df_normalized_vsf_frequency: pd.DataFrame = (df_vsf_frequency / n_construction) * self.normalization_unit
+
+        df_normalized_vsf_frequency = df_normalized_vsf_frequency.rename(columns=column_mapper)
 
         return df_normalized_vsf_frequency
 
-    def make_vsf_frequency_table(self, verb_list: list[Token], vsf_string_list: list[str]) -> pd.DataFrame:
-        # 入力値の validation
-
+    def make_vsf_frequency_table(self, verb_list: list[Token], vsf_string_list: list[str|None]) -> pd.DataFrame:
         df_vsf_frequency_raw = self.count_vsf_frequency(verb_list, vsf_string_list)
 
-        df_filtered_vsf_frequency = self.filter_vsf_frequency_by_min(df_vsf_frequency_raw)
+        df_filtered_vsf_frequency = self.filter_by_min_frequency(df_vsf_frequency_raw)
         df_normalized_vsf_frequency = self.normalize_vsf_frequency(df_vsf_frequency_raw)
 
         df_vsf_frequency_table = df_filtered_vsf_frequency.join(df_normalized_vsf_frequency, how="left")
