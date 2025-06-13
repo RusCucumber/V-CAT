@@ -1,3 +1,4 @@
+from abc import ABCMeta, abstractmethod
 from typing import Optional
 
 import pandas as pd
@@ -6,7 +7,12 @@ from spacy.tokens import Token
 from vsf_freq_counter.common.value_checker import validate_all_lengths_same, validate_natural_number
 
 
-class VSFFrequencyTableMaker:
+class VSFFrequencyTableMaker(metaclass=ABCMeta):
+    @abstractmethod
+    def make_vsf_frequency_table(self, verb_list: list[Token], vsf_string_list: list[str|None]) -> pd.DataFrame:
+        raise NotImplementedError
+
+class BasicVSFFrequencyTableMaker:
     def __init__(self, min_frequency: Optional[int]=1000, normalization_unit: Optional[int]=1_000_000):
         self._min_frequency = None
         self._normalization_unit = None

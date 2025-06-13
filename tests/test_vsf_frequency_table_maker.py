@@ -3,7 +3,7 @@ import pytest
 import spacy
 from spacy.tokens import Doc
 
-from vsf_freq_counter.pipeline.vsf_frequency_table_maker import VSFFrequencyTableMaker
+from vsf_freq_counter.pipeline.vsf_frequency_table_maker import BasicVSFFrequencyTableMaker
 
 
 @pytest.fixture
@@ -12,7 +12,7 @@ def vsf_frequency_table_maker(request):
     print(f"min_frequency = {min_frequency}")
     print(f"normalization_unit = {normalization_unit}")
 
-    vsf_frequency_table_maker = VSFFrequencyTableMaker(min_frequency, normalization_unit)
+    vsf_frequency_table_maker = BasicVSFFrequencyTableMaker(min_frequency, normalization_unit)
 
     return vsf_frequency_table_maker
 
@@ -188,7 +188,7 @@ def test_init_vsf_frequency_table_maker_valid_case(min_frequency, normalization_
     print(f"min_frequency = {min_frequency}")
     print(f"normalization_unit = {normalization_unit}")
 
-    vsf_frequency_table_maker = VSFFrequencyTableMaker(min_frequency, normalization_unit)
+    vsf_frequency_table_maker = BasicVSFFrequencyTableMaker(min_frequency, normalization_unit)
 
     if min_frequency is None:
         assert vsf_frequency_table_maker.min_frequency is None
@@ -302,7 +302,7 @@ def test_init_vsf_frequency_table_maker_invalid_case(min_frequency, normalizatio
     print(f"normalization_unit = {normalization_unit}")
 
     with expectation:
-        VSFFrequencyTableMaker(min_frequency, normalization_unit)
+        BasicVSFFrequencyTableMaker(min_frequency, normalization_unit)
 
 @pytest.mark.parametrize("vsf_frequency_table_maker", [((1, 10))], indirect=["vsf_frequency_table_maker"])
 def test_count_vsf_frequency(vsf_frequency_table_maker, verb_list, str_verb_list, vsf_string_list, df_vsf_frequency):
