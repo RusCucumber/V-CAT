@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from vsf_freq_counter.pipeline.document_loader import DocumentLoader, InvalidExtensionError
+from vsf_freq_counter.pipeline.document_loader import InvalidExtensionError, TxtFileDocumentLoader
 
 
 @pytest.fixture
@@ -11,7 +11,7 @@ def max_length() -> int:
 
 @pytest.fixture
 def document_loader(max_length):
-    document_loader = DocumentLoader(max_length)
+    document_loader = TxtFileDocumentLoader(max_length)
 
     return document_loader
 
@@ -104,7 +104,7 @@ def test_doc_2_sentence_list(document_loader, mocker):
 
     fake_sentence_clean = "THIS IS A FAKE SENTENCE."
 
-    mock_clean_sentece = mocker.patch.object(DocumentLoader, "clean_sentence", return_value=fake_sentence_clean)
+    mock_clean_sentece = mocker.patch.object(TxtFileDocumentLoader, "clean_sentence", return_value=fake_sentence_clean)
 
     result = document_loader.doc_2_sentence_list(doc_str_raw)
     assert result == expected

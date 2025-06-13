@@ -1,14 +1,20 @@
 import os
 import re
+from abc import ABCMeta, abstractmethod
 from pathlib import Path
-from typing import List
+from typing import Any
 
 
 class InvalidExtensionError(OSError):
     pass
 
-class DocumentLoader:
-    def __init__(self, max_length: int =1000000, eos_punctuation: List[str] =[".", "!", "?"]):
+class DocumentLoader(metaclass=ABCMeta):
+    @abstractmethod
+    def load_document(self, document_source: Any) -> list[str]:
+        raise NotImplementedError
+
+class TxtFileDocumentLoader(DocumentLoader):
+    def __init__(self, max_length: int =1000000, eos_punctuation: list[str] =[".", "!", "?"]):
         self.__max_length = max_length
         self.__eos_punctuation = eos_punctuation
 
@@ -42,7 +48,7 @@ class DocumentLoader:
 
         return sentence_clean
 
-    def doc_2_sentence_list(self, doc_str_raw: str) -> List[str]:
+    def doc_2_sentence_list(self, doc_str_raw: str) -> list[str]:
         sentence_list_raw = doc_str_raw.splitlines()
 
         sentence_list = []
@@ -56,7 +62,7 @@ class DocumentLoader:
 
         return sentence_list
 
-    def concat_sentences(self, sentence_list: List[str]) -> List[str]:
+    def concat_sentences(self, sentence_list: list[str]) -> list[str]:
         doc_list = []
 
         doc = ""
@@ -71,8 +77,8 @@ class DocumentLoader:
 
         return doc_list
 
-    def load_document(self, doc_txt_pathlike: str|os.PathLike) -> List[str]:
-        doc_txt_path: Path = self.to_path(doc_txt_pathlike)
+    def load_document(self, document_source: str|os.PathLike) -> list[str]:
+        doc_txt_path: Path = self.to_path(document_source)
 
         self.check_is_exist(doc_txt_path)
         self.check_is_txt_file(doc_txt_path)
