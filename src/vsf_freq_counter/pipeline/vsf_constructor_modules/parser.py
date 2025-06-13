@@ -3,9 +3,6 @@ from abc import ABCMeta, abstractmethod
 import spacy
 from spacy.tokens import Doc
 
-# TODO: 将来的に抽象クラスを使って，VSF construction pipeline のモジュールを実装
-# MEMO: pipeline module 同士をなるべく疎結合にするため，spacy の Token object に extension を付ける方法を避ける
-# MEMO: parser による品詞タグ・依存関係ラベルの揺れは，各モジュールのクラス変数で対応
 
 class Parser(metaclass=ABCMeta):
     @abstractmethod

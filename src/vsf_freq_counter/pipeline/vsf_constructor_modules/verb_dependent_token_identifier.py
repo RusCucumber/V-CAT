@@ -4,6 +4,7 @@ from spacy.tokens import Token
 
 from vsf_freq_counter.common.type_checker import validate_collection_of_str
 
+# NOTE: 抽象クラスを用意すべきか要件等
 
 class VerbDependentTokenIdentifier:
     def __init__(self, punct_dep_list: Collection[str] =["punct", "discourse"]):

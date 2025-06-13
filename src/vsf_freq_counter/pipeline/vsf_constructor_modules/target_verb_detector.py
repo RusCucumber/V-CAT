@@ -5,6 +5,7 @@ from spacy.tokens import Doc, Token
 
 from vsf_freq_counter.common.type_checker import validate_collection_of_str
 
+# NOTE: 抽象クラスを用意すべきか要件等
 
 class TargetVerbDetector:
     def __init__(
