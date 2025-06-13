@@ -66,4 +66,24 @@ def test_is_dep_udv2(parser, udv2_dep_list, doc_str):
     for token in doc:
         assert token.dep_ in udv2_dep_list
 
+def test_lemmatization(parser):
+    sample_1 = "I eat sushi."
+    sample_2 = "I ate sushi."
+    sample_3 = "I am eating sushi."
+    sample_4 = "Sushi was eaten by me."
+
+    lemma = "eat"
+
+    doc = parser(sample_1)
+    assert doc[1].lemma_ == lemma
+
+    doc = parser(sample_2)
+    assert doc[1].lemma_ == lemma
+
+    doc = parser(sample_3)
+    assert doc[2].lemma_ == lemma
+
+    doc = parser(sample_4)
+    assert doc[2].lemma_ == lemma
+
 #TODO: pos-tagging と parsing のテストもいつか実施したい
