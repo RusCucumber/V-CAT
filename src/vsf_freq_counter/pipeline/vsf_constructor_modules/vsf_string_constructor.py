@@ -1,3 +1,4 @@
+from abc import ABCMeta, abstractmethod
 from collections.abc import Collection
 
 from spacy.tokens import Token
@@ -5,7 +6,21 @@ from spacy.tokens import Token
 from vsf_freq_counter.common.value_checker import validate_all_lengths_same
 
 
-class VSFStringConstructor:
+class VSFStringConstructor(metaclass=ABCMeta):
+    @abstractmethod
+    def construct_vsf_string(self, verb: Token, verb_dependent_token_list: list[Token]) -> str|None:
+        raise NotImplementedError
+
+    @abstractmethod
+    def construct_vsf_string_from_list(
+            self,
+            verb_list: list[Token],
+            verb_dependent_tokens_list: list[list[Token]]
+    ) -> list[str|None]:
+        raise NotImplementedError
+
+
+class RefinedTAASSCVSFStringConstructor(VSFStringConstructor):
     def __init__(self):
         pass
 
