@@ -1,12 +1,22 @@
+from abc import ABCMeta, abstractmethod
 from collections.abc import Collection, Iterator
 
 from spacy.tokens import Token
 
 from vsf_freq_counter.common.type_checker import validate_collection_of_str
 
-# NOTE: 抽象クラスを用意すべきか要件等
 
-class VerbDependentTokenIdentifier:
+class VerbDependentTokenIdentifier(metaclass=ABCMeta):
+    @abstractmethod
+    def identify_verb_dependent_tokens(self, verb: Token) -> list[Token]:
+        raise NotImplementedError
+
+    @abstractmethod
+    def identify_verb_dependent_tokens_from_list(self, verb_list: list[Token]) -> list[list[Token]]:
+        raise NotImplementedError
+
+
+class TAASSCLikeVerbDependentTokenIdentifier:
     def __init__(self, punct_dep_list: Collection[str] =["punct", "discourse"]):
         self._punct_dep_list = validate_collection_of_str(punct_dep_list)
 

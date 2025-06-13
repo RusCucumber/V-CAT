@@ -5,7 +5,7 @@ import spacy
 from spacy.tokens import Doc
 
 from vsf_freq_counter.pipeline.vsf_constructor_modules.verb_dependent_token_identifier import (
-    VerbDependentTokenIdentifier,
+    TAASSCLikeVerbDependentTokenIdentifier,
 )
 
 
@@ -51,11 +51,11 @@ def token(nlp):
 def test_init_verb_dependent_token_identifier(punct_dep_list, expectation):
     with expectation as excinfo:
         if punct_dep_list == "default":
-            verb_dependent_token_identifier = VerbDependentTokenIdentifier()
+            verb_dependent_token_identifier = TAASSCLikeVerbDependentTokenIdentifier()
             assert verb_dependent_token_identifier.punct_dep_list == ['punct', 'discourse']
             return
 
-        verb_dependent_token_identifier = VerbDependentTokenIdentifier(punct_dep_list)
+        verb_dependent_token_identifier = TAASSCLikeVerbDependentTokenIdentifier(punct_dep_list)
 
         if excinfo is None:
             assert verb_dependent_token_identifier.punct_dep_list == punct_dep_list
@@ -66,7 +66,7 @@ def test_init_verb_dependent_token_identifier(punct_dep_list, expectation):
 
 @pytest.fixture
 def verb_dependent_token_identifier():
-    return VerbDependentTokenIdentifier()
+    return TAASSCLikeVerbDependentTokenIdentifier()
 
 def test_is_punctuation(verb_dependent_token_identifier, doc):
     expectations = [False, False, False, False, False, False, False, False, True]
@@ -110,7 +110,7 @@ def test_identify_eligible_adjacent_tokens(
     expectations,
     mocker
 ):
-    mocker.patch.object(VerbDependentTokenIdentifier, "is_punctuation", return_value=is_punctuation_res)
+    mocker.patch.object(TAASSCLikeVerbDependentTokenIdentifier, "is_punctuation", return_value=is_punctuation_res)
     def get_expectation(expectation_indices, doc):
         expectation = []
         for expectation_idx in expectation_indices:
@@ -132,7 +132,11 @@ def test_identify_eligible_adjacent_tokens(
             assert result == expectation
 
 def test_identify_verb_dependent_tokens(verb_dependent_token_identifier, doc, token, mocker):
-    mocker.patch.object(VerbDependentTokenIdentifier, "identify_eligible_adjacent_tokens", return_value=[token])
+    mocker.patch.object(
+        TAASSCLikeVerbDependentTokenIdentifier,
+        "identify_eligible_adjacent_tokens",
+        return_value=[token]
+    )
 
     for verb in doc:
         expectation = [token, verb, token]
@@ -143,7 +147,7 @@ def test_identify_verb_dependent_tokens(verb_dependent_token_identifier, doc, to
         assert result == expectation
 
 def test_unit_identify_dependent_tokens_from_list(verb_dependent_token_identifier, doc, token, mocker):
-    mocker.patch.object(VerbDependentTokenIdentifier, "identify_verb_dependent_tokens", return_value=[token])
+    mocker.patch.object(TAASSCLikeVerbDependentTokenIdentifier, "identify_verb_dependent_tokens", return_value=[token])
 
     verb_list = []
     expectation = []
