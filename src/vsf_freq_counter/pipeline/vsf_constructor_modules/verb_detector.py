@@ -1,3 +1,4 @@
+from abc import ABCMeta, abstractmethod
 from collections.abc import Collection
 from typing import Optional
 
@@ -5,9 +6,13 @@ from spacy.tokens import Doc, Token
 
 from vsf_freq_counter.common.type_checker import validate_collection_of_str
 
-# NOTE: 抽象クラスを用意すべきか要件等
 
-class TargetVerbDetector:
+class VerbDetector(metaclass=ABCMeta):
+    @abstractmethod
+    def detect_verbs(self, doc: Doc) -> list[Token]:
+        raise NotImplementedError
+
+class TargetVerbDetector(VerbDetector):
     def __init__(
             self,
             verb_xpos_list: Collection[str] =["VB", "VBD", "VBG", "VBN", "VBP", "VBZ"],
