@@ -12,7 +12,7 @@ class VSFFrequencyTableMaker(metaclass=ABCMeta):
     def make_vsf_frequency_table(self, verb_list: list[Token], vsf_string_list: list[str|None]) -> pd.DataFrame:
         raise NotImplementedError
 
-class BasicVSFFrequencyTableMaker:
+class BasicVSFFrequencyTableMaker(VSFFrequencyTableMaker):
     def __init__(self, min_frequency: Optional[int]=1000, normalization_unit: Optional[int]=1_000_000):
         self._min_frequency = None
         self._normalization_unit = None
