@@ -78,15 +78,13 @@ class VSFFrequencyTableMaker:
             "construction_frequency": "normalized_construction_frequency",
             "verb_construction_frequency": "normalized_verb_construction_frequency",
         }
+        df_normalized_vsf_frequency = df_vsf_frequency.rename(columns=column_mapper)
 
         if self.normalization_unit is None:
-            df_normalized_vsf_frequency = df_vsf_frequency.rename(columns=column_mapper)
             return df_normalized_vsf_frequency
 
         n_construction = df_vsf_frequency["verb_construction_frequency"].sum()
-        df_normalized_vsf_frequency: pd.DataFrame = (df_vsf_frequency / n_construction) * self.normalization_unit
-
-        df_normalized_vsf_frequency = df_normalized_vsf_frequency.rename(columns=column_mapper)
+        df_normalized_vsf_frequency = (df_normalized_vsf_frequency / n_construction) * self.normalization_unit
 
         return df_normalized_vsf_frequency
 
