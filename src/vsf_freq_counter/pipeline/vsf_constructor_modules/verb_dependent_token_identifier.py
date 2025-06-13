@@ -16,7 +16,7 @@ class VerbDependentTokenIdentifier(metaclass=ABCMeta):
         raise NotImplementedError
 
 
-class TAASSCLikeVerbDependentTokenIdentifier:
+class TAASSCLikeVerbDependentTokenIdentifier(VerbDependentTokenIdentifier):
     def __init__(self, punct_dep_list: Collection[str] =["punct", "discourse"]):
         self._punct_dep_list = validate_collection_of_str(punct_dep_list)
 
