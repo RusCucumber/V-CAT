@@ -11,7 +11,7 @@ from vsf_freq_counter.pipeline.vsf_constructor_modules.verb_dependent_token_iden
 )
 from vsf_freq_counter.pipeline.vsf_constructor_modules.verb_detector import TargetVerbDetector, VerbDetector
 from vsf_freq_counter.pipeline.vsf_constructor_modules.vsf_string_constructor import (
-    RefinedTAASSCVSFStringConstructor,
+    RefinedTAASSCVACStringConstructor,
     VSFStringConstructor,
 )
 
@@ -41,7 +41,7 @@ class VSFConstructor(metaclass=ABCMeta):
     def vsf_string_constructor(self) -> VSFStringConstructor:
         raise NotImplementedError
 
-class RefinedTAASSCVSFConstructor(VSFConstructor):
+class RefinedTAASSCVACConstructor(VSFConstructor):
     def __init__(
             self,
             verb_xpos_list: Collection[str] = ["VB", "VBD", "VBG", "VBN", "VBP", "VBZ"],
@@ -52,7 +52,7 @@ class RefinedTAASSCVSFConstructor(VSFConstructor):
         self._parser = EnUdL1CombinedTrfParser()
         self._verb_detector = TargetVerbDetector(verb_xpos_list, ineligible_dependency_list, target_verb_list)
         self._verb_dependent_token_identifier = TAASSCLikeVerbDependentTokenIdentifier(punct_dep_list)
-        self._vsf_string_constructor = RefinedTAASSCVSFStringConstructor()
+        self._vsf_string_constructor = RefinedTAASSCVACStringConstructor()
 
     @property
     def parser(self):

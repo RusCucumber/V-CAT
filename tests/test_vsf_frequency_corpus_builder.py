@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from vsf_freq_counter.vsf_frequency_corpus_builder import RefinedTAASSCVSFFrequencyCorpusBuilder
+from vsf_freq_counter.vsf_frequency_corpus_builder import RefinedTAASSCVACFrequencyCorpusBuilder
 
 
 @pytest.fixture(scope="module")
@@ -37,7 +37,7 @@ def expectation():
 
 @pytest.fixture(scope="module")
 def vsf_frequency_corpus_creater():
-    vsf_frequency_corpus_creater = RefinedTAASSCVSFFrequencyCorpusBuilder(
+    vsf_frequency_corpus_creater = RefinedTAASSCVACFrequencyCorpusBuilder(
         min_frequency=None,
         normalization_unit=10
     )

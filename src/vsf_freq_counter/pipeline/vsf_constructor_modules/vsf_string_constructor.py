@@ -20,7 +20,7 @@ class VSFStringConstructor(metaclass=ABCMeta):
         raise NotImplementedError
 
 
-class RefinedTAASSCVSFStringConstructor(VSFStringConstructor):
+class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
     def __init__(self):
         pass
 

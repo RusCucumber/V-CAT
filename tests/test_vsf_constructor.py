@@ -2,12 +2,12 @@ import pytest
 import spacy
 from spacy.tokens import Doc
 
-from vsf_freq_counter.pipeline.vsf_constructor import RefinedTAASSCVSFConstructor
+from vsf_freq_counter.pipeline.vsf_constructor import RefinedTAASSCVACConstructor
 
 
 @pytest.fixture(scope="module")
 def vsf_constructor():
-    vsf_constructor = RefinedTAASSCVSFConstructor()
+    vsf_constructor = RefinedTAASSCVACConstructor()
 
     return vsf_constructor
 

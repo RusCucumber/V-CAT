@@ -4,7 +4,7 @@ from typing import Optional
 
 import pandas as pd
 
-from vsf_freq_counter.pipeline.vsf_constructor import RefinedTAASSCVSFConstructor, VSFConstructor
+from vsf_freq_counter.pipeline.vsf_constructor import RefinedTAASSCVACConstructor, VSFConstructor
 from vsf_freq_counter.pipeline.vsf_frequency_table_maker import BasicVSFFrequencyTableMaker, VSFFrequencyTableMaker
 
 
@@ -24,7 +24,7 @@ class VSFFrequencyCorpusBuilder(metaclass=ABCMeta):
     def vsf_frequency_table_maker(self) -> VSFFrequencyTableMaker:
         raise NotImplementedError
 
-class RefinedTAASSCVSFFrequencyCorpusBuilder(VSFFrequencyCorpusBuilder):
+class RefinedTAASSCVACFrequencyCorpusBuilder(VSFFrequencyCorpusBuilder):
     def __init__(
             self,
             verb_xpos_list: Collection[str] = ["VB", "VBD", "VBG", "VBN", "VBP", "VBZ"],
@@ -34,7 +34,7 @@ class RefinedTAASSCVSFFrequencyCorpusBuilder(VSFFrequencyCorpusBuilder):
             min_frequency: Optional[int]=1000,
             normalization_unit: Optional[int]=1_000_000
     ) -> None:
-        self._vsf_constructor = RefinedTAASSCVSFConstructor(
+        self._vsf_constructor = RefinedTAASSCVACConstructor(
             verb_xpos_list,
             ineligible_dependency_list,
             target_verb_list,

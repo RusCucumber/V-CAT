@@ -2,7 +2,7 @@ import pytest
 import spacy
 from spacy.tokens import Doc
 
-from vsf_freq_counter.pipeline.vsf_constructor_modules.vsf_string_constructor import RefinedTAASSCVSFStringConstructor
+from vsf_freq_counter.pipeline.vsf_constructor_modules.vsf_string_constructor import RefinedTAASSCVACStringConstructor
 
 
 @pytest.fixture(scope="module")
@@ -12,7 +12,7 @@ def nlp():
 
 @pytest.fixture(scope="module")
 def vsf_string_constructor():
-    return RefinedTAASSCVSFStringConstructor()
+    return RefinedTAASSCVACStringConstructor()
 
 
 def test_validate_verb_and_verb_dependent_token_list_pair(nlp, vsf_string_constructor):
@@ -375,9 +375,9 @@ def test_classify_verb_form(
     doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[False])
     verb = doc[0]
 
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_to_infinitive", return_value=is_to_infinitive_res)
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_gerund", return_value=is_gerund_res)
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_past_participle", return_value=is_past_particle_res)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_to_infinitive", return_value=is_to_infinitive_res)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_gerund", return_value=is_gerund_res)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_past_participle", return_value=is_past_particle_res)
 
     result = vsf_string_constructor.classify_verb_form(verb)
     assert result == expectation
@@ -431,22 +431,22 @@ def test_vsf_string_constructor_case_0(
     classify_verb_form_res
 ):
     mocker.patch.object(
-        RefinedTAASSCVSFStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", side_effect=ValueError
+        RefinedTAASSCVACStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", side_effect=ValueError
     )
     mocker.patch.object(
-        RefinedTAASSCVSFStringConstructor,
+        RefinedTAASSCVACStringConstructor,
         "is_eligible_for_vsf_construction",
         return_value=is_eligible_for_vsf_construction_res
     )
     mocker.patch.object(
-        RefinedTAASSCVSFStringConstructor,
+        RefinedTAASSCVACStringConstructor,
         "classify_verb_or_copula",
         return_value=classify_verb_or_copula_res
     )
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_auxiliary_token", return_value=is_auxiliary_token_res)
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_dep_ncomp", return_value=is_dep_ncomp_res)
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_complement_verb", return_value=is_complement_verb_res)
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "classify_verb_form", return_value=classify_verb_form_res)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_auxiliary_token", return_value=is_auxiliary_token_res)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_dep_ncomp", return_value=is_dep_ncomp_res)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_complement_verb", return_value=is_complement_verb_res)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "classify_verb_form", return_value=classify_verb_form_res)
 
     verb, verb_dependent_token_list = construct_vsf_string_inputs
 
@@ -479,18 +479,18 @@ def test_vsf_string_constructor_case_1(
     classify_verb_form_res
 ):
     mocker.patch.object(
-        RefinedTAASSCVSFStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
+        RefinedTAASSCVACStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
     )
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_eligible_for_vsf_construction", return_value=False)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_eligible_for_vsf_construction", return_value=False)
     mocker.patch.object(
-        RefinedTAASSCVSFStringConstructor,
+        RefinedTAASSCVACStringConstructor,
         "classify_verb_or_copula",
         return_value=classify_verb_or_copula_res
     )
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_auxiliary_token", return_value=is_auxiliary_token_res)
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_dep_ncomp", return_value=is_dep_ncomp_res)
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_complement_verb", return_value=is_complement_verb_res)
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "classify_verb_form", return_value=classify_verb_form_res)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_auxiliary_token", return_value=is_auxiliary_token_res)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_dep_ncomp", return_value=is_dep_ncomp_res)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_complement_verb", return_value=is_complement_verb_res)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "classify_verb_form", return_value=classify_verb_form_res)
 
     verb, verb_dependent_token_list = construct_vsf_string_inputs
 
@@ -521,19 +521,19 @@ def test_vsf_string_constructor_case_2(
     classify_verb_form_res
 ):
     mocker.patch.object(
-        RefinedTAASSCVSFStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
+        RefinedTAASSCVACStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
     )
     # is_eligible_for_vsf_construction=False のときの動作は，case 1 で検証
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_eligible_for_vsf_construction", return_value=True)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_eligible_for_vsf_construction", return_value=True)
     mocker.patch.object(
-        RefinedTAASSCVSFStringConstructor,
+        RefinedTAASSCVACStringConstructor,
         "classify_verb_or_copula",
         return_value=classify_verb_or_copula_res
     )
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_auxiliary_token", return_value=True)
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_dep_ncomp", return_value=is_dep_ncomp_res)
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_complement_verb", return_value=is_complement_verb_res)
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "classify_verb_form", return_value=classify_verb_form_res)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_auxiliary_token", return_value=True)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_dep_ncomp", return_value=is_dep_ncomp_res)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_complement_verb", return_value=is_complement_verb_res)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "classify_verb_form", return_value=classify_verb_form_res)
 
     verb, verb_dependent_token_list = construct_vsf_string_inputs
 
@@ -566,20 +566,20 @@ def test_vsf_string_constructor_case_3(
     classify_verb_form_res
 ):
     mocker.patch.object(
-        RefinedTAASSCVSFStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
+        RefinedTAASSCVACStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
     )
     # is_eligible_for_vsf_construction=False のときの動作は，case 1 で検証
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_eligible_for_vsf_construction", return_value=True)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_eligible_for_vsf_construction", return_value=True)
     mocker.patch.object(
-        RefinedTAASSCVSFStringConstructor,
+        RefinedTAASSCVACStringConstructor,
         "classify_verb_or_copula",
         return_value=classify_verb_or_copula_res
     )
     # is_auxiliary_token=True のときの動作は，case 2 で検証
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_auxiliary_token", return_value=False)
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_dep_ncomp", return_value=True)
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_complement_verb", return_value=is_complement_verb_res)
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "classify_verb_form", return_value=classify_verb_form_res)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_auxiliary_token", return_value=False)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_dep_ncomp", return_value=True)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_complement_verb", return_value=is_complement_verb_res)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "classify_verb_form", return_value=classify_verb_form_res)
 
     verb, verb_dependent_token_list = construct_vsf_string_inputs
 
@@ -610,21 +610,21 @@ def test_vsf_string_constructor_case_4(
     classify_verb_form_res
 ):
     mocker.patch.object(
-        RefinedTAASSCVSFStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
+        RefinedTAASSCVACStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
     )
     # is_eligible_for_vsf_construction=False のときの動作は，case 1 で検証
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_eligible_for_vsf_construction", return_value=True)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_eligible_for_vsf_construction", return_value=True)
     mocker.patch.object(
-        RefinedTAASSCVSFStringConstructor,
+        RefinedTAASSCVACStringConstructor,
         "classify_verb_or_copula",
         return_value=classify_verb_or_copula_res
     )
     # is_auxiliary_token=True のときの動作は，case 2 で検証
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_auxiliary_token", return_value=False)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_auxiliary_token", return_value=False)
     # is_dep_ncomp=True のときの動作は，case 3 で検証
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_dep_ncomp", return_value=False)
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_complement_verb", return_value=False)
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "classify_verb_form", return_value=classify_verb_form_res)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_dep_ncomp", return_value=False)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_complement_verb", return_value=False)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "classify_verb_form", return_value=classify_verb_form_res)
 
     verb, verb_dependent_token_list = construct_vsf_string_inputs
 
@@ -655,22 +655,22 @@ def test_vsf_string_constructor_case_5(
     classify_verb_form_res
 ):
     mocker.patch.object(
-        RefinedTAASSCVSFStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
+        RefinedTAASSCVACStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
     )
     # is_eligible_for_vsf_construction=False のときの動作は，case 1 で検証
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_eligible_for_vsf_construction", return_value=True)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_eligible_for_vsf_construction", return_value=True)
     mocker.patch.object(
-        RefinedTAASSCVSFStringConstructor,
+        RefinedTAASSCVACStringConstructor,
         "classify_verb_or_copula",
         return_value=classify_verb_or_copula_res
     )
     # is_auxiliary_token=True のときの動作は，case 2 で検証
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_auxiliary_token", return_value=False)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_auxiliary_token", return_value=False)
     # is_dep_ncomp=True のときの動作は，case 3 で検証
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_dep_ncomp", return_value=False)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_dep_ncomp", return_value=False)
     # is_complement_verb=False のときの動作は，case 4 で検証
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "is_complement_verb", return_value=True)
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "classify_verb_form", return_value=classify_verb_form_res)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_complement_verb", return_value=True)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "classify_verb_form", return_value=classify_verb_form_res)
 
     verb, verb_dependent_token_list = construct_vsf_string_inputs
 
@@ -734,7 +734,7 @@ def test_construct_vsf_string_from_list_valid_case(
     construct_vsf_string_inputs_3,
     list_pattern
 ):
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "construct_vsf_string", return_value="VSF")
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "construct_vsf_string", return_value="VSF")
 
     verb_list = []
     verb_dependent_tokens_list = []
@@ -785,7 +785,7 @@ def test_construct_vsf_string_from_list_invalid_case(
     list_pattern,
     shorter,
 ):
-    mocker.patch.object(RefinedTAASSCVSFStringConstructor, "construct_vsf_string", return_value="VSF")
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "construct_vsf_string", return_value="VSF")
 
     verb_list = []
     verb_dependent_tokens_list = []
