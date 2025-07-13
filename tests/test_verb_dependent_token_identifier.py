@@ -5,6 +5,7 @@ import spacy
 from spacy.tokens import Doc
 
 from vsf_freq_counter.pipeline.vsf_constructor_modules.verb_dependent_token_identifier import (
+    RightwardVerbDependentTokenIdentifier,
     TAASSCLikeVerbDependentTokenIdentifier,
 )
 
@@ -67,6 +68,10 @@ def test_init_verb_dependent_token_identifier(punct_dep_list, expectation):
 @pytest.fixture
 def verb_dependent_token_identifier():
     return TAASSCLikeVerbDependentTokenIdentifier()
+
+@pytest.fixture
+def rightward_verb_dependent_token_identifier():
+    return RightwardVerbDependentTokenIdentifier()
 
 def test_is_punctuation(verb_dependent_token_identifier, doc):
     expectations = [False, False, False, False, False, False, False, False, True]
@@ -183,5 +188,33 @@ def test_integrated_identify_dependent_tokens_from_list(verb_dependent_token_ide
         expectation.append(verb_dependent_token)
 
     result = verb_dependent_token_identifier(verb_list)
+    print(result)
+    assert result == expectation
+
+
+def test_integrated_identify_rightward_dependent_tokens_from_list(rightward_verb_dependent_token_identifier, doc):
+    expectation_indices = [
+        [0],
+        [1, 2],
+        [2],
+        [3, 4, 5],
+        [4],
+        [5, 6],
+        [6, 7],
+        [7],
+        [8]
+    ]
+
+    verb_list = []
+    expectation = []
+    for indices, verb in zip(expectation_indices, doc):
+        verb_list.append(verb)
+
+        verb_dependent_token = []
+        for idx in indices:
+            verb_dependent_token.append(doc[idx])
+        expectation.append(verb_dependent_token)
+
+    result = rightward_verb_dependent_token_identifier(verb_list)
     print(result)
     assert result == expectation

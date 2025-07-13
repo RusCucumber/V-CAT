@@ -59,3 +59,46 @@ class TAASSCLikeVerbDependentTokenIdentifier(VerbDependentTokenIdentifier):
 
     def __call__(self, verb_list: list[Token]) -> list[list[Token]]:
         return self.identify_verb_dependent_tokens_from_list(verb_list)
+
+
+class RightwardVerbDependentTokenIdentifier(VerbDependentTokenIdentifier):
+    def __init__(self, punct_dep_list: Collection[str] =["punct", "discourse"]) -> None:
+        self._punct_dep_list = validate_collection_of_str(punct_dep_list)
+
+    @property
+    def punct_dep_list(self) -> Collection[str]:
+        return self._punct_dep_list
+
+    def is_punctuation(self, token: Token) -> bool:
+        if token.dep_ in self.punct_dep_list:
+            return True
+
+        return False
+
+    def identify_eligible_adjacent_tokens(self, adjacent_token_generator: Iterator) -> list[Token]:
+        adjacent_token_list = []
+        for adjacent_token in adjacent_token_generator:
+            if self.is_punctuation(adjacent_token):
+                continue
+
+            adjacent_token_list.append(adjacent_token)
+
+        return adjacent_token_list
+
+    def identify_verb_dependent_tokens(self, verb: Token) -> list[Token]:
+        adjacent_right_token_list = self.identify_eligible_adjacent_tokens(verb.rights)
+
+        verb_depndent_token_list = [verb] + adjacent_right_token_list
+
+        return verb_depndent_token_list
+
+    def identify_verb_dependent_tokens_from_list(self, verb_list: list[Token]) -> list[list[Token]]:
+        verb_depedent_tokens_list = []
+        for verb in verb_list:
+            verb_depndent_tokens = self.identify_verb_dependent_tokens(verb)
+            verb_depedent_tokens_list.append(verb_depndent_tokens)
+
+        return verb_depedent_tokens_list
+
+    def __call__(self, verb_list: list[Token]) -> list[list[Token]]:
+        return self.identify_verb_dependent_tokens_from_list(verb_list)
