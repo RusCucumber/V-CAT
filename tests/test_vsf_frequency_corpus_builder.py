@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from vsf_freq_counter.vsf_frequency_corpus_creater import RefinedTAASSCVSFFrequencyCorpusCreater
+from vsf_freq_counter.vsf_frequency_corpus_builder import RefinedTAASSCVSFFrequencyCorpusBuilder
 
 
 @pytest.fixture(scope="module")
@@ -22,7 +22,8 @@ def expectation():
     ]
 
     data = [
-        ["eat", "nsubj-v-obj", "eat_nsubj-v-obj", 3, 2, 2, 3 / 4 * 10, 2 / 4 * 10, 2 / 4 * 10],
+        ["eat", "mark-v-obj", "eat_mark-v-obj", 3, 1, 1, 3 / 4 * 10, 1 / 4 * 10, 1 / 4 * 10],
+        ["eat", "nsubj-v-obj", "eat_nsubj-v-obj", 3, 1, 1, 3 / 4 * 10, 1 / 4 * 10, 1 / 4 * 10],
         ["eat", "nsubj-v-obj-obl:tmod", "eat_nsubj-v-obj-obl:tmod", 3, 1, 1, 3 / 4 * 10, 1 / 4 * 10, 1 / 4 * 10],
         ["have", "nsubj-v-xcomp[to-inf]", "have_nsubj-v-xcomp[to-inf]", 1, 1, 1, 1 / 4 * 10, 1 / 4 * 10, 1 / 4 * 10],
     ]
@@ -36,7 +37,7 @@ def expectation():
 
 @pytest.fixture(scope="module")
 def vsf_frequency_corpus_creater():
-    vsf_frequency_corpus_creater = RefinedTAASSCVSFFrequencyCorpusCreater(
+    vsf_frequency_corpus_creater = RefinedTAASSCVSFFrequencyCorpusBuilder(
         min_frequency=None,
         normalization_unit=10
     )

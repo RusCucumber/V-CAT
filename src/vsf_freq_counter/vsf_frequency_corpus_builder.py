@@ -8,7 +8,8 @@ from vsf_freq_counter.pipeline.vsf_constructor import RefinedTAASSCVSFConstructo
 from vsf_freq_counter.pipeline.vsf_frequency_table_maker import BasicVSFFrequencyTableMaker, VSFFrequencyTableMaker
 
 
-class VSFFrequencyCorpusCreater(metaclass=ABCMeta):
+#TODO: creater から builder へと名称を変更
+class VSFFrequencyCorpusBuilder(metaclass=ABCMeta):
     @abstractmethod
     def create_vsf_frequency_corpus(self, doc: str) -> pd.DataFrame:
         raise NotImplementedError
@@ -23,7 +24,7 @@ class VSFFrequencyCorpusCreater(metaclass=ABCMeta):
     def vsf_frequency_table_maker(self) -> VSFFrequencyTableMaker:
         raise NotImplementedError
 
-class RefinedTAASSCVSFFrequencyCorpusCreater(VSFFrequencyCorpusCreater):
+class RefinedTAASSCVSFFrequencyCorpusBuilder(VSFFrequencyCorpusBuilder):
     def __init__(
             self,
             verb_xpos_list: Collection[str] = ["VB", "VBD", "VBG", "VBN", "VBP", "VBZ"],
