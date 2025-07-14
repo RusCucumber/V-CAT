@@ -19,7 +19,7 @@ class VSFStringConstructor(metaclass=ABCMeta):
     ) -> list[str|None]:
         raise NotImplementedError
 
-
+# VSF ではなく，VAC を構築するためのクラス
 class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
     def __init__(self):
         pass
@@ -42,7 +42,7 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
         return
 
     # VSF 構築の適正検証
-    def is_eligible_for_vsf_construction(self, verb_depedent_token_list: list[Token]) -> bool:
+    def is_eligible_for_vac_construction(self, verb_depedent_token_list: list[Token]) -> bool:
         """
         - input: verb_dependent_token_list (list[Token]) ... 動詞と，その動詞と隣接するトークンのリスト
         - output: bool
@@ -223,7 +223,7 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
         self.validate_verb_and_verb_dependent_token_list_pair(verb, verb_dependent_token_list)
 
         # vsf構築の条件を満たすか検証
-        if not self.is_eligible_for_vsf_construction(verb_dependent_token_list):
+        if not self.is_eligible_for_vac_construction(verb_dependent_token_list):
             return None
 
         vsf_label_list = []
