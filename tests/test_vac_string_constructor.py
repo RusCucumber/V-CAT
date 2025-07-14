@@ -52,7 +52,7 @@ def test_validate_verb_and_verb_dependent_token_list_pair(nlp, vsf_string_constr
     with pytest.raises(ValueError):
         vsf_string_constructor.validate_verb_and_verb_dependent_token_list_pair(verb, verb_dependent_token_list)
 
-def test_is_eligible_for_vsf_construction(nlp, vsf_string_constructor):
+def test_is_eligible_for_vac_construction(nlp, vsf_string_constructor):
     doc = Doc(vocab=nlp.vocab, words=["TEST", "TEST", "TEST"], spaces=[True, True, False])
     verb = doc[0]
 
@@ -60,33 +60,33 @@ def test_is_eligible_for_vsf_construction(nlp, vsf_string_constructor):
     # 1. verb_dependent_token_list が2語以上
     ## 1a. len(verb_dependent_token_list) == 3
     verb_dependent_token_1a = [doc[0], doc[1], doc[2]]
-    assert vsf_string_constructor.is_eligible_for_vsf_construction(verb_dependent_token_1a)
+    assert vsf_string_constructor.is_eligible_for_vac_construction(verb_dependent_token_1a)
 
     ## 1b. len(verb_dependent_token_list) == 2
     verb_dependent_token_1b = [doc[0], doc[1]]
-    assert vsf_string_constructor.is_eligible_for_vsf_construction(verb_dependent_token_1b)
+    assert vsf_string_constructor.is_eligible_for_vac_construction(verb_dependent_token_1b)
 
     # 2. verb_dependent_token_list が1語で，かつ，be動詞でない
     verb.lemma_ = "eat"
     verb_dependent_token_2 = [verb]
-    assert vsf_string_constructor.is_eligible_for_vsf_construction(verb_dependent_token_2)
+    assert vsf_string_constructor.is_eligible_for_vac_construction(verb_dependent_token_2)
 
     # 3. verb_dependent_token_list が1語で，かつ infinitive でない
     for non_inf_verb_tag in ["VBD", "VBG", "VBN", "VBP", "VBZ"]:
         verb.tag_ = non_inf_verb_tag
         verb_dependent_token_3 = [verb]
-        assert vsf_string_constructor.is_eligible_for_vsf_construction(verb_dependent_token_3)
+        assert vsf_string_constructor.is_eligible_for_vac_construction(verb_dependent_token_3)
 
     ### False を返す場合 ###
     # 4. verb_dependent_token_list が1語で，かつ，be動詞
     verb.lemma_ = "be"
     verb_dependent_token_4 = [verb]
-    assert not vsf_string_constructor.is_eligible_for_vsf_construction(verb_dependent_token_4)
+    assert not vsf_string_constructor.is_eligible_for_vac_construction(verb_dependent_token_4)
 
     # 5. verb_dependent_token_list が1語で，かつ，infinitive
     verb.tag_ = "VB"
     verb_dependent_token_5 = [verb]
-    assert not vsf_string_constructor.is_eligible_for_vsf_construction(verb_dependent_token_5)
+    assert not vsf_string_constructor.is_eligible_for_vac_construction(verb_dependent_token_5)
 
 
 def test_classify_verb_or_copula(nlp, vsf_string_constructor):
@@ -413,7 +413,7 @@ def construct_vsf_string_inputs(nlp, request):
     ],
     indirect=["construct_vsf_string_inputs"]
 )
-@pytest.mark.parametrize(("is_eligible_for_vsf_construction_res"), [True, False])
+@pytest.mark.parametrize(("is_eligible_for_vac_construction_res"), [True, False])
 @pytest.mark.parametrize(("classify_verb_or_copula_res"), ["v", "vcop"])
 @pytest.mark.parametrize(("is_auxiliary_token_res"), [True, False])
 @pytest.mark.parametrize(("is_dep_ncomp_res"), [True, False])
@@ -423,7 +423,7 @@ def test_vsf_string_constructor_case_0(
     mocker,
     vsf_string_constructor,
     construct_vsf_string_inputs,
-    is_eligible_for_vsf_construction_res,
+    is_eligible_for_vac_construction_res,
     classify_verb_or_copula_res,
     is_auxiliary_token_res,
     is_dep_ncomp_res,
@@ -435,8 +435,8 @@ def test_vsf_string_constructor_case_0(
     )
     mocker.patch.object(
         RefinedTAASSCVACStringConstructor,
-        "is_eligible_for_vsf_construction",
-        return_value=is_eligible_for_vsf_construction_res
+        "is_eligible_for_vac_construction",
+        return_value=is_eligible_for_vac_construction_res
     )
     mocker.patch.object(
         RefinedTAASSCVACStringConstructor,
@@ -481,7 +481,7 @@ def test_vsf_string_constructor_case_1(
     mocker.patch.object(
         RefinedTAASSCVACStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
     )
-    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_eligible_for_vsf_construction", return_value=False)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_eligible_for_vac_construction", return_value=False)
     mocker.patch.object(
         RefinedTAASSCVACStringConstructor,
         "classify_verb_or_copula",
@@ -523,8 +523,8 @@ def test_vsf_string_constructor_case_2(
     mocker.patch.object(
         RefinedTAASSCVACStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
     )
-    # is_eligible_for_vsf_construction=False のときの動作は，case 1 で検証
-    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_eligible_for_vsf_construction", return_value=True)
+    # is_eligible_for_vac_construction=False のときの動作は，case 1 で検証
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_eligible_for_vac_construction", return_value=True)
     mocker.patch.object(
         RefinedTAASSCVACStringConstructor,
         "classify_verb_or_copula",
@@ -568,8 +568,8 @@ def test_vsf_string_constructor_case_3(
     mocker.patch.object(
         RefinedTAASSCVACStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
     )
-    # is_eligible_for_vsf_construction=False のときの動作は，case 1 で検証
-    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_eligible_for_vsf_construction", return_value=True)
+    # is_eligible_for_vac_construction=False のときの動作は，case 1 で検証
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_eligible_for_vac_construction", return_value=True)
     mocker.patch.object(
         RefinedTAASSCVACStringConstructor,
         "classify_verb_or_copula",
@@ -612,8 +612,8 @@ def test_vsf_string_constructor_case_4(
     mocker.patch.object(
         RefinedTAASSCVACStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
     )
-    # is_eligible_for_vsf_construction=False のときの動作は，case 1 で検証
-    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_eligible_for_vsf_construction", return_value=True)
+    # is_eligible_for_vac_construction=False のときの動作は，case 1 で検証
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_eligible_for_vac_construction", return_value=True)
     mocker.patch.object(
         RefinedTAASSCVACStringConstructor,
         "classify_verb_or_copula",
@@ -657,8 +657,8 @@ def test_vsf_string_constructor_case_5(
     mocker.patch.object(
         RefinedTAASSCVACStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
     )
-    # is_eligible_for_vsf_construction=False のときの動作は，case 1 で検証
-    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_eligible_for_vsf_construction", return_value=True)
+    # is_eligible_for_vac_construction=False のときの動作は，case 1 で検証
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_eligible_for_vac_construction", return_value=True)
     mocker.patch.object(
         RefinedTAASSCVACStringConstructor,
         "classify_verb_or_copula",
