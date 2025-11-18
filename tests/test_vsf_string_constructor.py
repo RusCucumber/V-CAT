@@ -1,0 +1,477 @@
+import pytest
+import spacy
+from spacy.tokens import Doc
+
+from vsf_freq_counter.pipeline.vsf_constructor_modules.vsf_string_constructor import VerbTypeTaggedVSFStringConstuctor
+
+
+@pytest.fixture(scope="module")
+def nlp():
+    nlp = spacy.load("en_ud_L1_combined_trf")
+    return nlp
+
+@pytest.fixture(scope="module")
+def vsf_string_constructor():
+    return VerbTypeTaggedVSFStringConstuctor()
+
+def test_validate_verb_and_verb_dependent_token_list_pair(nlp, vsf_string_constructor):
+    doc = Doc(vocab=nlp.vocab, words=["TEST", "TEST"], spaces=[True, False])
+    verb = doc[0]
+    token = doc[1]
+
+    ### Valid Case ###
+    # 1. verb_dependent_token_list=[verb]
+    verb_dependent_token_list = [verb]
+    result_1 = vsf_string_constructor.validate_verb_and_verb_dependent_token_list_pair(verb, verb_dependent_token_list)
+    assert result_1 is None
+
+    # 2. verb_dependent_token_list=[verb, token]
+    verb_dependent_token_list = [verb, token]
+    result_2 = vsf_string_constructor.validate_verb_and_verb_dependent_token_list_pair(verb, verb_dependent_token_list)
+    assert result_2 is None
+
+    # 3. verb_dependent_token_list=[token, verb]
+    verb_dependent_token_list = [token, verb]
+    result_3 = vsf_string_constructor.validate_verb_and_verb_dependent_token_list_pair(verb, verb_dependent_token_list)
+    assert result_3 is None
+
+    ### Invalid Case ###
+    # 4. verb_dependent_tokne_list=[]
+    verb_dependent_token_list = []
+    with pytest.raises(ValueError):
+        vsf_string_constructor.validate_verb_and_verb_dependent_token_list_pair(verb, verb_dependent_token_list)
+
+    # 5. verb_dependent_tokne_list=[token]
+    verb_dependent_token_list = [token]
+    with pytest.raises(ValueError):
+        vsf_string_constructor.validate_verb_and_verb_dependent_token_list_pair(verb, verb_dependent_token_list)
+
+    # 6. verb_dependent_tokne_list=[verb, verb]
+    verb_dependent_token_list = [verb, verb]
+    with pytest.raises(ValueError):
+        vsf_string_constructor.validate_verb_and_verb_dependent_token_list_pair(verb, verb_dependent_token_list)
+
+def test_is_eligible_for_vsf_construction(nlp, vsf_string_constructor):
+    doc = Doc(vocab=nlp.vocab, words=["TEST", "TEST", "TEST"], spaces=[True, True, False])
+    verb = doc[0]
+
+    ### True を返す場合 ###
+    # 1. verb_dependent_token_list が2語以上
+    ## 1a. len(verb_dependent_token_list) == 3
+    verb_dependent_token_1a = [doc[0], doc[1], doc[2]]
+    assert vsf_string_constructor.is_eligible_for_vsf_construction(verb_dependent_token_1a)
+
+    ## 1b. len(verb_dependent_token_list) == 2
+    verb_dependent_token_1b = [doc[0], doc[1]]
+    assert vsf_string_constructor.is_eligible_for_vsf_construction(verb_dependent_token_1b)
+
+    # 2. verb_dependent_token_list が1語で，かつ，be動詞でない
+    verb.lemma_ = "eat"
+    verb_dependent_token_2 = [verb]
+    assert vsf_string_constructor.is_eligible_for_vsf_construction(verb_dependent_token_2)
+
+    # 3. verb_dependent_token_list が1語で，かつ infinitive でない
+    for non_inf_verb_tag in ["VBD", "VBG", "VBN", "VBP", "VBZ"]:
+        verb.tag_ = non_inf_verb_tag
+        verb_dependent_token_3 = [verb]
+        assert vsf_string_constructor.is_eligible_for_vsf_construction(verb_dependent_token_3)
+
+    ### False を返す場合 ###
+    # 4. verb_dependent_token_list が1語で，かつ，be動詞
+    verb.lemma_ = "be"
+    verb_dependent_token_4 = [verb]
+    assert not vsf_string_constructor.is_eligible_for_vsf_construction(verb_dependent_token_4)
+
+    # 5. verb_dependent_token_list が1語で，かつ，infinitive
+    verb.tag_ = "VB"
+    verb_dependent_token_5 = [verb]
+    assert not vsf_string_constructor.is_eligible_for_vsf_construction(verb_dependent_token_5)
+
+
+def test_classify_verb_or_copula(nlp, vsf_string_constructor):
+    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[True])
+    verb = doc[0]
+
+    ### v を返す場合 ###
+    verb.dep_ = "ROOT"
+    assert vsf_string_constructor.classify_verb_or_copula(verb) == "v"
+
+    ### vcop を返す場合 ###
+    verb.dep_ = "cop"
+    assert vsf_string_constructor.classify_verb_or_copula(verb) == "vcop"
+
+# TODO: merge 後に mocker で type check を True にする
+@pytest.mark.parametrize(("target_dep", "target_pos", "token_tag", "expectation"), [
+    pytest.param(["nsubj"], ["PRP"], ("nsubj", "PRP"), True, id="[True case] token.dep_=nsubj, token.tag_=PRP"),
+    pytest.param(["xcomp"], ["PRP"], ("nsubj", "PRP"), False, id="[False case 1] token.dep_=nsubj, token.tag_=PRP"),
+    pytest.param(["nsubj"], ["NN"], ("nsubj", "PRP"), False, id="[False case 2] token.dep_=nsubj, token.tag_=PRP"),
+    pytest.param(["xcomp"], ["NN"], ("nsubj", "PRP"), False, id="[False case 3] token.dep_=nsubj, token.tag_=PRP"),
+    pytest.param(["nsubj"], ["PRP"], ("xcomp", "PRP"), False, id="[False case 4] token.dep_=xcomp, token.tag_=PRP"),
+    pytest.param(["nsubj"], ["PRP"], ("nsubj", "NN"), False, id="[False case 5] token.dep_=nsubj, token.tag_=NN"),
+    pytest.param(["nsubj"], ["PRP"], ("xcomp", "NN"), False, id="[False case 6] token.dep_=xcomp, token.tag_=NN"),
+])
+def test_does_token_satisfy_dependency_and_pos_condition(
+    nlp,
+    vsf_string_constructor,
+    target_dep,
+    target_pos,
+    token_tag,
+    expectation
+):
+    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[True])
+    token = doc[0]
+    token.dep_ = token_tag[0]
+    token.tag_ = token_tag[1]
+
+    result = vsf_string_constructor.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
+    assert result == expectation
+
+@pytest.mark.parametrize("dep_", ["xcomp", "ccomp"])
+@pytest.mark.parametrize("tag_", ["NN", "NNP", "NNPS", "NNS", "PRP", "PRP$", "CD", "DT"])
+def test_is_dep_ncomp_true_case(nlp, vsf_string_constructor, dep_, tag_):
+    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[True])
+    token = doc[0]
+    token.dep_ = dep_
+    token.tag_ = tag_
+
+    result = vsf_string_constructor.is_dep_ncomp(token)
+    assert result
+
+@pytest.mark.parametrize("dep_", [
+    "ROOT", "acl", "acl:relcl", "advcl", "advcl:relcl", "advmod", "amod", "appos", "aux", "aux:pass",
+    "case", "cc", "cc:preconj", "compound", "compound:prt", "conj", "cop", "csubj", "dep",
+    "det", "det:predet", "discourse", "dislocated", "expl", "fixed", "flat", "goeswith", "iobj", "list",
+    "mark", "nmod", "nmod:npmod", "nmod:poss", "nmod:tmod", "nsubj", "nsubj:outer", "nsubj:pass", "nummod", "obj",
+    "obl", "obl:agent", "obl:npmod", "obl:tmod", "orphan", "parataxis", "punct", "reparandum", "vocative"
+])
+@pytest.mark.parametrize("tag_", [
+    "CC", "EX", "FW", "IN", "JJ", "JJR", "JJS", "LS", "MD",
+    "PDT", "POS", "RB", "RBR", "RBS", "RP", "SYM", "TO", "UH",
+    "VB", "VBD", "VBG", "VBN", "VBP", "VBZ", "WDT", "WP", "WP$", "WRB"
+])
+def test_is_dep_ncomp_false_case(nlp, vsf_string_constructor, dep_, tag_):
+    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[True])
+    token = doc[0]
+    token.dep_ = dep_
+    token.tag_ = tag_
+
+    result = vsf_string_constructor.is_dep_ncomp(token)
+    assert not result
+
+@pytest.mark.parametrize("dep_", [
+    "aux", "aux:pass"
+])
+@pytest.mark.parametrize("tag_", [
+    "CC", "CD", "DT", "EX", "FW", "IN", "JJ", "JJR", "JJS", "LS", "MD",
+    "NN", "NNS", "NNP", "NNPS", "PDT", "POS", "PRP", "PRP$", "RB", "RBR",
+    "RBS", "RP", "SYM", "TO", "UH", "VB", "VBD", "VBG", "VBN", "VBP",
+    "VBZ", "WDT", "WP", "WP$", "WRB"
+])
+def test_is_auxiliary_token_true_case(nlp, vsf_string_constructor, dep_, tag_):
+    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[True])
+    token = doc[0]
+    token.dep_ = dep_
+    token.tag_ = tag_
+
+    result = vsf_string_constructor.is_auxiliary_token(token)
+    assert result
+
+
+@pytest.mark.parametrize("dep_", [
+    "ROOT", "acl", "acl:relcl", "advcl", "advcl:relcl", "advmod", "amod", "appos",
+    "case", "cc", "cc:preconj", "ccomp", "compound", "compound:prt", "conj", "cop", "csubj", "dep",
+    "det", "det:predet", "discourse", "dislocated", "expl", "fixed", "flat", "goeswith", "iobj", "list",
+    "mark", "nmod", "nmod:npmod", "nmod:poss", "nmod:tmod", "nsubj", "nsubj:outer", "nsubj:pass", "nummod", "obj",
+    "obl", "obl:agent", "obl:npmod", "obl:tmod", "orphan", "parataxis", "punct", "reparandum", "vocative", "xcomp"
+])
+@pytest.mark.parametrize("tag_", [
+    "CC", "CD", "DT", "EX", "FW", "IN", "JJ", "JJR", "JJS", "LS", "MD",
+    "NN", "NNS", "NNP", "NNPS", "PDT", "POS", "PRP", "PRP$", "RB", "RBR",
+    "RBS", "RP", "SYM", "TO", "UH", "VB", "VBD", "VBG", "VBN", "VBP",
+    "VBZ", "WDT", "WP", "WP$", "WRB"
+])
+def test_is_auxiliary_token_false_case(nlp, vsf_string_constructor, dep_, tag_):
+    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[True])
+    token = doc[0]
+    token.dep_ = dep_
+    token.tag_ = tag_
+
+    result = vsf_string_constructor.is_auxiliary_token(token)
+    assert not result
+
+
+@pytest.mark.parametrize("dep_", ["advcl", "advcl:relcl", "advmod", "obl", "obl:agent", "obl:tmod"])
+@pytest.mark.parametrize("advcl_subj", [
+    "nsubj", "nsubj:pass", "nsubj:outer", "csubj", "csubj:pass", "csubj:outer", "expl"
+])
+@pytest.mark.parametrize("tag_", [
+    "CC", "CD", "DT", "EX", "FW", "IN", "JJ", "JJR", "JJS", "LS", "MD",
+    "NN", "NNS", "NNP", "NNPS", "PDT", "POS", "PRP", "PRP$", "RB", "RBR",
+    "RBS", "RP", "SYM", "TO", "UH", "VB", "VBD", "VBG", "VBN", "VBP",
+    "VBZ", "WDT", "WP", "WP$", "WRB"
+])
+def test_is_adverbial_true_case(nlp, vsf_string_constructor, dep_, advcl_subj, tag_):
+    doc = Doc(vocab=nlp.vocab, words=["TEST", "TEST"], spaces=[True, False])
+
+    token = doc[0]
+    token.dep_ = dep_
+    token.tag_ = tag_
+    doc[1].head = token
+    doc[1].dep_ = advcl_subj
+
+    result = vsf_string_constructor.is_adverbial(token)
+    assert result
+
+
+@pytest.mark.parametrize("dep_", [
+    "ROOT", "acl", "acl:relcl", "advcl", "amod", "appos", "aux", "aux:pass",
+    "case", "cc", "cc:preconj", "ccomp", "compound", "compound:prt", "conj", "cop", "csubj", "dep",
+    "det", "det:predet", "discourse", "dislocated", "expl", "fixed", "flat", "goeswith", "iobj", "list",
+    "mark", "nmod", "nmod:npmod", "nmod:poss", "nmod:tmod", "nsubj", "nsubj:outer", "nsubj:pass", "nummod", "obj",
+    "orphan", "parataxis", "punct", "reparandum", "vocative", "xcomp"
+])
+@pytest.mark.parametrize("advcl_subj", [
+    "ROOT", "acl", "acl:relcl", "advcl", "advcl:relcl", "advmod", "amod", "appos", "aux", "aux:pass",
+    "case", "cc", "cc:preconj", "ccomp", "compound", "compound:prt", "conj", "cop", "dep",
+    "det", "det:predet", "discourse", "dislocated", "fixed", "flat", "goeswith", "iobj", "list",
+    "mark", "nmod", "nmod:npmod", "nmod:poss", "nmod:tmod", "nummod", "obj",
+    "obl", "obl:agent", "obl:npmod", "obl:tmod", "orphan", "parataxis", "punct", "reparandum", "vocative", "xcomp"
+])
+@pytest.mark.parametrize("tag_", [
+    "CC", "CD", "DT", "EX", "FW", "IN", "JJ", "JJR", "JJS", "LS", "MD",
+    "NN", "NNS", "NNP", "NNPS", "PDT", "POS", "PRP", "PRP$", "RB", "RBR",
+    "RBS", "RP", "SYM", "TO", "UH", "VB", "VBD", "VBG", "VBN", "VBP",
+    "VBZ", "WDT", "WP", "WP$", "WRB"
+])
+def test_is_adverbial_false_case(nlp, vsf_string_constructor, dep_, advcl_subj, tag_):
+    doc = Doc(vocab=nlp.vocab, words=["TEST", "TEST"], spaces=[True, False])
+
+    token = doc[0]
+    token.dep_ = dep_
+    token.tag_ = tag_
+    doc[1].head = token
+    doc[1].dep_ = advcl_subj
+
+    result = vsf_string_constructor.is_adverbial(token)
+    assert not result
+
+@pytest.mark.parametrize("dep_", ["ccomp", "xcomp"])
+@pytest.mark.parametrize("tag_", ["VB", "VBD", "VBG", "VBN", "VBP", "VBZ"])
+def test_is_complement_verb_true_case(nlp, vsf_string_constructor, dep_, tag_):
+    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[True])
+    token = doc[0]
+    token.dep_ = dep_
+    token.tag_ = tag_
+
+    result = vsf_string_constructor.is_complement_verb(token)
+    assert result
+
+@pytest.mark.parametrize("dep_", [
+    "ROOT", "acl", "acl:relcl", "advcl", "advcl:relcl", "advmod", "amod", "appos", "aux", "aux:pass",
+    "case", "cc", "cc:preconj", "compound", "compound:prt", "conj", "cop", "csubj", "dep",
+    "det", "det:predet", "discourse", "dislocated", "expl", "fixed", "flat", "goeswith", "iobj", "list",
+    "mark", "nmod", "nmod:npmod", "nmod:poss", "nmod:tmod", "nsubj", "nsubj:outer", "nsubj:pass", "nummod", "obj",
+    "obl", "obl:agent", "obl:npmod", "obl:tmod", "orphan", "parataxis", "punct", "reparandum", "vocative"
+])
+@pytest.mark.parametrize("tag_", [
+    "CC", "CD", "DT", "EX", "FW", "IN", "JJ", "JJR", "JJS", "LS", "MD",
+    "NN", "NNS", "NNP", "NNPS", "PDT", "POS", "PRP", "PRP$", "RB", "RBR",
+    "RBS", "RP", "SYM", "TO", "UH", "WDT", "WP", "WP$", "WRB"
+])
+def test_is_complement_verb_false_case(nlp, vsf_string_constructor, dep_, tag_):
+    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[True])
+    token = doc[0]
+    token.dep_ = dep_
+    token.tag_ = tag_
+
+    result = vsf_string_constructor.is_complement_verb(token)
+    assert not result
+
+def test_is_to_infinitive_true_case(nlp, vsf_string_constructor):
+    doc = Doc(vocab=nlp.vocab, words=["TEST", "TEST"], spaces=[True, False])
+
+    left_token = doc[0]
+    left_token.tag_ = "TO"
+    left_token.head = doc[1]
+
+    verb = doc[1]
+    verb.tag_ = "VB"
+    verb.head = verb
+
+    result = vsf_string_constructor.is_to_infinitive(verb)
+    assert result
+
+def test_is_to_infinitive_false_case(nlp, vsf_string_constructor):
+    doc = Doc(vocab=nlp.vocab, words=["TEST", "TEST"], spaces=[True, False])
+
+    # 1. 動詞の品詞タグが "VB" の場合
+    # 1a. lefts が空の場合
+    verb = doc[1]
+    verb.tag_ = "VB"
+
+    result_1a = vsf_string_constructor.is_to_infinitive(verb)
+    assert not result_1a
+
+    # 1b. lefts に TO 以外のタグがある場合
+    left_token = doc[0]
+    left_token.head = doc[1]
+
+    tag_list_wo_TO = [
+        "CC", "CD", "DT", "EX", "FW", "IN", "JJ", "JJR", "JJS", "LS", "MD",
+        "NN", "NNS", "NNP", "NNPS", "PDT", "POS", "PRP", "PRP$", "RB", "RBR",
+        "RBS", "RP", "SYM", "UH", "VB", "VBD", "VBG", "VBN", "VBP",
+        "VBZ", "WDT", "WP", "WP$", "WRB"
+    ]
+
+    for left_token_tag_ in tag_list_wo_TO:
+        left_token.tag_ = left_token_tag_
+        result_1b = vsf_string_constructor.is_to_infinitive(verb)
+        assert not result_1b
+
+    # 2. 動詞の品詞タグが "VB" 以外の場合
+    tag_list_wo_VB = [
+        "CC", "CD", "DT", "EX", "FW", "IN", "JJ", "JJR", "JJS", "LS", "MD",
+        "NN", "NNS", "NNP", "NNPS", "PDT", "POS", "PRP", "PRP$", "RB", "RBR",
+        "RBS", "RP", "SYM", "TO", "UH", "VBD", "VBG", "VBN", "VBP",
+        "VBZ", "WDT", "WP", "WP$", "WRB"
+    ]
+
+    for verb_tag_ in tag_list_wo_VB:
+        # 2a. left が空の場合
+        verb.tag_ = verb_tag_
+        left_token.head = left_token
+        result_2a = vsf_string_constructor.is_to_infinitive(verb)
+        assert not result_2a
+
+        # 2b. left がTOの場合
+        left_token.head = verb
+        left_token.tag_ = "TO"
+        result_2b = vsf_string_constructor.is_to_infinitive(verb)
+        assert not result_2b
+
+        # 2c. left がTO以外の場合
+        tag_list_wo_TO = [
+            "CC", "CD", "DT", "EX", "FW", "IN", "JJ", "JJR", "JJS", "LS", "MD",
+            "NN", "NNS", "NNP", "NNPS", "PDT", "POS", "PRP", "PRP$", "RB", "RBR",
+            "RBS", "RP", "SYM", "TO", "UH", "VB", "VBD", "VBG", "VBN", "VBP",
+            "VBZ", "WDT", "WP", "WP$", "WRB"
+        ]
+        for left_token_tag_ in tag_list_wo_TO:
+            left_token.tag_ = left_token_tag_
+            result_2c = vsf_string_constructor.is_to_infinitive(verb)
+            assert not result_2c
+
+def test_is_gerund_true_case(nlp, vsf_string_constructor):
+    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[False])
+    verb = doc[0]
+    verb.tag_ = "VBG"
+
+    result = vsf_string_constructor.is_gerund(verb)
+    assert result
+
+@pytest.mark.parametrize("tag_", [
+    "CC", "CD", "DT", "EX", "FW", "IN", "JJ", "JJR", "JJS", "LS", "MD",
+    "NN", "NNS", "NNP", "NNPS", "PDT", "POS", "PRP", "PRP$", "RB", "RBR",
+    "RBS", "RP", "SYM", "TO", "UH", "VB", "VBD", "VBN", "VBP",
+    "VBZ", "WDT", "WP", "WP$", "WRB"
+])
+def test_is_gerund_false_case(nlp, vsf_string_constructor, tag_):
+    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[False])
+    verb = doc[0]
+    verb.tag_ = tag_
+
+    result = vsf_string_constructor.is_gerund(verb)
+    assert not result
+
+def test_is_past_participle_true_case(nlp, vsf_string_constructor):
+    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[False])
+    verb = doc[0]
+    verb.tag_ = "VBN"
+
+    result = vsf_string_constructor.is_past_participle(verb)
+    assert result
+
+@pytest.mark.parametrize("tag_", [
+    "CC", "CD", "DT", "EX", "FW", "IN", "JJ", "JJR", "JJS", "LS", "MD",
+    "NN", "NNS", "NNP", "NNPS", "PDT", "POS", "PRP", "PRP$", "RB", "RBR",
+    "RBS", "RP", "SYM", "TO", "UH", "VB", "VBG", "VBD", "VBP",
+    "VBZ", "WDT", "WP", "WP$", "WRB"
+])
+def test_is_past_participle_false_case(nlp, vsf_string_constructor, tag_):
+    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[False])
+    verb = doc[0]
+    verb.tag_ = tag_
+
+    result = vsf_string_constructor.is_past_participle(verb)
+    assert not result
+
+def test_is_bare_infinitive_true_case(nlp, vsf_string_constructor):
+    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[False])
+    verb = doc[0]
+    verb.tag_ = "VB"
+
+    result = vsf_string_constructor.is_bare_infinitive(verb)
+    assert result
+
+@pytest.mark.parametrize("tag_", [
+    "CC", "CD", "DT", "EX", "FW", "IN", "JJ", "JJR", "JJS", "LS", "MD",
+    "NN", "NNS", "NNP", "NNPS", "PDT", "POS", "PRP", "PRP$", "RB", "RBR",
+    "RBS", "RP", "SYM", "TO", "UH", "VBN", "VBG", "VBD", "VBP",
+    "VBZ", "WDT", "WP", "WP$", "WRB"
+])
+def test_is_bare_infinitive_false_case(nlp, vsf_string_constructor, tag_):
+    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[False])
+    verb = doc[0]
+    verb.tag_ = tag_
+
+    result = vsf_string_constructor.is_bare_infinitive(verb)
+    assert not result
+
+@pytest.mark.parametrize(
+    ("is_to_infinitive_res", "is_gerund_res", "is_past_participle_res", "is_bare_infinitive_res", "expectation"),
+    [
+        pytest.param(True, False, False, False, "to-inf", id="to-inf_case"),
+        pytest.param(True, False, False, True, "to-inf", id="to-inf_case"),
+        pytest.param(True, False, True, False, "to-inf", id="to-inf_case"),
+        pytest.param(True, False, True, True, "to-inf", id="to-inf_case"),
+        pytest.param(True, True, False, False, "to-inf", id="to-inf_case"),
+        pytest.param(True, True, False, True, "to-inf", id="to-inf_case"),
+        pytest.param(True, True, True, False, "to-inf", id="to-inf_case"),
+        pytest.param(True, True, True, True, "to-inf", id="to-inf_case"),
+
+        pytest.param(False, True, False, False, "-ing", id="-ing_case"),
+        pytest.param(False, True, False, True, "-ing", id="-ing_case"),
+        pytest.param(False, True, True, False, "-ing", id="-ing_case"),
+        pytest.param(False, True, True, True, "-ing", id="-ing_case"),
+
+        pytest.param(False, False, True, False, "-ed", id="-ed_case"),
+        pytest.param(False, False, True, True, "-ed", id="-ed_case"),
+
+        pytest.param(False, False, False, True, "bare-inf", id="-bare-inf_case"),
+
+        pytest.param(False, False, False, False, "", id="past_or_present_case"),
+    ]
+)
+def test_classify_verb_form(
+    mocker,
+    nlp,
+    vsf_string_constructor,
+    is_to_infinitive_res,
+    is_gerund_res,
+    is_past_participle_res,
+    is_bare_infinitive_res,
+    expectation
+):
+    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[False])
+    verb = doc[0]
+
+    mocker.patch.object(VerbTypeTaggedVSFStringConstuctor, "is_to_infinitive", return_value=is_to_infinitive_res)
+    mocker.patch.object(VerbTypeTaggedVSFStringConstuctor, "is_gerund", return_value=is_gerund_res)
+    mocker.patch.object(VerbTypeTaggedVSFStringConstuctor, "is_past_participle", return_value=is_past_participle_res)
+    mocker.patch.object(VerbTypeTaggedVSFStringConstuctor, "is_bare_infinitive", return_value=is_bare_infinitive_res)
+
+    result = vsf_string_constructor.classify_verb_form(verb)
+    assert result == expectation
+
+# TODO: test_vac_string_constructor.py の test_vsf_string_constructor_case_1, _2, _3, _4, _5 を参考に，期待する機能が達成できるかテスト
+# TODO: その後，8種類の分類が理論的に可能かチェック
