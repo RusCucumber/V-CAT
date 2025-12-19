@@ -45,7 +45,7 @@ def test_add_frequency_columns(
     sample_vsf_frequency_table_1: pd.DataFrame,
     sample_vsf_frequency_table_2: pd.DataFrame
 ) -> None:
-    frequency_added_table = vsf_frequency_table_summarizer.summarize_vsf_frequency(
+    frequency_added_table = vsf_frequency_table_summarizer.add_vsf_frequency(
         sample_vsf_frequency_table_1,
         sample_vsf_frequency_table_2
     )
@@ -84,7 +84,7 @@ def test_re_normalize_frequencies(
 
     # MEMO: 今回は normalization_unit が None (i.e., 1_000_000) の場合のテスト
     # TODO: 他の normalization_unit でもテストを書く
-    re_normalized_table = vsf_frequency_table_summarizer.re_normalize_vsf__frequency(frequency_added_table)
+    re_normalized_table = vsf_frequency_table_summarizer.re_normalize_vsf_frequency(frequency_added_table)
 
     expected_n_construction = 9000 + 3000 + 4000 + 1000
     expected_data = {
