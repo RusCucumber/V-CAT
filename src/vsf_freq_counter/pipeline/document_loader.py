@@ -152,7 +152,7 @@ class COCATxtFileDocumentLoader(DocumentLoader):
         for sentence_raw in sentence_list_raw:
             if len(sentence_raw) == 0:
                 continue
-            
+
             sentence_clean = self.remove_text_id(sentence_raw)
             sentence_clean = self.remove_tags(sentence_clean)
             sentence_clean = self.replace_anonymized_tag(sentence_clean)

@@ -209,7 +209,8 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
 
     # VSF文字列の構築
     # TODO: verb と verb_dependent_token_list の組み合わせが妥当か検証する処理を追加
-    # MEMO: verb_depedent_token_list をループで回して，verb と一致する場合のみ，諸々の処理をスキップするようにすれば良さそう
+    # MEMO: verb_depedent_token_list をループで回して，verb と一致する場合のみ，
+    # MEMO: → 諸々の処理をスキップするようにすれば良さそう
     # MEMO: ineligible verb の場合，None を返す
     def construct_vsf_string(self, verb: Token, verb_dependent_token_list: list[Token]) -> str|None:
         """
@@ -407,7 +408,11 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         なお，副詞は以下とする．
         - advcl (副詞句)
-        - advcl:relcl (関係代名詞による副詞句; I tried to explain myself, which was a bad idea における advcl:relcl(explain, idea)).
+        - advcl:relcl
+            (
+                関係代名詞による副詞句;
+                I tried to explain myself, which was a bad idea における advcl:relcl(explain, idea)
+            ).
         - advmod (副詞)
         - obl (副詞的名詞; I will arrive there on Friday における obl(arrive, Friday))
         - obl:agent (受動態の動作主)
