@@ -13,6 +13,8 @@ from vsf_freq_counter.pipeline.vsf_frequency_table_maker import BasicVSFFrequenc
 
 
 #TODO: creater から builder へと名称を変更
+#TODO: document_loader を追加
+#TODO: document_loader が文字列のリストを返すことを前提とした仕組みに変更
 class VSFFrequencyCorpusBuilder(metaclass=ABCMeta):
     @abstractmethod
     def create_vsf_frequency_corpus(self, doc: str) -> pd.DataFrame:
