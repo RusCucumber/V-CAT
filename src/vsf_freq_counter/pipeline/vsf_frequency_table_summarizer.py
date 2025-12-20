@@ -83,4 +83,7 @@ class BasicVSFFrequencyTableSummarizer(VSFFrequencyTableSummarizer):
         return df_vsf_frequency_table
 
     def summarize_vsf_frequency_table(self, vsf_frequency_table_list: list[pd.DataFrame]) -> pd.DataFrame:
-        pass
+        df_added_vsf_frequency = self.add_vsf_frequency(vsf_frequency_table_list)
+        df_summarized_vsf_frequency = self.re_normalize_vsf_frequency(df_added_vsf_frequency)
+
+        return df_summarized_vsf_frequency
