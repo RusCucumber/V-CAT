@@ -92,7 +92,6 @@ def test_add_frequency_columns(
         "normalized_verb_construction_frequency"
     ]
 
-    frequency_added_table = frequency_added_table.drop(columns=ignore_columns)
     expected_vsf_frequency_table = expected_vsf_frequency_table.drop(columns=ignore_columns)
 
     pd.testing.assert_frame_equal(
