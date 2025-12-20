@@ -61,8 +61,26 @@ class BasicVSFFrequencyTableSummarizer(VSFFrequencyTableSummarizer):
         return df_added_vsf_frequency
 
 
-    def re_normalize_vsf_frequency(self, vsf_frequency_table: pd.DataFrame) -> pd.DataFrame:
-        pass
+    def re_normalize_vsf_frequency(self, df_vsf_frequency: pd.DataFrame) -> pd.DataFrame:
+        if df_vsf_frequency.index.names != self.INDEX:
+            raise ValueError(f"The index of df_vsf_frequency must be {self.INDEX}.")
+
+        column_mapper = {
+            "verb_frequency": "normalized_verb_frequency",
+            "construction_frequency": "normalized_construction_frequency",
+            "verb_construction_frequency": "normalized_verb_construction_frequency",
+        }
+        df_normalized_vsf_frequency = df_vsf_frequency.rename(columns=column_mapper)
+
+        if self.normalization_unit is None:
+            return df_normalized_vsf_frequency
+
+        n_construction = df_vsf_frequency["verb_construction_frequency"].sum()
+        df_normalized_vsf_frequency = (df_normalized_vsf_frequency / n_construction) * self.normalization_unit
+
+        df_vsf_frequency_table = df_vsf_frequency.join(df_normalized_vsf_frequency, how="left")
+
+        return df_vsf_frequency_table
 
     def summarize_vsf_frequency_table(self, vsf_frequency_table_list: list[pd.DataFrame]) -> pd.DataFrame:
         pass
