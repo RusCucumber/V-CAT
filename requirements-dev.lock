@@ -146,15 +146,18 @@ jupyter-server==2.16.0
     # via jupyter-lsp
     # via jupyterlab
     # via jupyterlab-server
+    # via notebook
     # via notebook-shim
 jupyter-server-terminals==0.5.3
     # via jupyter-server
-jupyterlab==4.4.3
+jupyterlab==4.5.1
+    # via notebook
     # via vsf-freq-counter
 jupyterlab-pygments==0.3.0
     # via nbconvert
-jupyterlab-server==2.27.3
+jupyterlab-server==2.28.0
     # via jupyterlab
+    # via notebook
 langcodes==3.5.0
     # via spacy
 language-data==1.3.0
@@ -190,8 +193,11 @@ nest-asyncio==1.6.0
     # via ipykernel
 networkx==3.5
     # via torch
+notebook==7.5.1
+    # via vsf-freq-counter
 notebook-shim==0.2.4
     # via jupyterlab
+    # via notebook
 numpy==1.26.4
     # via blis
     # via pandas
@@ -393,6 +399,7 @@ tornado==6.5.1
     # via jupyter-client
     # via jupyter-server
     # via jupyterlab
+    # via notebook
     # via terminado
 tqdm==4.67.1
     # via huggingface-hub
