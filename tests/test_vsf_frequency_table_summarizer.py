@@ -46,22 +46,22 @@ def expected_vsf_frequency_table() -> pd.DataFrame:
         "construction_frequency": [70.0, 60.0, 60.0, 60.0],
         "verb_construction_frequency": [90.0, 30.0, 40.0, 10.0],
         "normalized_verb_frequency": [
-            (625000.0 + 750000.0) / 170.0 * 1_000_000,
-            (375000.0) / 170.0 * 1_000_000,
-            (1000000.0 + 1000000.0) / 170.0 * 1_000_000,
-            (500000.0) / 170.0 * 1_000_000,
+            140.0 / 170.0 * 1_000_000,
+            140.0 / 170.0 * 1_000_000,
+            60.0 / 170.0 * 1_000_000,
+            20.0 / 170.0 * 1_000_000,
         ],
         "normalized_construction_frequency": [
-            (833333.0 + 1000000.0) / 170.0 * 1_000_000,
-            (500000.0) / 170.0 * 1_000_000,
-            (1000000.0 + 1000000.0) / 170.0 * 1_000_000,
-            (500000.0) / 170.0 * 1_000_000,
+            70.0 / 170.0 * 1_000_000,
+            60.0 / 170.0 * 1_000_000,
+            60.0 / 170.0 * 1_000_000,
+            60.0 / 170.0 * 1_000_000,
         ],
         "normalized_verb_construction_frequency": [
-            (625000.0 + 1000000.0) / 170.0 * 1_000_000,
-            (375000.0) / 170.0 * 1_000_000,
-            (1000000.0 + 500000.0) / 170.0 * 1_000_000,
-            (250000.0) / 170.0 * 1_000_000,
+            90.0 / 170.0 * 1_000_000,
+            30.0 / 170.0 * 1_000_000,
+            40.0 / 170.0 * 1_000_000,
+            10.0 / 170.0 * 1_000_000,
         ],
     }
 
@@ -102,7 +102,12 @@ def test_re_normalize_frequencies(
     vsf_frequency_table_summarizer: BasicVSFFrequencyTableSummarizer,
     expected_vsf_frequency_table: pd.DataFrame
 ) -> None:
-    frequency_added_table = expected_vsf_frequency_table.copy()
+    ignore_columns = [
+        "normalized_verb_frequency",
+        "normalized_construction_frequency",
+        "normalized_verb_construction_frequency"
+    ]
+    frequency_added_table = expected_vsf_frequency_table.drop(columns=ignore_columns)
 
     # MEMO: 今回は normalization_unit が None (i.e., 1_000_000) の場合のテスト
     # TODO: 他の normalization_unit でもテストを書く
