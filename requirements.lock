@@ -13,8 +13,6 @@
 anyio==4.9.0
     # via httpx
     # via jupyter-server
-appnope==0.1.4
-    # via ipykernel
 argon2-cffi==25.1.0
     # via jupyter-server
 argon2-cffi-bindings==21.2.0
@@ -196,6 +194,40 @@ numpy==1.26.4
     # via thinc
     # via transformers
     # via vsf-freq-counter
+nvidia-cublas-cu12==12.6.4.1
+    # via nvidia-cudnn-cu12
+    # via nvidia-cusolver-cu12
+    # via torch
+nvidia-cuda-cupti-cu12==12.6.80
+    # via torch
+nvidia-cuda-nvrtc-cu12==12.6.77
+    # via torch
+nvidia-cuda-runtime-cu12==12.6.77
+    # via torch
+nvidia-cudnn-cu12==9.5.1.17
+    # via torch
+nvidia-cufft-cu12==11.3.0.4
+    # via torch
+nvidia-cufile-cu12==1.11.1.6
+    # via torch
+nvidia-curand-cu12==10.3.7.77
+    # via torch
+nvidia-cusolver-cu12==11.7.1.2
+    # via torch
+nvidia-cusparse-cu12==12.5.4.2
+    # via nvidia-cusolver-cu12
+    # via torch
+nvidia-cusparselt-cu12==0.6.3
+    # via torch
+nvidia-nccl-cu12==2.26.2
+    # via torch
+nvidia-nvjitlink-cu12==12.6.85
+    # via nvidia-cufft-cu12
+    # via nvidia-cusolver-cu12
+    # via nvidia-cusparse-cu12
+    # via torch
+nvidia-nvtx-cu12==12.6.77
+    # via torch
 overrides==7.7.0
     # via jupyter-server
 packaging==25.0
@@ -292,6 +324,7 @@ setuptools==80.9.0
     # via marisa-trie
     # via spacy
     # via thinc
+    # via triton
 six==1.17.0
     # via python-dateutil
     # via rfc3339-validator
@@ -362,6 +395,8 @@ traitlets==5.14.3
     # via nbformat
 transformers==4.30.2
     # via spacy-transformers
+triton==3.3.1
+    # via torch
 typer==0.9.4
     # via pathy
     # via spacy
