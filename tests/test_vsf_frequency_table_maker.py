@@ -461,6 +461,7 @@ def test_make_vsf_frequency_table(vsf_frequency_table_maker, df_vsf_frequency_ta
     # 値の検証
     assert (result == df_vsf_frequency_table).all().all()
 
+@pytest.mark.parametrize("vsf_frequency_table_maker", [((1000, 1_000_000))], indirect=["vsf_frequency_table_maker"])
 def test_preprocess_df_verb_vsf_non_alphabets(vsf_frequency_table_maker, df_verb_vsf, df_verb_vsf_w_non_alphabets):
     result = vsf_frequency_table_maker.preprocess_df_verb_vsf(df_verb_vsf_w_non_alphabets)
 
@@ -468,6 +469,7 @@ def test_preprocess_df_verb_vsf_non_alphabets(vsf_frequency_table_maker, df_verb
 
     pd.testing.assert_frame_equal(result, df_verb_vsf)
 
+@pytest.mark.parametrize("vsf_frequency_table_maker", [((1000, 1_000_000))], indirect=["vsf_frequency_table_maker"])
 def test_preprocess_df_verb_vsf_large_case(vsf_frequency_table_maker, df_verb_vsf, df_verb_vsf_w_large_case):
     result = vsf_frequency_table_maker.preprocess_df_verb_vsf(df_verb_vsf_w_large_case)
 
@@ -475,6 +477,7 @@ def test_preprocess_df_verb_vsf_large_case(vsf_frequency_table_maker, df_verb_vs
 
     pd.testing.assert_frame_equal(result, df_verb_vsf)
 
+@pytest.mark.parametrize("vsf_frequency_table_maker", [((1000, 1_000_000))], indirect=["vsf_frequency_table_maker"])
 def test_preprocess_df_verb_vsf_non_alphabet_large_case(
         vsf_frequency_table_maker,
         df_verb_vsf,
