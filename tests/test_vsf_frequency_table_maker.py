@@ -172,6 +172,81 @@ def df_vsf_frequency_table(df_vsf_frequency, request):
 
     return df_vsf_frequency_table
 
+@pytest.fixture
+def df_verb_vsf():
+    columns = ["verb", "construction", "verb_construction"]
+    data = [
+        ["eat", "nsubj-v-obj", "eat_nsubj-v-obj"],
+        ["have", "nsubj-v-obj", "have_nsubj-v-obj"],
+        ["make", "nsubj-v-obj-xcomp[-ing]", "make_nsubj-v-obj-xcomp[-ing]"],
+        ["eat", "nsubj-v-obj", "eat_nsubj-v-obj"],
+        ["make", "nsubj-v-obj-xcomp", "make_nsubj-v-obj-xcomp"],
+        ["eat", "nsubj-v-obj-advcl", "eat_nsubj-v-obj-advcl"],
+        ["make", "nsubj-v-obj-xcomp", "make_nsubj-v-obj-xcomp"],
+    ]
+
+    df_verb_vsf = pd.DataFrame(data, columns=columns)
+    return df_verb_vsf
+
+@pytest.fixture
+def df_verb_vsf_w_non_alphabets():
+    columns = ["verb", "construction", "verb_construction"]
+    data = [
+        ["eat", "nsubj-v-obj", "eat_nsubj-v-obj"],
+        ["have", "nsubj-v-obj", "have_nsubj-v-obj"],
+        ["make", "nsubj-v-obj-xcomp[-ing]", "make_nsubj-v-obj-xcomp[-ing]"],
+        ["eat", "nsubj-v-obj", "eat_nsubj-v-obj"],
+        ["make", "nsubj-v-obj-xcomp", "make_nsubj-v-obj-xcomp"],
+        ["eat", "nsubj-v-obj-advcl", "eat_nsubj-v-obj-advcl"],
+        ["make", "nsubj-v-obj-xcomp", "make_nsubj-v-obj-xcomp"],
+        ["#", "v-conj", "#_v-conj"],
+        ["&", "v", "&_v"],
+        ["--help", "v-obj", "--help_v-obj"],
+        ["1eat", "v-advcl-parataxis", "1eat_v-advcl-parataxis"],
+        ["@reply", "v-obj", "@reply_v-obj"],
+    ]
+
+    df_verb_vsf = pd.DataFrame(data, columns=columns)
+    return df_verb_vsf
+
+@pytest.fixture
+def df_verb_vsf_w_large_case():
+    columns = ["verb", "construction", "verb_construction"]
+    data = [
+        ["eat", "nsubj-v-obj", "eat_nsubj-v-obj"],
+        ["HAVE", "nsubj-v-obj", "HAVE_nsubj-v-obj"],
+        ["MAKE", "nsubj-v-obj-xcomp[-ing]", "MAKE_nsubj-v-obj-xcomp[-ing]"],
+        ["eat", "nsubj-v-obj", "eat_nsubj-v-obj"],
+        ["make", "nsubj-v-obj-xcomp", "make_nsubj-v-obj-xcomp"],
+        ["EAT", "nsubj-v-obj-advcl", "EAT_nsubj-v-obj-advcl"],
+        ["Make", "nsubj-v-obj-xcomp", "Make_nsubj-v-obj-xcomp"],
+        ["#", "v-conj", "#_v-conj"],
+        ["&", "v", "&_v"],
+        ["--help", "v-obj", "--help_v-obj"],
+        ["1eat", "v-advcl-parataxis", "1eat_v-advcl-parataxis"],
+        ["@reply", "v-obj", "@reply_v-obj"],
+    ]
+
+    df_verb_vsf = pd.DataFrame(data, columns=columns)
+    return df_verb_vsf
+
+@pytest.fixture
+def df_verb_vsf_w_non_alphabet_large_case():
+    columns = ["verb", "construction", "verb_construction"]
+    data = [
+        ["eat", "nsubj-v-obj", "eat_nsubj-v-obj"],
+        ["HAVE", "nsubj-v-obj", "HAVE_nsubj-v-obj"],
+        ["MAKE", "nsubj-v-obj-xcomp[-ing]", "MAKE_nsubj-v-obj-xcomp[-ing]"],
+        ["eat", "nsubj-v-obj", "eat_nsubj-v-obj"],
+        ["make", "nsubj-v-obj-xcomp", "make_nsubj-v-obj-xcomp"],
+        ["EAT", "nsubj-v-obj-advcl", "EAT_nsubj-v-obj-advcl"],
+        ["Make", "nsubj-v-obj-xcomp", "Make_nsubj-v-obj-xcomp"],
+    ]
+
+    df_verb_vsf = pd.DataFrame(data, columns=columns)
+    return df_verb_vsf
+
+
 @pytest.mark.parametrize(("min_frequency"), [
     pytest.param(1000, id="default"),
     pytest.param(None, id="None"),
@@ -385,3 +460,31 @@ def test_make_vsf_frequency_table(vsf_frequency_table_maker, df_vsf_frequency_ta
 
     # 値の検証
     assert (result == df_vsf_frequency_table).all().all()
+
+@pytest.mark.parametrize("vsf_frequency_table_maker", [((1000, 1_000_000))], indirect=["vsf_frequency_table_maker"])
+def test_preprocess_df_verb_vsf_non_alphabets(vsf_frequency_table_maker, df_verb_vsf, df_verb_vsf_w_non_alphabets):
+    result = vsf_frequency_table_maker.preprocess_df_verb_vsf(df_verb_vsf_w_non_alphabets)
+
+    print(result)
+
+    pd.testing.assert_frame_equal(result, df_verb_vsf)
+
+@pytest.mark.parametrize("vsf_frequency_table_maker", [((1000, 1_000_000))], indirect=["vsf_frequency_table_maker"])
+def test_preprocess_df_verb_vsf_large_case(vsf_frequency_table_maker, df_verb_vsf, df_verb_vsf_w_large_case):
+    result = vsf_frequency_table_maker.preprocess_df_verb_vsf(df_verb_vsf_w_large_case)
+
+    print(result)
+
+    pd.testing.assert_frame_equal(result, df_verb_vsf)
+
+@pytest.mark.parametrize("vsf_frequency_table_maker", [((1000, 1_000_000))], indirect=["vsf_frequency_table_maker"])
+def test_preprocess_df_verb_vsf_non_alphabet_large_case(
+        vsf_frequency_table_maker,
+        df_verb_vsf,
+        df_verb_vsf_w_non_alphabet_large_case
+):
+    result = vsf_frequency_table_maker.preprocess_df_verb_vsf(df_verb_vsf_w_non_alphabet_large_case)
+
+    print(result)
+
+    pd.testing.assert_frame_equal(result, df_verb_vsf)
