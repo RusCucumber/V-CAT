@@ -59,6 +59,8 @@ class BasicVSFFrequencyTableMaker(VSFFrequencyTableMaker):
             "verb_construction = verb.add('_') + construction"
         )
 
+        df_verb_vsf = self.preprocess_df_verb_vsf(df_verb_vsf)
+
         group_verb_vsf = df_verb_vsf.groupby(by=["verb", "construction", "verb_construction"]) # type: ignore
         df_verb_construction_frequency = group_verb_vsf.agg(verb_construction_frequency=("verb_construction", "count"))
 
