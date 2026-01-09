@@ -33,6 +33,18 @@ class BasicVSFFrequencyTableMaker(VSFFrequencyTableMaker):
     def normalization_unit(self) -> int|None:
         return self._normalization_unit
 
+    def preprocess_df_verb_vsf(self, df_verb_vsf: pd.DataFrame) -> pd.DataFrame:
+        df_preprocessed = df_verb_vsf.copy()
+
+        mask_non_alphabets = df_preprocessed["verb"].str.contains(r'[^a-zA-Z]', regex=True)
+
+        df_preprocessed = df_preprocessed.loc[~mask_non_alphabets, :]
+
+        df_preprocessed["verb"] = df_preprocessed["verb"].str.lower()
+        df_preprocessed["verb_construction"] = df_preprocessed["verb_construction"].str.lower()
+
+        return df_preprocessed
+
     def count_vsf_frequency(self, verb_list: list[Token], vsf_string_list: list[str|None]) -> pd.DataFrame:
         validate_all_lengths_same(verb_list, vsf_string_list)
 
