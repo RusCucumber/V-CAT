@@ -13,6 +13,7 @@ dependencies = [
     "pandas>=2.3.0",
     "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.5.0/en_core_web_sm-3.5.0-py3-none-any.whl",
     "en-core-web-trf @ https://github.com/explosion/spacy-models/releases/download/en_core_web_trf-3.5.0/en_core_web_trf-3.5.0-py3-none-any.whl",
+    "flet>=0.80.1",
 ]
 readme = "README.md"
 requires-python = ">= 3.11"
@@ -31,6 +32,10 @@ dev = [
     "pytest>=8.4.0",
     "pytest-mock>=3.14.1",
     "spacy-huggingface-hub>=0.0.10",
+    "flet[all]>=0.80.1",
+    "nuitka>=2.8.9",
+    "ordered-set>=4.1.0",
+    "zstandard>=0.25.0",
 ]
 
 [tool.hatch.metadata]
@@ -38,6 +43,16 @@ allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/vsf_freq_counter"]
+
+[tool.flet]
+org = "Carnegie Mellon University"
+product = "vsf-freq-counter"
+company = "Carnegie Mellon University"
+copyright = "Copyright (C) 2026 by Ryuki"
+
+[tool.flet.app]
+path = "src"
+module = "app.py"
 
 [tool.ruff]
 target-version = "py311"
