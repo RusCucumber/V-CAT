@@ -51,7 +51,7 @@ company = "Carnegie Mellon University"
 copyright = "Copyright (C) 2026 by Ryuki"
 
 [tool.flet.app]
-path = "src"
+path = "src/gui"
 module = "app.py"
 
 [tool.ruff]
