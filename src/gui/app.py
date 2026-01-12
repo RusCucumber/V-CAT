@@ -132,11 +132,13 @@ class PickedFiles:
 
             self.files.append(Path(file.path))
 
-ParameterState = FrequencyListCreatorParameters()
-PickedFilesState = PickedFiles() # TODO: 名称変更 → InputFilesState など
+ParameterContext = ft.create_context(FrequencyListCreatorParameters())
+InputFilesContext = ft.create_context(PickedFiles())
 
 @ft.component
-def FrequencyListCreatorParametersView(state: FrequencyListCreatorParameters):
+def FrequencyListCreatorParametersView():
+    state = ft.use_context(ParameterContext)
+
     return ft.Column(
         controls=[
             ft.TextField(
@@ -186,7 +188,9 @@ def FrequencyListCreatorParametersView(state: FrequencyListCreatorParameters):
     )
 
 @ft.component
-def FilePickerButton(state: PickedFiles):
+def FilePickerButton():
+    state = ft.use_context(InputFilesContext)
+
     return ft.Column(
         controls=[
             ft.Button("Select Files", on_click=state.pick_files),
@@ -202,11 +206,23 @@ def FilePickerButton(state: PickedFiles):
 
 @ft.component
 def App():
+    parameter, _ = ft.use_state(FrequencyListCreatorParameters())
+    input_files, _ = ft.use_state(PickedFiles())
+
+    parameter_setting_views = ParameterContext(
+        parameter,
+        lambda: FrequencyListCreatorParametersView()
+    )
+    file_picker_views = InputFilesContext(
+        input_files,
+        lambda: FilePickerButton()
+    )
+
     return ft.Column(
         controls=[
-            FrequencyListCreatorParametersView(ParameterState),
+            parameter_setting_views,
             ft.Divider(),
-            FilePickerButton(PickedFilesState),
+            file_picker_views,
         ]
     )
 
