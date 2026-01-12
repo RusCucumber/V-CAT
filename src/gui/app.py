@@ -6,6 +6,104 @@ import flet as ft
 
 @ft.observable
 @dataclass
+class FrequencyListCreatorParameters:
+    """
+    頻度リスト生成のパラメータを管理する状態クラス
+    """
+
+    max_text_length: int = 1_000_000
+    is_period_eos: bool = True
+    is_excramation_eos: bool = True
+    is_question_eos: bool = True
+    other_eos_punctuation: str = ""
+    target_verb_list: list[str] = field(default_factory=list)
+    min_frequency: int = 1000
+    normalization_unit: int = 1_000_000
+
+    def set_max_text_length(self, e: ft.Event[ft.TextField]):
+        try:
+            self.max_text_length = int(e.control.value)
+            self.display_parameters()
+        except ValueError:
+            print("Invalid max text length value")
+
+    def set_is_period_eos(self, e: ft.Event[ft.Switch]):
+        self.is_period_eos = e.control.value
+        self.display_parameters()
+
+    def set_is_excramation_eos(self, e: ft.Event[ft.Switch]):
+        self.is_excramation_eos = e.control.value
+        self.display_parameters()
+
+    def set_is_question_eos(self, e: ft.Event[ft.Switch]):
+        self.is_question_eos = e.control.value
+        self.display_parameters()
+
+    def set_other_eos_punctuation(self, e: ft.Event[ft.TextField]):
+        self.other_eos_punctuation = e.control.value
+        self.display_parameters()
+
+    async def set_target_verb(self, e: ft.Event[ft.Button]):
+        picked_file_path: list[ft.FilePickerFile] \
+            = await ft.FilePicker().pick_files(
+                allow_multiple=False,
+                file_type=ft.FilePickerFileType.CUSTOM,
+                allowed_extensions=[".txt"]
+            )
+
+        if len(picked_file_path) == 0:
+            print("Target verbs were not selected")
+            self.target_verb_list = []
+            self.display_parameters()
+            return
+
+        if picked_file_path[0].path is None:
+            # NOTE: file.path can be None when the app is running in the web
+            print("File path is None. This app only supports desktop platforms.")
+            self.target_verb_list = []
+            self.display_parameters()
+            return
+
+        if not picked_file_path[0].path.endswith(".txt"):
+            print("Invalid file extension. Please select a .txt file.")
+            self.target_verb_list = []
+            self.display_parameters()
+            return
+
+        with open(picked_file_path[0].path, "r") as f:
+            self.target_verb_list = [line.strip().lower() for line in f.readlines()]
+
+        self.display_parameters()
+
+    def set_min_frequency(self, e: ft.Event[ft.TextField]):
+        try:
+            self.min_frequency = int(e.control.value)
+            self.display_parameters()
+        except ValueError:
+            print("Invalid min frequency value")
+
+    def set_normalization_unit(self, e: ft.Event[ft.TextField]):
+        try:
+            self.normalization_unit = int(e.control.value)
+            self.display_parameters()
+        except ValueError:
+            print("Invalid normalization unit value")
+
+    def display_parameters(self) -> None: # TODO: デバッグ用。ロギングに変更したい
+        print(
+            f"Max Text Length: {self.max_text_length}\n"
+            f"EOS Punctuation: "
+            f"{'.' if self.is_period_eos else ''} "
+            f"{'!' if self.is_excramation_eos else ''} "
+            f"{'?' if self.is_question_eos else ''} "
+            f"{self.other_eos_punctuation}\n"
+            f"Target Verb List: {self.target_verb_list}\n"
+            f"Min Frequency: {self.min_frequency}\n"
+            f"Normalization Unit: {self.normalization_unit}\n"
+        )
+
+@ft.observable
+@dataclass
 class PickedFiles:
     """
     ファイルピッカーで選択されたファイルのパスを管理する状態クラス
@@ -34,14 +132,65 @@ class PickedFiles:
 
             self.files.append(Path(file.path))
 
-PickedFilesState = PickedFiles()
+ParameterState = FrequencyListCreatorParameters()
+PickedFilesState = PickedFiles() # TODO: 名称変更 → InputFilesState など
+
+@ft.component
+def FrequencyListCreatorParametersView(state: FrequencyListCreatorParameters):
+    return ft.Column(
+        controls=[
+            ft.TextField(
+                label="Max Text Length",
+                value=str(state.max_text_length),
+                on_change=state.set_max_text_length,
+            ),
+            ft.Row(
+                controls=[
+                    ft.Switch(
+                        label="Period (.) as EOS",
+                        value=state.is_period_eos,
+                        on_change=state.set_is_period_eos,
+                    ),
+                    ft.Switch(
+                        label="Exclamation Mark (!) as EOS",
+                        value=state.is_excramation_eos,
+                        on_change=state.set_is_excramation_eos,
+                    ),
+                    ft.Switch(
+                        label="Question Mark (?) as EOS",
+                        value=state.is_question_eos,
+                        on_change=state.set_is_question_eos,
+                    ),
+                ]
+            ),
+            ft.TextField(
+                label="Other EOS Punctuation; separate by comma (e.g., ;, :, ...)",
+                value=state.other_eos_punctuation,
+                on_change=state.set_other_eos_punctuation,
+            ),
+            ft.Button(
+                "Select a .txt File to Set a Target Verb List",
+                on_click=state.set_target_verb,
+            ),
+            ft.TextField(
+                label="Min Frequency",
+                value=str(state.min_frequency),
+                on_change=state.set_min_frequency,
+            ),
+            ft.TextField(
+                label="Normalization Unit",
+                value=str(state.normalization_unit),
+                on_change=state.set_normalization_unit,
+            ), # type: ignore
+        ]
+    )
 
 @ft.component
 def FilePickerButton(state: PickedFiles):
     return ft.Column(
         controls=[
             ft.Button("Select Files", on_click=state.pick_files),
-            ft.ListView(
+            ft.ListView( # TODO: view を改善する; 例えば、小さいスクロール可能な領域にするなど
                 expand=True,
                 spacing=10,
                 padding=10,
@@ -51,8 +200,18 @@ def FilePickerButton(state: PickedFiles):
         ]
     )
 
+@ft.component
+def App():
+    return ft.Column(
+        controls=[
+            FrequencyListCreatorParametersView(ParameterState),
+            ft.Divider(),
+            FilePickerButton(PickedFilesState),
+        ]
+    )
+
 def main(page: ft.Page):
-    page.render(FilePickerButton, PickedFilesState)
+    page.render(App)
 
 
 ft.run(main)
