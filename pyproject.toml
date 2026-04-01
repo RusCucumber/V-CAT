@@ -36,6 +36,7 @@ dev = [
     "nuitka>=2.8.9",
     "ordered-set>=4.1.0",
     "zstandard>=0.25.0",
+    "pypdf>=6.9.2",
 ]
 
 [tool.hatch.metadata]
