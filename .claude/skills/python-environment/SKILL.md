@@ -5,7 +5,7 @@ description: 'Manages the Python environment for this research project using uv.
 
 # Python Environment Skill
 
-A skill for managing the Python environment in this research project. The project uses **[uv](https://docs.astral.sh/uv/)** for Python version management and dependency management. The project template currently pins **Python 3.12** by default; update as needed for your project. 
+A skill for managing the Python environment in this research project. The project uses **[uv](https://docs.astral.sh/uv/)** for Python version management and dependency management. This repository currently pins **Python 3.11.9** via `.python-version`, and `pyproject.toml` requires **Python >= 3.11**; update these if you intentionally change the project’s Python version.
 
 Note that `{project_name}` must be replaced with your actual project package name when following instructions in this skill. For example, if you renamed the package to `my_research_project`, replace `{project_name}` with `my_research_project` in import statements and path references.
 
