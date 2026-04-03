@@ -5,7 +5,7 @@ import pytest
 from vsf_freq_counter.common.value_checker import (
     validate_all_lengths_same,
     validate_natural_number,
-    validate_vsf_string_and_vsf_token_list_none_sync,
+    validate_none_synchronized,
 )
 
 
@@ -87,8 +87,8 @@ _tok = object()
     pytest.param([None, "SVO"],         [None, [_tok]],        id="mixed_sync"),
     pytest.param([],                    [],                    id="empty"),
 ])
-def test_validate_vsf_string_and_vsf_token_list_none_sync_valid_case(vsf_string, vsf_token_list):
-    assert validate_vsf_string_and_vsf_token_list_none_sync(vsf_string, vsf_token_list) is None
+def test_validate_none_synchronized_valid_case(vsf_string, vsf_token_list):
+    assert validate_none_synchronized(vsf_string, vsf_token_list) is None
 
 
 @pytest.mark.parametrize(("vsf_string", "vsf_token_list"), [
@@ -96,9 +96,9 @@ def test_validate_vsf_string_and_vsf_token_list_none_sync_valid_case(vsf_string,
     pytest.param(["SVO"],       [None],         id="string_not_None_token_None"),
     pytest.param(["SVO", None], [[_tok], [_tok]], id="second_index_string_None_token_not_None"),
 ])
-def test_validate_vsf_string_and_vsf_token_list_none_sync_value_error_case(vsf_string, vsf_token_list):
+def test_validate_none_synchronized_value_error_case(vsf_string, vsf_token_list):
     with pytest.raises(ValueError):
-        validate_vsf_string_and_vsf_token_list_none_sync(vsf_string, vsf_token_list)
+        validate_none_synchronized(vsf_string, vsf_token_list)
 
 
 @pytest.mark.parametrize(("value", "expectation"), [

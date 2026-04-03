@@ -22,16 +22,20 @@ def validate_all_lengths_same(arg1: Collection[Any], arg2: Collection[Any], *arg
 
     raise ValueError(f"Lengths must be same. Including lengths = {len_set}")
 
-def validate_vsf_string_and_vsf_token_list_none_sync(
-    vsf_string: list[str | None],
-    vsf_token_list: list[list[Any] | None],
+def validate_none_synchronized(
+    arg1: Collection[Any],
+    arg2: Collection[Any],
 ) -> None:
-    for i, (s, t) in enumerate(zip(vsf_string, vsf_token_list)):
+    """validate two collections are None-synchronized.
+    Note: This function does not check the lengths of the input lists.
+    Use validate_all_lengths_same to check the lengths before calling this function.
+    """
+    for i, (s, t) in enumerate(zip(arg1, arg2)):
         if (s is None) != (t is None):
             raise ValueError(
-                f"vsf_string and vsf_token_list must be None-synchronized. "
-                f"Index {i}: vsf_string is {'None' if s is None else 'not None'}, "
-                f"vsf_token_list is {'None' if t is None else 'not None'}."
+                f"arg1 and arg2 must be None-synchronized. "
+                f"Index {i}: arg1 is {'None' if s is None else 'not None'}, "
+                f"arg2 is {'None' if t is None else 'not None'}."
             )
 
 def validate_natural_number(value: Number) -> None:
