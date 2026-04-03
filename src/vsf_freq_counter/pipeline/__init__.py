@@ -1,4 +1,8 @@
 from vsf_freq_counter.pipeline.document_loader import COCATxtFileDocumentLoader, DocumentLoader, TxtFileDocumentLoader
+from vsf_freq_counter.pipeline.verb_construction_token_table_builder import (
+    BasicVerbConstructionTokenTableBuilder,
+    VerbConstructionTokenTableBuilder,
+)
 from vsf_freq_counter.pipeline.vsf_constructor import (
     RefinedTAASSCVACConstructor,
     VerbTypeTaggedVSFConstructor,
@@ -14,6 +18,8 @@ __all__ = [
     "DocumentLoader",
     "TxtFileDocumentLoader",
     "COCATxtFileDocumentLoader",
+    "VerbConstructionTokenTableBuilder",
+    "BasicVerbConstructionTokenTableBuilder",
     "VSFConstructor",
     "RefinedTAASSCVACConstructor",
     "VerbTypeTaggedVSFConstructor",

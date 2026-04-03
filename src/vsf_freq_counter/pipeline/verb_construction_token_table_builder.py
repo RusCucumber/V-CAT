@@ -1,0 +1,61 @@
+from abc import ABCMeta, abstractmethod
+
+import pandas as pd
+from spacy.tokens import Token
+
+from vsf_freq_counter.common.value_checker import validate_all_lengths_same
+
+
+class VerbConstructionTokenTableBuilder(metaclass=ABCMeta):
+    @abstractmethod
+    def build_verb_construction_token_table(
+        self,
+        verb_list: list[Token],
+        vsf_string: list[str | None],
+        vsf_token_list: list[list[Token] | None],
+    ) -> pd.DataFrame:
+        raise NotImplementedError
+
+    def __call__(
+        self,
+        verb_list: list[Token],
+        vsf_string: list[str | None],
+        vsf_token_list: list[list[Token] | None],
+    ) -> pd.DataFrame:
+        return self.build_verb_construction_token_table(verb_list, vsf_string, vsf_token_list)
+
+
+class BasicVerbConstructionTokenTableBuilder(VerbConstructionTokenTableBuilder):
+    def build_verb_construction_token_table(
+        self,
+        verb_list: list[Token],
+        vsf_string: list[str | None],
+        vsf_token_list: list[list[Token] | None],
+    ) -> pd.DataFrame:
+        validate_all_lengths_same(verb_list, vsf_string, vsf_token_list)
+
+        columns = ["verb", "construction", "tokens", "token_ids", "sentence"]
+        rows: list[dict] = []
+
+        for i, vsf_str in enumerate(vsf_string):
+            if vsf_str is None:
+                continue
+
+            verb = verb_list[i]
+            token_list = vsf_token_list[i]
+
+            tokens_repr = str([
+                t.lemma_ if t == verb else t.text
+                for t in token_list  # type: ignore[union-attr]
+            ])
+            token_ids_repr = str([t.i for t in token_list])  # type: ignore[union-attr]
+
+            rows.append({
+                "verb": verb.lemma_,
+                "construction": vsf_str,
+                "tokens": tokens_repr,
+                "token_ids": token_ids_repr,
+                "sentence": verb.sent.text,
+            })
+
+        return pd.DataFrame(rows, columns=columns)
