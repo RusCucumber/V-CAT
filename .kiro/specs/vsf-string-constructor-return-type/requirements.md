@@ -2,13 +2,17 @@
 
 ## プロジェクト概要（入力）
 
-VsfStringConstructor の返り値に、vsf_label_list: list[Token] を追加する。抽象クラスの返り値を修正し、その変更を具体クラスと依存関係のある他のクラスにも適用する。
+VsfStringConstructor の返り値に、vsf_token_list: list[Token] を追加する。抽象クラスの返り値を修正し、その変更を具体クラスと依存関係のある他のクラスにも適用する。
 
-**Issue**: [Dev] Return vsf label list by VSFStringConstructor (RusCucumber/vsf-freq-counter#14)
+**Issue**: [Dev] Return vsf token list by VSFStringConstructor (RusCucumber/vsf-freq-counter#14)
 
 ## イントロダクション
 
-本機能は、`VSFStringConstructor` が構築したVSF文字列に加え、その構築過程で使用したトークンリスト（`vsf_label_list: list[Token]`）を返り値として追加するものである。これにより、呼び出し側がVSF文字列だけでなく、その構成要素となったトークン情報にアクセスできるようになる。
+本機能は、`VSFStringConstructor` が構築したVSF文字列に加え、その構築過程で採用されたトークンリスト（`vsf_token_list: list[Token]`）を返り値として追加するものである。これにより、呼び出し側がVSF文字列だけでなく、その構成要素となった spaCy `Token` オブジェクトにアクセスできるようになる。
+
+> **変数命名規則の明確化**
+> - `vsf_token_list: list[Token]` — 返り値として追加する spaCy `Token` オブジェクトのリスト（auxiliary/adverbial 等を除外した、VSF構築に採用されたトークン）
+> - `vsf_label_list: list[str]` — `construct_vsf_string()` 内部で使用する文字列ラベルリスト（`"v"`, `"ncomp"`, `token.dep_` 等）。既存の変数名を維持する
 
 変更対象は以下の3層にわたる。
 1. `VSFStringConstructor`（抽象クラス）の返り値型定義
@@ -27,7 +31,8 @@ VsfStringConstructor の返り値に、vsf_label_list: list[Token] を追加す�
 2. The `VSFStringConstructor` shall define `construct_vsf_string_from_list()` with return type `list[tuple[str, list[Token]] | tuple[None, None]]`.
 3. The `VSFStringConstructor` shall define `__call__()` with return type consistent with `construct_vsf_string_from_list()`.
 4. If VSF構築の条件を満たさない場合、the `VSFStringConstructor` shall return `tuple[None, None]` for `construct_vsf_string()`.
-5. The `VSFStringConstructor` shall ensure that the `list[Token]` element of the return tuple contains the tokens that contributed to the VSF label construction.
+5. The `VSFStringConstructor` shall ensure that the `vsf_token_list` element of the return tuple contains the spaCy `Token` objects that were selected for VSF construction (i.e., `verb_dependent_token_list` excluding auxiliary tokens and other skipped tokens).
+6. The `VSFStringConstructor` shall maintain the internal variable name `vsf_label_list` (type `list[str]`) unchanged.
 
 ---
 
