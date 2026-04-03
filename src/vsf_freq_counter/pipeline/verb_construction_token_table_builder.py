@@ -25,6 +25,16 @@ class VerbConstructionTokenTableBuilder(metaclass=ABCMeta):
         return self.build_verb_construction_token_table(verb_list, vsf_string, vsf_token_list)
 
 
+def _build_tokens_repr(token_list: list[Token], verb: Token) -> str:
+    tokens: list[str] = []
+    for t in token_list:
+        if t == verb:
+            tokens.append(t.lemma_)
+            continue
+        tokens.append(t.text)
+    return str(tokens)
+
+
 class BasicVerbConstructionTokenTableBuilder(VerbConstructionTokenTableBuilder):
     def build_verb_construction_token_table(
         self,
@@ -44,10 +54,8 @@ class BasicVerbConstructionTokenTableBuilder(VerbConstructionTokenTableBuilder):
             verb = verb_list[i]
             token_list = vsf_token_list[i]
 
-            tokens_repr = str([
-                t.lemma_ if t == verb else t.text
-                for t in token_list  # type: ignore[union-attr]
-            ])
+            tokens_repr = _build_tokens_repr(token_list, verb)  # type: ignore[arg-type]
+
             token_ids_repr = str([t.i for t in token_list])  # type: ignore[union-attr]
 
             rows.append({
