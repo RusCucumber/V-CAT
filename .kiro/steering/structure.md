@@ -9,12 +9,12 @@
 ### Main Package
 **Location**: `src/vsf_freq_counter/`  
 **Purpose**: パッケージのルート。`vsf_frequency_corpus_builder.py`がパイプライン全体を統合するファサード  
-**Example**: `VSFFrequencyCorpusBuilder`（抽象）→ `RefinedTAASSCVACFrequencyCorpusBuilder`（具体）
+**Example**: `VSFFrequencyCorpusBuilder`（抽象）→ `RefinedTAASSCVACFrequencyCorpusBuilder` / `VerbTypeTaggedVSFFrequencyCorpusBuilder`（具体）
 
 ### Pipeline
 **Location**: `src/vsf_freq_counter/pipeline/`  
-**Purpose**: 処理ステージごとのモジュール（文書ロード・VSF構築・頻度集計）  
-**Example**: `document_loader.py`、`vsf_constructor.py`、`vsf_frequency_table_maker.py`
+**Purpose**: 処理ステージごとのモジュール（文書ロード・VSF構築・頻度集計・集約）  
+**Example**: `document_loader.py`、`vsf_constructor.py`、`vsf_frequency_table_maker.py`、`vsf_frequency_table_summarizer.py`
 
 ### VSF Constructor Modules
 **Location**: `src/vsf_freq_counter/pipeline/vsf_constructor_modules/`  
