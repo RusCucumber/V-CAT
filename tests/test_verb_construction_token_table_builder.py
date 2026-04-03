@@ -96,7 +96,15 @@ class TestBasicVerbConstructionTokenTableBuilderNormal:
             ["v-obj"],
             [[verb_token, obj_token]],
         )
-        assert list(df.columns) == ["verb", "construction", "tokens", "token_ids", "sentence", "sentence_tokens", "sentence_token_ids"]
+        assert list(df.columns) == [
+            "verb",
+            "construction",
+            "tokens",
+            "token_ids",
+            "sentence",
+            "sentence_tokens",
+            "sentence_token_ids",
+        ]
 
     def test_verb_column_contains_lemma(self, builder, verb_token, obj_token):
         df = builder.build_verb_construction_token_table(
