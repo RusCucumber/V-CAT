@@ -29,7 +29,7 @@
   - 既存のVSF文字列構築ロジック（adverbial フィルタリング、bare-infinitive 分類等）は変更しない
   - _Requirements: 3.1, 3.2, 3.3, 3.4_
 
-- [ ] 3. VSFConstructor 層の返り値型を更新する
+- [x] 3. VSFConstructor 層の返り値型を更新する
   - `VSFConstructor` 抽象クラスの `construct()` 返り値型を `tuple[list[Token], list[tuple[str, list[Token]] | tuple[None, None]]]` として定義する
   - `RefinedTAASSCVACConstructor.construct()` の返り値型注釈を更新し、`vsf_string_constructor` の新しい出力をそのまま返す
   - `VerbTypeTaggedVSFConstructor.construct()` の返り値型注釈を更新し、同様に対応する
@@ -43,7 +43,7 @@
   - `VSFFrequencyTableMaker.make_vsf_frequency_table()` のインターフェースは変更しない
   - _Requirements: 5.1, 5.2, 5.3_
 
-- [ ] 5. テストを新しい返り値フォーマットに対応させる
+- [x] 5. テストを新しい返り値フォーマットに対応させる
 
 - [x] 5.1 (P) RefinedTAASSCVAC のテストを新返り値フォーマットに対応させる
   - `test_vac_string_constructor.py` の `construct_vsf_string()` 返り値アサーションをタプル形式（`result[0]`）に更新する
@@ -59,7 +59,7 @@
   - 既知の入力に対して `vsf_token_list` に期待されるトークンが含まれ、adverbial 等スキップ対象が含まれないことを検証するテストを追加する
   - _Requirements: 3.1, 3.2, 6.3, 6.4_
 
-- [ ] 5.3 VSFConstructor のテストを新返り値フォーマットに対応させる
+- [x] 5.3 VSFConstructor のテストを新返り値フォーマットに対応させる
   - `test_vsf_constructor.py` の `vsf_string_list_expect` の型を `list[tuple]` 形式に更新する
   - `construct()` の返り値比較ロジックをタプルフォーマットに対応させる
   - _Requirements: 4.2, 4.3, 6.3_

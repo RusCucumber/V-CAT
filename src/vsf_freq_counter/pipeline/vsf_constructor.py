@@ -20,7 +20,10 @@ from vsf_freq_counter.pipeline.vsf_constructor_modules.vsf_string_constructor im
 
 class VSFConstructor(metaclass=ABCMeta):
     @abstractmethod
-    def construct(self, doc: str) -> tuple[list[Token], list[str|None]]:
+    def construct(
+            self,
+            doc: str
+    ) -> tuple[list[Token], list[tuple[str, list[Token]] | tuple[None, None]]]:
         raise NotImplementedError
 
     @property
@@ -72,13 +75,16 @@ class RefinedTAASSCVACConstructor(VSFConstructor):
     def vsf_string_constructor(self):
         return self._vsf_string_constructor
 
-    def construct(self, doc: str) -> tuple[list[Token], list[str|None]]:
+    def construct(
+            self,
+            doc: str
+    ) -> tuple[list[Token], list[tuple[str, list[Token]] | tuple[None, None]]]:
         doc_parsed = self.parser(doc)
         verb_list = self.verb_detector(doc_parsed)
         verb_dependent_tokens_list = self._verb_dependent_token_identifier(verb_list)
-        vsf_string_list = self.vsf_string_constructor(verb_list, verb_dependent_tokens_list)
+        vsf_result_list = self.vsf_string_constructor(verb_list, verb_dependent_tokens_list)
 
-        return verb_list, vsf_string_list
+        return verb_list, vsf_result_list
 
 class VerbTypeTaggedVSFConstructor(VSFConstructor):
     def __init__(
@@ -109,10 +115,13 @@ class VerbTypeTaggedVSFConstructor(VSFConstructor):
     def vsf_string_constructor(self):
         return self._vsf_string_constructor
 
-    def construct(self, doc: str) -> tuple[list[Token], list[str|None]]:
+    def construct(
+            self,
+            doc: str
+    ) -> tuple[list[Token], list[tuple[str, list[Token]] | tuple[None, None]]]:
         doc_parsed = self.parser(doc)
         verb_list = self.verb_detector(doc_parsed)
         verb_dependent_tokens_list = self._verb_dependent_token_identifier(verb_list)
-        vsf_string_list = self.vsf_string_constructor(verb_list, verb_dependent_tokens_list)
+        vsf_result_list = self.vsf_string_constructor(verb_list, verb_dependent_tokens_list)
 
-        return verb_list, vsf_string_list
+        return verb_list, vsf_result_list
