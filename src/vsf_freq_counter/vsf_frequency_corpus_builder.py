@@ -60,7 +60,12 @@ class RefinedTAASSCVACFrequencyCorpusBuilder(VSFFrequencyCorpusBuilder):
         return self._vsf_frequency_table_maker
 
     def create_vsf_frequency_corpus(self, doc: str) -> pd.DataFrame:
-        verb_list, vsf_string_list = self.vsf_constructor.construct(doc)
+        verb_list, vsf_result_list = self.vsf_constructor.construct(doc)
+        vsf_string_list: list[str | None] = []
+
+        for item in vsf_result_list:
+            vsf_string_list.append(item[0])  # タプルの最初の要素（VSF文字列）を抽出してリストに追加
+
         df_vsf_frequency_table = self.vsf_frequency_table_maker.make_vsf_frequency_table(verb_list, vsf_string_list)
 
         return df_vsf_frequency_table
@@ -95,7 +100,12 @@ class VerbTypeTaggedVSFFrequencyCorpusBuilder(VSFFrequencyCorpusBuilder):
         return self._vsf_frequency_table_maker
 
     def create_vsf_frequency_corpus(self, doc: str) -> pd.DataFrame:
-        verb_list, vsf_string_list = self.vsf_constructor.construct(doc)
+        verb_list, vsf_result_list = self.vsf_constructor.construct(doc)
+        vsf_string_list: list[str | None] = []
+
+        for item in vsf_result_list:
+            vsf_string_list.append(item[0])  # タプルの最初の要素（VSF文字列）を抽出してリストに追加
+
         df_vsf_frequency_table = self.vsf_frequency_table_maker.make_vsf_frequency_table(verb_list, vsf_string_list)
 
         return df_vsf_frequency_table

@@ -1,7 +1,10 @@
 import pandas as pd
 import pytest
 
-from vsf_freq_counter.vsf_frequency_corpus_builder import RefinedTAASSCVACFrequencyCorpusBuilder
+from vsf_freq_counter.vsf_frequency_corpus_builder import (
+    RefinedTAASSCVACFrequencyCorpusBuilder,
+    VerbTypeTaggedVSFFrequencyCorpusBuilder,
+)
 
 
 @pytest.fixture(scope="module")
@@ -43,6 +46,58 @@ def vsf_frequency_corpus_creater():
     )
 
     return vsf_frequency_corpus_creater
+
+def test_refined_corpus_builder_extracts_vsf_string_from_tuple(mocker):
+    """construct() の新返り値（tuple リスト）から str を抽出して make_vsf_frequency_table に渡すことを検証する"""
+    builder = RefinedTAASSCVACFrequencyCorpusBuilder(min_frequency=None, normalization_unit=10)
+
+    mock_verb_list = []
+    mock_vsf_result_list = [("nsubj-v-obj", []), (None, None), ("v-obj", [])]
+    mocker.patch.object(
+        builder._vsf_constructor,
+        "construct",
+        return_value=(mock_verb_list, mock_vsf_result_list)
+    )
+
+    captured_args = {}
+
+    def capture_make(verb_list, vsf_string_list):
+        captured_args["vsf_string_list"] = vsf_string_list
+        return pd.DataFrame()
+
+    mocker.patch.object(builder._vsf_frequency_table_maker, "make_vsf_frequency_table", side_effect=capture_make)
+
+    builder.create_vsf_frequency_corpus("dummy")
+
+    assert "vsf_string_list" in captured_args
+    assert captured_args["vsf_string_list"] == ["nsubj-v-obj", None, "v-obj"]
+
+
+def test_verb_tagged_corpus_builder_extracts_vsf_string_from_tuple(mocker):
+    """VerbTypeTagged 版も同様に str を抽出して make_vsf_frequency_table に渡すことを検証する"""
+    builder = VerbTypeTaggedVSFFrequencyCorpusBuilder(min_frequency=None, normalization_unit=10)
+
+    mock_verb_list = []
+    mock_vsf_result_list = [("v-nsubj", []), (None, None)]
+    mocker.patch.object(
+        builder._vsf_constructor,
+        "construct",
+        return_value=(mock_verb_list, mock_vsf_result_list)
+    )
+
+    captured_args = {}
+
+    def capture_make(verb_list, vsf_string_list):
+        captured_args["vsf_string_list"] = vsf_string_list
+        return pd.DataFrame()
+
+    mocker.patch.object(builder._vsf_frequency_table_maker, "make_vsf_frequency_table", side_effect=capture_make)
+
+    builder.create_vsf_frequency_corpus("dummy")
+
+    assert "vsf_string_list" in captured_args
+    assert captured_args["vsf_string_list"] == ["v-nsubj", None]
+
 
 def test_create_vsf_frequency_corpus(vsf_frequency_corpus_creater, sample_document, expectation):
     result = vsf_frequency_corpus_creater.create_vsf_frequency_corpus(sample_document)

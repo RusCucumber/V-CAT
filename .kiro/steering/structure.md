@@ -1,0 +1,70 @@
+# Project Structure
+
+## Organization Philosophy
+
+レイヤードアーキテクチャ + 抽象クラス駆動設計。パイプラインの各ステージは抽象基底クラス（ABCMeta）で定義され、具体クラスが実装を提供する。新しいVSF定義・コーパス形式を追加する際は既存パターンを踏襲して具体クラスを追加する。
+
+## Directory Patterns
+
+### Main Package
+**Location**: `src/vsf_freq_counter/`  
+**Purpose**: パッケージのルート。`vsf_frequency_corpus_builder.py`がパイプライン全体を統合するファサード  
+**Example**: `VSFFrequencyCorpusBuilder`（抽象）→ `RefinedTAASSCVACFrequencyCorpusBuilder`（具体）
+
+### Pipeline
+**Location**: `src/vsf_freq_counter/pipeline/`  
+**Purpose**: 処理ステージごとのモジュール（文書ロード・VSF構築・頻度集計）  
+**Example**: `document_loader.py`、`vsf_constructor.py`、`vsf_frequency_table_maker.py`
+
+### VSF Constructor Modules
+**Location**: `src/vsf_freq_counter/pipeline/vsf_constructor_modules/`  
+**Purpose**: VSF構築パイプラインの内部コンポーネント（parser・verb_detector・vsf_string_constructor等）  
+**Example**: `EnUdL1CombinedTrfParser`（Parser抽象クラスの具体実装）
+
+### Common Utilities
+**Location**: `src/vsf_freq_counter/common/`  
+**Purpose**: 型チェック・値チェック等の横断的ユーティリティ  
+**Example**: `type_checker.py`、`value_checker.py`
+
+### GUI Entry Point
+**Location**: `src/app.py`  
+**Purpose**: Fletアプリのエントリーポイント。`pyproject.toml`の`[tool.flet.app]`で参照
+
+### Tests
+**Location**: `tests/`  
+**Purpose**: pytest単体テスト。各モジュールに対応するテストファイル  
+**Example**: `test_parser.py`、`test_vsf_constructor.py`
+
+### Data
+**Location**: `data/`  
+**Purpose**: `raw/`（元データ）、`processed/`（加工済み）、`external/`（外部データ）の3層構造
+
+## Naming Conventions
+
+- **ファイル**: `snake_case`（例: `vsf_string_constructor.py`）
+- **クラス**: `PascalCase`（例: `RefinedTAASSCVACStringConstructor`）
+- **抽象クラス**: 機能を表す名詞（例: `Parser`、`VerbDetector`、`VSFConstructor`）
+- **具体クラス**: アルゴリズム名+抽象クラス名（例: `TAASSCLikeVerbDependentTokenIdentifier`）
+- **テスト**: `test_{module_name}.py`
+
+## Code Organization Principles
+
+- 抽象クラス（ABCMeta）を先に定義し、同一ファイル内に具体実装を並べる
+- `__call__`を`parse`/`detect`等のメソッドのエイリアスとして実装（callable設計）
+- インポートは絶対パス（`from vsf_freq_counter.pipeline.xxx import ...`）
+- パイプラインの各コンポーネントはプロパティ（`@property`）経由でアクセス
+
+```python
+# 典型的な抽象クラス + 具体クラスパターン
+class VSFConstructor(metaclass=ABCMeta):
+    @abstractmethod
+    def construct(self, doc: str) -> tuple[list[Token], list[str|None]]:
+        raise NotImplementedError
+
+class RefinedTAASSCVACConstructor(VSFConstructor):
+    def construct(self, doc: str) -> tuple[list[Token], list[str|None]]:
+        ...  # 具体的な実装
+```
+
+---
+_Document patterns, not file trees. New files following patterns shouldn't require updates_
