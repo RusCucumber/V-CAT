@@ -110,7 +110,9 @@ graph TB
     BuildDF --> Output
 ```
 
-**Key Decisions**: `None` 行の除外は `.dropna()` ではなく、ループ内の条件分岐で行う。これは `vsf_token_list[i]` が `None` の場合に `Token` アクセスを防ぐためである。
+**Key Decisions**:
+- `None` 行の除外は `.dropna()` ではなく、ループ内の条件分岐で行う。これは `vsf_token_list[i]` が `None` の場合に `Token` アクセスを防ぐためである。
+- `pd.DataFrame` の構築は必ず `columns=["verb", "construction", "tokens", "token_ids", "sentence"]` を明示して行う。これにより、全行がスキップされた場合（空入力・全 None）でも 5 カラム構造が保証される。`pd.DataFrame([])` はカラムなしの空 DataFrame を返すため、この指定は必須である。
 
 ---
 
@@ -162,15 +164,23 @@ class VerbConstructionTokenTableBuilder(metaclass=ABCMeta):
         vsf_token_list: list[list[Token] | None]
     ) -> pd.DataFrame:
         raise NotImplementedError
+
+    def __call__(
+        self,
+        verb_list: list[Token],
+        vsf_string: list[str | None],
+        vsf_token_list: list[list[Token] | None]
+    ) -> pd.DataFrame:
+        return self.build_verb_construction_token_table(verb_list, vsf_string, vsf_token_list)
 ```
 
 - Preconditions: `len(verb_list) == len(vsf_string) == len(vsf_token_list)`
 - Postconditions: 戻り値は `verb`, `construction`, `tokens`, `token_ids`, `sentence` の 5 カラムを持つ `pd.DataFrame`。`vsf_string[i]` が `None` の行は除外される。
 - Invariants: 入力リストの長さ不一致時は `ValueError` を送出する
+- Assumption: `vsf_string[i]` と `vsf_token_list[i]` は上流（`VSFStringConstructor`）で同期して `None` になることが保証される。`vsf_string[i] is None` のチェックにより `vsf_token_list[i]` へのアクセスは発生しない。この同期保証のバリデーションは `vsf_freq_counter.common` への将来的な追加として Issue #18 で追跡する。
 
 **Implementation Notes**
 - Integration: 抽象クラスのみ。具体実装は `BasicVerbConstructionTokenTableBuilder` が提供する。
-- Risks: 将来の具体クラスが `vsf_token_list` の `None` 処理を省略すると `AttributeError` が発生するため、Preconditions を必ず文書化する。
 
 ---
 
@@ -212,7 +222,7 @@ class BasicVerbConstructionTokenTableBuilder(VerbConstructionTokenTableBuilder):
   - `vsf_string[i]` が `None` でない行のみを含む DataFrame を返す
   - `verb` カラム: `verb_list[i].lemma_`（str）
   - `construction` カラム: `vsf_string[i]`（str）
-  - `tokens` カラム: `vsf_token_list[i]` の各トークンについて `lemma_`（verb のみ）または `text` を結合した `str(list)` 形式（str）
+  - `tokens` カラム: `vsf_token_list[i]` の各トークンについて、`verb_list[i]` と同一トークンであれば `lemma_`、それ以外は `text` を使用して結合した `str(list)` 形式（str）。構築ロジック: `str([t.lemma_ if t == verb_list[i] else t.text for t in vsf_token_list[i]])`
   - `token_ids` カラム: `vsf_token_list[i]` の各トークンの `token.i` を結合した `str(list)` 形式（str）
   - `sentence` カラム: `verb_list[i].sent.text`（str）
 - Invariants: 長さ不一致時は `ValueError`; `None` 行は除外されるが例外は送出しない
