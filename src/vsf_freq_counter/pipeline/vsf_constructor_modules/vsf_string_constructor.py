@@ -8,7 +8,11 @@ from vsf_freq_counter.common.value_checker import validate_all_lengths_same
 
 class VSFStringConstructor(metaclass=ABCMeta):
     @abstractmethod
-    def construct_vsf_string(self, verb: Token, verb_dependent_token_list: list[Token]) -> str|None:
+    def construct_vsf_string(
+            self,
+            verb: Token,
+            verb_dependent_token_list: list[Token]
+    ) -> tuple[str, list[Token]] | tuple[None, None]:
         raise NotImplementedError
 
     @abstractmethod
@@ -16,8 +20,15 @@ class VSFStringConstructor(metaclass=ABCMeta):
             self,
             verb_list: list[Token],
             verb_dependent_tokens_list: list[list[Token]]
-    ) -> list[str|None]:
+    ) -> list[tuple[str, list[Token]] | tuple[None, None]]:
         raise NotImplementedError
+
+    def __call__(
+            self,
+            verb_list: list[Token],
+            verb_dependent_tokens_list: list[list[Token]]
+    ) -> list[tuple[str, list[Token]] | tuple[None, None]]:
+        return self.construct_vsf_string_from_list(verb_list, verb_dependent_tokens_list)
 
 # VSF ではなく，VAC を構築するためのクラス
 # TODO: rename vsf to vac in variables

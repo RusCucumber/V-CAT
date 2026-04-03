@@ -1,8 +1,34 @@
+import inspect
+
 import pytest
 import spacy
-from spacy.tokens import Doc
+from spacy.tokens import Doc, Token
 
-from vsf_freq_counter.pipeline.vsf_constructor_modules.vsf_string_constructor import VerbTypeTaggedVSFStringConstuctor
+from vsf_freq_counter.pipeline.vsf_constructor_modules.vsf_string_constructor import (
+    VSFStringConstructor,
+    VerbTypeTaggedVSFStringConstuctor,
+)
+
+
+def test_vsf_string_constructor_abstract_return_type_annotations():
+    """VSFStringConstructor 抽象クラスのメソッド返り値型アノテーションを検証する"""
+    expected_single = tuple[str, list[Token]] | tuple[None, None]
+    expected_list = list[tuple[str, list[Token]] | tuple[None, None]]
+
+    sig_construct = inspect.signature(VSFStringConstructor.construct_vsf_string)
+    assert sig_construct.return_annotation == expected_single, (
+        f"construct_vsf_string の返り値型が期待値と異なる: {sig_construct.return_annotation}"
+    )
+
+    sig_from_list = inspect.signature(VSFStringConstructor.construct_vsf_string_from_list)
+    assert sig_from_list.return_annotation == expected_list, (
+        f"construct_vsf_string_from_list の返り値型が期待値と異なる: {sig_from_list.return_annotation}"
+    )
+
+    sig_call = inspect.signature(VSFStringConstructor.__call__)
+    assert sig_call.return_annotation == expected_list, (
+        f"__call__ の返り値型が期待値と異なる: {sig_call.return_annotation}"
+    )
 
 
 @pytest.fixture(scope="module")

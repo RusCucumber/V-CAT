@@ -2,7 +2,7 @@
 
 ## タスク一覧
 
-- [ ] 1. VSFStringConstructor 抽象クラスの返り値型を更新する
+- [x] 1. VSFStringConstructor 抽象クラスの返り値型を更新する
   - `construct_vsf_string()` の返り値型を `tuple[str, list[Token]] | tuple[None, None]` として定義する
   - `construct_vsf_string_from_list()` の返り値型を `list[tuple[str, list[Token]] | tuple[None, None]]` として定義する
   - `__call__()` の返り値型を `construct_vsf_string_from_list()` と一致させる
