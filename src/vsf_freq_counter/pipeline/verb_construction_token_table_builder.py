@@ -44,7 +44,7 @@ class BasicVerbConstructionTokenTableBuilder(VerbConstructionTokenTableBuilder):
     ) -> pd.DataFrame:
         validate_all_lengths_same(verb_list, vsf_string, vsf_token_list)
 
-        columns = ["verb", "construction", "tokens", "token_ids", "sentence"]
+        columns = ["verb", "construction", "tokens", "token_ids", "sentence", "sentence_tokens", "sentence_token_ids"]
         rows: list[dict] = []
 
         for i, vsf_str in enumerate(vsf_string):
@@ -64,6 +64,8 @@ class BasicVerbConstructionTokenTableBuilder(VerbConstructionTokenTableBuilder):
                 "tokens": tokens_repr,
                 "token_ids": token_ids_repr,
                 "sentence": verb.sent.text,
+                "sentence_tokens": str([t.text for t in verb.sent]),
+                "sentence_token_ids": str([t.i for t in verb.sent]),
             })
 
         return pd.DataFrame(rows, columns=columns)

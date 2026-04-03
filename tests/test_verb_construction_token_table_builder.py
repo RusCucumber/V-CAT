@@ -47,7 +47,13 @@ class TestVerbConstructionTokenTableBuilderAbstract:
 
 # ─── Task 4.1: 正常系テスト ──────────────────────────────────────────────────────
 
-def _make_token_mock(lemma: str, text: str, idx: int, sent_text: str) -> MagicMock:
+def _make_token_mock(
+    lemma: str,
+    text: str,
+    idx: int,
+    sent_text: str,
+    sent_tokens: list[tuple[str, int]] | None = None,
+) -> MagicMock:
     """spaCy Token のモックを生成する。"""
     mock = MagicMock()
     mock.lemma_ = lemma
@@ -55,6 +61,14 @@ def _make_token_mock(lemma: str, text: str, idx: int, sent_text: str) -> MagicMo
     mock.i = idx
     sent_mock = MagicMock()
     sent_mock.text = sent_text
+    if sent_tokens is not None:
+        token_mocks = []
+        for t_text, t_idx in sent_tokens:
+            t_mock = MagicMock()
+            t_mock.text = t_text
+            t_mock.i = t_idx
+            token_mocks.append(t_mock)
+        sent_mock.__iter__ = MagicMock(side_effect=lambda: iter(token_mocks))
     type(mock).sent = PropertyMock(return_value=sent_mock)
     return mock
 
@@ -76,13 +90,21 @@ class TestBasicVerbConstructionTokenTableBuilderNormal:
         mock.i = 3
         return mock
 
-    def test_returns_dataframe_with_5_columns(self, builder, verb_token, obj_token):
+    def test_returns_dataframe_with_7_columns(self, builder, verb_token, obj_token):
         df = builder.build_verb_construction_token_table(
             [verb_token],
             ["v-obj"],
             [[verb_token, obj_token]],
         )
-        assert list(df.columns) == ["verb", "construction", "tokens", "token_ids", "sentence"]
+        assert list(df.columns) == [
+            "verb",
+            "construction",
+            "tokens",
+            "token_ids",
+            "sentence",
+            "sentence_tokens",
+            "sentence_token_ids",
+        ]
 
     def test_verb_column_contains_lemma(self, builder, verb_token, obj_token):
         df = builder.build_verb_construction_token_table(
@@ -141,14 +163,14 @@ class TestBasicVerbConstructionTokenTableBuilderNormal:
         assert len(df) == 1
         assert df.iloc[0]["verb"] == "have"
 
-    def test_all_none_returns_empty_dataframe_with_5_columns(self, builder, verb_token):
+    def test_all_none_returns_empty_dataframe_with_7_columns(self, builder, verb_token):
         df = builder.build_verb_construction_token_table(
             [verb_token],
             [None],
             [None],
         )
         assert len(df) == 0
-        assert list(df.columns) == ["verb", "construction", "tokens", "token_ids", "sentence"]
+        assert list(df.columns) == ["verb", "construction", "tokens", "token_ids", "sentence", "sentence_tokens", "sentence_token_ids"]
 
     def test_multiple_rows_returned_correctly(self, builder):
         v1 = _make_token_mock("eat", "ate", 0, "He ate an apple.")
@@ -195,7 +217,9 @@ class TestBasicVerbConstructionTokenTableBuilderEdgeCases:
                 [None, None],
             )
 
-    def test_empty_inputs_return_empty_dataframe_with_5_columns(self, builder):
+    def test_empty_inputs_return_empty_dataframe_with_7_columns(self, builder):
         df = builder.build_verb_construction_token_table([], [], [])
         assert len(df) == 0
-        assert list(df.columns) == ["verb", "construction", "tokens", "token_ids", "sentence"]
+        assert list(df.columns) == [
+            "verb", "construction", "tokens", "token_ids", "sentence", "sentence_tokens", "sentence_token_ids"
+        ]
