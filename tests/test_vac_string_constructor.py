@@ -496,7 +496,7 @@ def test_vsf_string_constructor_case_1(
 
     result = vsf_string_constructor.construct_vsf_string(verb, verb_dependent_token_list)
     print(result)
-    assert result is None
+    assert result == (None, None)
 
 @pytest.mark.parametrize(
     ("construct_vsf_string_inputs"),
@@ -542,7 +542,7 @@ def test_vsf_string_constructor_case_2(
 
     result = vsf_string_constructor.construct_vsf_string(verb, verb_dependent_token_list)
     print(result)
-    assert result == expectation
+    assert result[0] == expectation
 
 @pytest.mark.parametrize(
     ("construct_vsf_string_inputs", "expected_format"),
@@ -588,7 +588,7 @@ def test_vsf_string_constructor_case_3(
 
     result = vsf_string_constructor.construct_vsf_string(verb, verb_dependent_token_list)
     print(result)
-    assert result == expectation
+    assert result[0] == expectation
 
 @pytest.mark.parametrize(
     ("construct_vsf_string_inputs", "expected_format"),
@@ -633,7 +633,7 @@ def test_vsf_string_constructor_case_4(
 
     result = vsf_string_constructor.construct_vsf_string(verb, verb_dependent_token_list)
     print(result)
-    assert result == expectation
+    assert result[0] == expectation
 
 @pytest.mark.parametrize(
     ("construct_vsf_string_inputs", "expected_format"),
@@ -681,7 +681,7 @@ def test_vsf_string_constructor_case_5(
 
     result = vsf_string_constructor.construct_vsf_string(verb, verb_dependent_token_list)
     print(result)
-    assert result == expectation
+    assert result[0] == expectation
 
 @pytest.fixture
 def construct_vsf_string_inputs_1(nlp):
@@ -820,3 +820,77 @@ def test_construct_vsf_string_from_list_invalid_case(
         result = vsf_string_constructor.construct_vsf_string_from_list(verb_list, verb_dependent_tokens_list)
         print(result)
         assert "Lengths must be same." in str(excinfo.value)
+
+
+# ---- 新返り値フォーマット検証テスト (task 2.1 / 5.1) ----
+
+def test_construct_vsf_string_returns_tuple_none_none_when_ineligible(mocker, nlp, vsf_string_constructor):
+    """VSF構築条件を満たさない場合に tuple[None, None] を返すことを検証する"""
+    doc = Doc(nlp.vocab, words=["TEST"], spaces=[False])
+    verb = doc[0]
+    verb_dependent_token_list = [verb]
+
+    mocker.patch.object(
+        RefinedTAASSCVACStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
+    )
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_eligible_for_vac_construction", return_value=False)
+
+    result = vsf_string_constructor.construct_vsf_string(verb, verb_dependent_token_list)
+
+    assert result == (None, None)
+    assert result[0] is None
+    assert result[1] is None
+
+
+def test_construct_vsf_string_returns_tuple_str_token_list_when_eligible(mocker, nlp, vsf_string_constructor):
+    """VSF構築条件を満たす場合に tuple[str, list[Token]] を返すことを検証する"""
+    doc = Doc(nlp.vocab, words=["TEST"], spaces=[False])
+    verb = doc[0]
+    verb.dep_ = "ROOT"
+    verb_dependent_token_list = [verb]
+
+    mocker.patch.object(
+        RefinedTAASSCVACStringConstructor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
+    )
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_eligible_for_vac_construction", return_value=True)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "classify_verb_or_copula", return_value="v")
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_auxiliary_token", return_value=False)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_dep_ncomp", return_value=False)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "is_complement_verb", return_value=False)
+    mocker.patch.object(RefinedTAASSCVACStringConstructor, "classify_verb_form", return_value="")
+
+    result = vsf_string_constructor.construct_vsf_string(verb, verb_dependent_token_list)
+
+    assert isinstance(result, tuple)
+    assert len(result) == 2
+    assert isinstance(result[0], str)
+    assert isinstance(result[1], list)
+    assert result[0] == "v"
+
+
+def test_construct_vsf_string_vsf_token_list_includes_verb_excludes_aux(nlp, vsf_string_constructor):
+    """vsf_token_list に動詞が含まれ、auxiliary トークンが含まれないことを検証する"""
+    doc = Doc(nlp.vocab, words=["will", "eat", "sushi"], spaces=[True, True, False])
+
+    verb = doc[1]
+    verb.dep_ = "ROOT"
+    verb.tag_ = "VBP"
+
+    aux_token = doc[0]
+    aux_token.dep_ = "aux"
+    aux_token.tag_ = "MD"
+
+    obj_token = doc[2]
+    obj_token.dep_ = "obj"
+    obj_token.tag_ = "NN"
+
+    verb_dependent_token_list = [aux_token, verb, obj_token]
+
+    result = vsf_string_constructor.construct_vsf_string(verb, verb_dependent_token_list)
+
+    assert isinstance(result, tuple)
+    assert result[0] is not None
+    vsf_token_list = result[1]
+    assert verb in vsf_token_list
+    assert aux_token not in vsf_token_list
+    assert obj_token in vsf_token_list

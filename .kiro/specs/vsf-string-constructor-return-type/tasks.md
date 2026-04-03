@@ -11,7 +11,7 @@
 
 - [ ] 2. 具体クラスに vsf_token_list 構築ロジックを実装する
 
-- [ ] 2.1 RefinedTAASSCVACStringConstructor の construct_vsf_string を新返り値フォーマットに対応させる
+- [x] 2.1 RefinedTAASSCVACStringConstructor の construct_vsf_string を新返り値フォーマットに対応させる
   - `vsf_label_list` 構築ループ内で `vsf_token_list` を並行して構築する
   - `is_auxiliary_token()` が True のトークンは `vsf_token_list` に追加しない（`continue` で両方スキップ）
   - 動詞本体（`verb`）は `vsf_token_list` に必ず追加する
@@ -45,7 +45,7 @@
 
 - [ ] 5. テストを新しい返り値フォーマットに対応させる
 
-- [ ] 5.1 (P) RefinedTAASSCVAC のテストを新返り値フォーマットに対応させる
+- [x] 5.1 (P) RefinedTAASSCVAC のテストを新返り値フォーマットに対応させる
   - `test_vac_string_constructor.py` の `construct_vsf_string()` 返り値アサーションをタプル形式（`result[0]`）に更新する
   - `construct_vsf_string()` が VSF構築条件を満たす場合に `tuple[str, list[Token]]` を返すことを検証するテストを追加する
   - `construct_vsf_string()` が条件を満たさない場合に `tuple[None, None]` を返すことを検証するテストを追加する
