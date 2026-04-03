@@ -64,7 +64,7 @@
   - `construct()` の返り値比較ロジックをタプルフォーマットに対応させる
   - _Requirements: 4.2, 4.3, 6.3_
 
-- [ ] 6. mypy 型チェックで全変更箇所の型整合性を確認する
+- [x] 6. mypy 型チェックで全変更箇所の型整合性を確認する
   - `uv run mypy src/` を実行し、変更対象ファイル（`vsf_string_constructor.py`、`vsf_constructor.py`、`vsf_frequency_corpus_builder.py`）で型エラーがゼロであることを確認する
   - `item[0]` の型推論が `str | None` として正しく解決されない場合は型ガードを追加する
   - `uv run pytest` を実行してリグレッションがないことを確認する（`test_vsf_frequency_corpus_builder.py` の `pd.DataFrame` 返り値が維持されていることを含む）
