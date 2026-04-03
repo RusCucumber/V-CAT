@@ -573,12 +573,16 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         return ""
 
 
-    def construct_vsf_string(self, verb: Token, verb_dependent_token_list: list[Token]) -> str|None:
+    def construct_vsf_string(
+            self,
+            verb: Token,
+            verb_dependent_token_list: list[Token]
+    ) -> tuple[str, list[Token]] | tuple[None, None]:
         """
         - input:
             verb (Token) ... 動詞
             verb_dependent_token_list (list[Token]) ... 動詞と，その動詞と隣接するトークンのリスト
-        - output: vsf_string ... VSF文字列
+        - output: (vsf_string, vsf_token_list) ... VSF文字列と採用トークンリストのタプル
         vsf文字列を構築する
         """
 
@@ -587,15 +591,17 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         # vsf構築の条件を満たすか検証
         if not self.is_eligible_for_vsf_construction(verb_dependent_token_list):
-            return None
+            return (None, None)
 
         vsf_label_list = []
+        vsf_token_list: list[Token] = []
         complement_verb_tag = ""
         for token in verb_dependent_token_list:
             # vsf構築対象の動詞への処理
             if token == verb:
                 vsf_label = self.classify_verb_or_copula(verb)
                 vsf_label_list.append(vsf_label)
+                vsf_token_list.append(token)
                 continue
 
             # 「vsf構築対象の動詞」の隣接トークンへの処理
@@ -605,9 +611,11 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
                 continue
             if self.is_dep_ncomp(token):
                 vsf_label_list.append("ncomp")
+                vsf_token_list.append(token)
                 continue
 
             vsf_label_list.append(token.dep_)
+            vsf_token_list.append(token)
             if self.is_complement_verb(token):
                 complement_verb_tag = self.classify_verb_form(token)
 
@@ -615,39 +623,39 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         if complement_verb_tag != "":
             vsf_string += f"[{complement_verb_tag}]"
 
-        return vsf_string
+        return (vsf_string, vsf_token_list)
 
     # VSF文字列の構築（リスト版）
     def construct_vsf_string_from_list(
             self,
             verb_list: list[Token],
             verb_dependent_tokens_list: list[list[Token]]
-    ) -> list[str|None]:
+    ) -> list[tuple[str, list[Token]] | tuple[None, None]]:
         """
         - input:
             verb_list (list[Token]) ... 動詞のリスト
             verb_dependent_tokens_list (list[list[Token]]) ... 動詞とその動詞と隣接するトークンのリストのリスト
-        - output: vsf_string_list (list[str]) ... VSF文字列のリスト
+        - output: vsf_result_list (list[tuple]) ... VSF文字列と採用トークンリストのタプルのリスト
         """
         validate_all_lengths_same(verb_list, verb_dependent_tokens_list)
 
-        vsf_string_list = []
+        vsf_result_list = []
         for verb, verb_dependent_tokens in zip(verb_list, verb_dependent_tokens_list):
-            vsf_string = self.construct_vsf_string(verb, verb_dependent_tokens)
-            vsf_string_list.append(vsf_string)
+            vsf_result = self.construct_vsf_string(verb, verb_dependent_tokens)
+            vsf_result_list.append(vsf_result)
 
-        return vsf_string_list
+        return vsf_result_list
 
     def __call__(
             self,
             verb_list: list[Token],
             verb_dependent_tokens_list: list[list[Token]]
-    ) -> list[str|None]:
+    ) -> list[tuple[str, list[Token]] | tuple[None, None]]:
         """
         - input:
             verb_list (list[Token]) ... 動詞のリスト
             verb_dependent_tokens_list (list[list[Token]]) ... 動詞とその動詞と隣接するトークンのリストのリスト
-        - output: vsf_string_list (list[str]) ... VSF文字列のリスト
+        - output: vsf_result_list (list[tuple]) ... VSF文字列と採用トークンリストのタプルのリスト
         """
 
         return self.construct_vsf_string_from_list(verb_list, verb_dependent_tokens_list)

@@ -499,5 +499,80 @@ def test_classify_verb_form(
     result = vsf_string_constructor.classify_verb_form(verb)
     assert result == expectation
 
-# TODO: test_vac_string_constructor.py の test_vsf_string_constructor_case_1, _2, _3, _4, _5 を参考に，期待する機能が達成できるかテスト
-# TODO: その後，8種類の分類が理論的に可能かチェック
+# ---- 新返り値フォーマット検証テスト (task 2.2 / 5.2) ----
+
+def test_verb_type_tagged_construct_vsf_string_returns_tuple_none_none_when_ineligible(
+    mocker, nlp, vsf_string_constructor
+):
+    """VSF構築条件を満たさない場合に tuple[None, None] を返すことを検証する"""
+    doc = Doc(nlp.vocab, words=["TEST"], spaces=[False])
+    verb = doc[0]
+    verb_dependent_token_list = [verb]
+
+    mocker.patch.object(
+        VerbTypeTaggedVSFStringConstuctor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
+    )
+    mocker.patch.object(VerbTypeTaggedVSFStringConstuctor, "is_eligible_for_vsf_construction", return_value=False)
+
+    result = vsf_string_constructor.construct_vsf_string(verb, verb_dependent_token_list)
+
+    assert result == (None, None)
+    assert result[0] is None
+    assert result[1] is None
+
+
+def test_verb_type_tagged_construct_vsf_string_returns_tuple_str_token_list_when_eligible(
+    mocker, nlp, vsf_string_constructor
+):
+    """VSF構築条件を満たす場合に tuple[str, list[Token]] を返すことを検証する"""
+    doc = Doc(nlp.vocab, words=["TEST"], spaces=[False])
+    verb = doc[0]
+    verb.dep_ = "ROOT"
+    verb_dependent_token_list = [verb]
+
+    mocker.patch.object(
+        VerbTypeTaggedVSFStringConstuctor, "validate_verb_and_verb_dependent_token_list_pair", return_value=None
+    )
+    mocker.patch.object(VerbTypeTaggedVSFStringConstuctor, "is_eligible_for_vsf_construction", return_value=True)
+    mocker.patch.object(VerbTypeTaggedVSFStringConstuctor, "classify_verb_or_copula", return_value="v")
+    mocker.patch.object(VerbTypeTaggedVSFStringConstuctor, "is_auxiliary_token", return_value=False)
+    mocker.patch.object(VerbTypeTaggedVSFStringConstuctor, "is_adverbial", return_value=False)
+    mocker.patch.object(VerbTypeTaggedVSFStringConstuctor, "is_dep_ncomp", return_value=False)
+    mocker.patch.object(VerbTypeTaggedVSFStringConstuctor, "is_complement_verb", return_value=False)
+    mocker.patch.object(VerbTypeTaggedVSFStringConstuctor, "classify_verb_form", return_value="")
+
+    result = vsf_string_constructor.construct_vsf_string(verb, verb_dependent_token_list)
+
+    assert isinstance(result, tuple)
+    assert len(result) == 2
+    assert isinstance(result[0], str)
+    assert isinstance(result[1], list)
+    assert result[0] == "v"
+
+
+def test_verb_type_tagged_construct_vsf_string_vsf_token_list_excludes_aux_and_adverbial(nlp, vsf_string_constructor):
+    """vsf_token_list に動詞が含まれ、auxiliary・adverbial トークンが含まれないことを検証する"""
+    doc = Doc(nlp.vocab, words=["will", "eat", "quickly"], spaces=[True, True, False])
+
+    verb = doc[1]
+    verb.dep_ = "ROOT"
+    verb.tag_ = "VBP"
+
+    aux_token = doc[0]
+    aux_token.dep_ = "aux"
+    aux_token.tag_ = "MD"
+
+    adv_token = doc[2]
+    adv_token.dep_ = "advmod"
+    adv_token.tag_ = "RB"
+
+    verb_dependent_token_list = [aux_token, verb, adv_token]
+
+    result = vsf_string_constructor.construct_vsf_string(verb, verb_dependent_token_list)
+
+    assert isinstance(result, tuple)
+    assert result[0] is not None
+    vsf_token_list = result[1]
+    assert verb in vsf_token_list
+    assert aux_token not in vsf_token_list
+    assert adv_token not in vsf_token_list

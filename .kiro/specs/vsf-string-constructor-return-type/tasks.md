@@ -9,7 +9,7 @@
   - 内部変数名 `vsf_label_list`（`list[str]`）は変更しない
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6_
 
-- [ ] 2. 具体クラスに vsf_token_list 構築ロジックを実装する
+- [x] 2. 具体クラスに vsf_token_list 構築ロジックを実装する
 
 - [x] 2.1 RefinedTAASSCVACStringConstructor の construct_vsf_string を新返り値フォーマットに対応させる
   - `vsf_label_list` 構築ループ内で `vsf_token_list` を並行して構築する
@@ -20,7 +20,7 @@
   - 既存のVSF文字列構築ロジック（auxiliary スキップ、ncomp 分類、補語動詞タグ付け）は変更しない
   - _Requirements: 2.1, 2.2, 2.3, 2.4_
 
-- [ ] 2.2 VerbTypeTaggedVSFStringConstuctor の construct_vsf_string を新返り値フォーマットに対応させる
+- [x] 2.2 VerbTypeTaggedVSFStringConstuctor の construct_vsf_string を新返り値フォーマットに対応させる
   - `vsf_label_list` 構築ループ内で `vsf_token_list` を並行して構築する
   - `is_auxiliary_token()` または `is_adverbial()` が True のトークンは `vsf_token_list` に追加しない
   - 動詞本体（`verb`）は `vsf_token_list` に必ず追加する
@@ -52,7 +52,7 @@
   - 既知の入力に対して `vsf_token_list` に期待されるトークンが含まれ、スキップ対象トークンが含まれないことを検証するテストを追加する
   - _Requirements: 2.1, 2.2, 6.3, 6.4_
 
-- [ ] 5.2 (P) VerbTypeTagged のテストを新返り値フォーマットに対応させる
+- [x] 5.2 (P) VerbTypeTagged のテストを新返り値フォーマットに対応させる
   - `test_vsf_string_constructor.py` に `construct_vsf_string()` の返り値フォーマット検証テストを実装する
   - `construct_vsf_string()` が VSF構築条件を満たす場合に `tuple[str, list[Token]]` を返すことを検証するテストを追加する
   - `construct_vsf_string()` が条件を満たさない場合に `tuple[None, None]` を返すことを検証するテストを追加する
