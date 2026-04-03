@@ -36,7 +36,7 @@
   - 返り値変数名は `vsf_result_list` で統一する（意味的に正確な命名）
   - _Requirements: 4.1, 4.2, 4.3_
 
-- [ ] 4. VSFFrequencyCorpusBuilder 系クラスの新返り値アンパック処理を実装する
+- [x] 4. VSFFrequencyCorpusBuilder 系クラスの新返り値アンパック処理を実装する
   - `RefinedTAASSCVACFrequencyCorpusBuilder.create_vsf_frequency_corpus()` で `construct()` の返り値をアンパックし、VSF文字列リスト（`list[str | None]`）を抽出して `vsf_frequency_table_maker` に渡す
   - `VerbTypeTaggedVSFFrequencyCorpusBuilder.create_vsf_frequency_corpus()` でも同様の抽出ロジックを実装する
   - `create_vsf_frequency_corpus()` の返り値（`pd.DataFrame`）は変更しない
