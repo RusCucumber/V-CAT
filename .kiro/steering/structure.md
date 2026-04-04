@@ -13,8 +13,8 @@
 
 ### Pipeline
 **Location**: `src/vsf_freq_counter/pipeline/`  
-**Purpose**: 処理ステージごとのモジュール（文書ロード・VSF構築・頻度集計・集約）  
-**Example**: `document_loader.py`、`vsf_constructor.py`、`vsf_frequency_table_maker.py`、`vsf_frequency_table_summarizer.py`
+**Purpose**: 処理ステージごとのモジュール（文書ロード・VSF構築・頻度集計・集約・トークンテーブル構築）  
+**Example**: `document_loader.py`、`vsf_constructor.py`、`vsf_frequency_table_maker.py`、`vsf_frequency_table_summarizer.py`、`verb_construction_token_table_builder.py`（動詞・構文・トークン対応テーブルを構築）
 
 ### VSF Constructor Modules
 **Location**: `src/vsf_freq_counter/pipeline/vsf_constructor_modules/`  
