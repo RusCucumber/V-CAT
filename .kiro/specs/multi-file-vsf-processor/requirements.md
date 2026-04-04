@@ -14,7 +14,13 @@ VSF Freq Counter の GUI アプリ化（plan.md / issue #26）に向けて、複
 
 1. The `MultiFileVSFProcessor` shall be defined using `ABCMeta` as a metaclass with `process_folder` as an `@abstractmethod`.
 2. The `MultiFileVSFProcessor` shall declare the signature of `process_folder(self, folder_path: str | Path, ...) -> tuple[pd.DataFrame, pd.DataFrame]`.
-3. The `MultiFileVSFProcessor` shall be defined in the same file as the concrete class (`src/vsf_freq_counter/pipeline/multi_file_vsf_processor.py`), following the project's code organization principle of placing the abstract class first.
+3. The `MultiFileVSFProcessor` shall declare the following five dependencies as `@property @abstractmethod`, using the corresponding abstract types as return type annotations:
+   - `document_loader` → `DocumentLoader`
+   - `vsf_constructor` → `VSFConstructor`
+   - `token_table_builder` → `VerbConstructionTokenTableBuilder`
+   - `freq_table_maker` → `VSFFrequencyTableMaker`
+   - `freq_table_summarizer` → `VSFFrequencyTableSummarizer`
+4. The `MultiFileVSFProcessor` shall be defined in the same file as the concrete class (`src/vsf_freq_counter/pipeline/multi_file_vsf_processor.py`), following the project's code organization principle of placing the abstract class first.
 
 ---
 
@@ -24,8 +30,8 @@ VSF Freq Counter の GUI アプリ化（plan.md / issue #26）に向けて、複
 
 #### Acceptance Criteria
 
-1. The `BasicMultiFileVSFProcessor` shall accept the following dependencies via `__init__`: `DocumentLoader`, `VerbTypeTaggedVSFConstructor`, `VerbConstructionTokenTableBuilder`, `VSFFrequencyTableMaker`, `VSFFrequencyTableSummarizer`.
-2. The `BasicMultiFileVSFProcessor` shall expose each dependency as a read-only `@property`.
+1. The `BasicMultiFileVSFProcessor` shall accept the following dependencies via `__init__`: `DocumentLoader`, `VSFConstructor`, `VerbConstructionTokenTableBuilder`, `VSFFrequencyTableMaker`, `VSFFrequencyTableSummarizer`.
+2. The `BasicMultiFileVSFProcessor` shall implement each abstract property declared in `MultiFileVSFProcessor` as a read-only `@property` returning the corresponding stored dependency.
 3. When `process_folder` is called, the `BasicMultiFileVSFProcessor` shall scan the specified `folder_path` and collect all files with the `.txt` extension.
 4. When `process_folder` is called, the `BasicMultiFileVSFProcessor` shall call `document_loader.load_document(txt_path)` for each `.txt` file, receiving a `list[str]` of document chunks.
 5. When each document chunk is processed, the `BasicMultiFileVSFProcessor` shall call `vsf_constructor.construct(doc)` and immediately pass the returned `Token` objects and VSF data to `token_table_builder` before any Doc object goes out of scope.
