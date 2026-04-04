@@ -16,3 +16,6 @@ tmp.*
 .mypy_cache
 
 build/
+
+# the results of planning with claude code
+plan.md
