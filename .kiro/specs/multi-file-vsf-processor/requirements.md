@@ -62,6 +62,8 @@ VSF Freq Counter の GUI アプリ化（plan.md / issue #26）に向けて、複
 1. If the specified `folder_path` does not exist, the `BasicMultiFileVSFProcessor` shall raise `FileNotFoundError` with a descriptive message including the path.
 2. If the specified `folder_path` exists but contains no `.txt` files, the `BasicMultiFileVSFProcessor` shall raise `FileNotFoundError` with a descriptive message indicating no `.txt` files were found.
 3. The `BasicMultiFileVSFProcessor` shall accept `folder_path` as either `str` or `pathlib.Path` and internally convert it to `Path` before processing.
+4. If the specified `folder_path` exists but is not a directory, the `BasicMultiFileVSFProcessor` shall raise `NotADirectoryError` with a descriptive message including the path.
+5. If all `.txt` files are processed but no verb constructions are detected (resulting in an empty accumulation list), the `BasicMultiFileVSFProcessor` shall raise `ValueError` before calling `pd.concat`, with a descriptive message indicating the path.
 
 ---
 

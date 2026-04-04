@@ -45,6 +45,8 @@
 | 4.1 | 存在しないパスで `FileNotFoundError` | `BasicMultiFileVSFProcessor` | `process_folder` | Error Path |
 | 4.2 | `.txt` ゼロ件で `FileNotFoundError` | `BasicMultiFileVSFProcessor` | `process_folder` | Error Path |
 | 4.3 | `str | Path` を内部で `Path` に変換 | `BasicMultiFileVSFProcessor` | `process_folder` | — |
+| 4.4 | ファイルパス指定時に `NotADirectoryError` | `BasicMultiFileVSFProcessor` | `process_folder` | Error Path |
+| 4.5 | 動詞ゼロ処理結果に `ValueError` | `BasicMultiFileVSFProcessor` | `process_folder` | Error Path |
 | 5.1–5.5 | テストファイルと検証内容 | `test_multi_file_vsf_processor.py` | — | — |
 
 ---
@@ -140,7 +142,8 @@ sequenceDiagram
         end
         BMFP->>Caller: progress_callback(i+1, total, filename) [if not None]
     end
-    BMFP->>BMFP: pd.concat(token_dfs, ignore_index=True)
+    BMFP->>BMFP: pd.concat(token_dfs, ignore_index=True) → token_table
+    Note over BMFP: token_table.empty == True なら ValueError
     BMFP->>VFTS: summarize_vsf_frequency_table(freq_dfs)
     VFTS-->>BMFP: freq_table
     BMFP-->>Caller: (token_table, freq_table)
@@ -156,9 +159,17 @@ sequenceDiagram
 flowchart TB
     A[process_folder 呼び出し] --> B{folder_path 存在?}
     B -- No --> E1[FileNotFoundError\npath が見つからない旨のメッセージ]
-    B -- Yes --> C{.txt ファイルが1件以上?}
+    B -- Yes --> B2{folder_path はディレクトリ?}
+    B2 -- No --> E3[NotADirectoryError\nディレクトリでない旨のメッセージ]
+    B2 -- Yes --> C{.txt ファイルが1件以上?}
     C -- No --> E2[FileNotFoundError\n.txt が見つからない旨のメッセージ]
     C -- Yes --> D[ファイル処理ループへ]
+    D --> F[全ファイル処理完了]
+    F --> H[pd.concat(token_dfs, ignore_index=True)]
+    H --> G{token_table が空(行ゼロ)?}
+    G -- Yes --> E4[ValueError\n動詞が検出されなかった旨のメッセージ]
+    G -- No --> S[summarize_vsf_frequency_table]
+    S --> I[tuple を返す]
 ```
 
 ---
@@ -330,7 +341,7 @@ class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
 
 **Implementation Notes**
 - Integration: `vsf_result_list` からの変換は `vsf_string = [item[0] for item in vsf_result_list]`、`vsf_tokens = [item[1] for item in vsf_result_list]` で行う（`vsf_frequency_corpus_builder.py` の既存パターンに倣う）
-- Validation: `Path(folder_path).exists()` で存在確認 → `list(folder.glob("*.txt"))` が空リストの場合に `FileNotFoundError` を raise する
+- Validation: `Path(folder_path).exists()` で存在確認 → `folder.is_dir()` でディレクトリ確認（`NotADirectoryError`）→ `list(folder.glob("*.txt"))` が空リストの場合に `FileNotFoundError` を raise する → 全処理後 `pd.concat(token_dfs, ignore_index=True)` を実行し、結果の DataFrame が空（`.empty == True`）の場合に `ValueError` を raise する（`summarize_vsf_frequency_table` 呼び出しより前）
 - Risks: Token ライフタイム違反は実行時エラーとして検出が困難。`construct()` と `build_verb_construction_token_table()` の呼び出しを必ず同一イテレーション内に保つこと（コードコメントで明示する）
 
 ---
@@ -386,7 +397,9 @@ class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
 | 条件 | 例外クラス | メッセージ例 |
 |------|-----------|------------|
 | `folder_path` が存在しない | `FileNotFoundError` | `"Folder not found: {folder_path}"` |
+| `folder_path` がディレクトリでない | `NotADirectoryError` | `"Not a directory: {folder_path}"` |
 | `.txt` ファイルが0件 | `FileNotFoundError` | `"No .txt files found in: {folder_path}"` |
+| 処理後 `token_dfs` が空（動詞ゼロ） | `ValueError` | `"No verb constructions were detected in any file under: {folder_path}"` |
 
 `load_document()`, `construct()` 等の内部呼び出しで発生した例外は `BasicMultiFileVSFProcessor` でキャッチせず、呼び出し元へ伝播させる。
 
@@ -412,6 +425,8 @@ class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
 | 6 | `str` パスの受け入れ | `str` 型の `folder_path` が正常に処理されること | 4.3 |
 | 7 | 進捗コールバック | `progress_callback` がファイル数回だけ呼ばれ、引数 `(1, 2, filename)`, `(2, 2, filename)` が正しいこと | 3.1–3.3 |
 | 8 | コールバック `None` | `progress_callback=None` でも正常終了すること | 3.3 |
+| 9 | ファイルパス指定 | `folder_path` にファイルパスを渡した場合に `NotADirectoryError` が raise されること | 4.4 |
+| 10 | 動詞ゼロ処理結果 | すべてのファイルから動詞が検出されない場合に `ValueError` が raise されること | 4.5 |
 
 ### Integration Tests
 
