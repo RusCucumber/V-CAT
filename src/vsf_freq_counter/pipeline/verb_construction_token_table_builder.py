@@ -3,7 +3,7 @@ from abc import ABCMeta, abstractmethod
 import pandas as pd
 from spacy.tokens import Token
 
-from vsf_freq_counter.common.value_checker import validate_all_lengths_same
+from vsf_freq_counter.common.value_checker import validate_all_lengths_same, validate_none_synchronized
 
 
 class VerbConstructionTokenTableBuilder(metaclass=ABCMeta):
@@ -43,6 +43,7 @@ class BasicVerbConstructionTokenTableBuilder(VerbConstructionTokenTableBuilder):
         vsf_token_list: list[list[Token] | None],
     ) -> pd.DataFrame:
         validate_all_lengths_same(verb_list, vsf_string, vsf_token_list)
+        validate_none_synchronized(vsf_string, vsf_token_list)
 
         columns = ["verb", "construction", "tokens", "token_ids", "sentence", "sentence_tokens", "sentence_token_ids"]
         rows: list[dict] = []

@@ -223,3 +223,13 @@ class TestBasicVerbConstructionTokenTableBuilderEdgeCases:
         assert list(df.columns) == [
             "verb", "construction", "tokens", "token_ids", "sentence", "sentence_tokens", "sentence_token_ids"
         ]
+
+    def test_raises_value_error_when_vsf_string_and_vsf_token_list_not_none_synchronized(self, builder):
+        verb = _make_token_mock("run", "runs", 0, "He runs.")
+        token = MagicMock()
+        with pytest.raises(ValueError):
+            builder.build_verb_construction_token_table(
+                [verb],
+                [None],
+                [[token]],
+            )
