@@ -222,7 +222,7 @@ def save_button(freq_table, mo):
             label="Download CSV",
         )
     except Exception as e:
-        _btn = mo.callout(mo.md(f"保存に失敗しました: {e}"), kind="danger")
+        _btn = mo.callout(mo.md(f"Failed to save: {e}"), kind="danger")
     _btn
     return
 
