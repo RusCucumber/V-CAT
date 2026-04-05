@@ -11,7 +11,7 @@ NLPパイプラインを中心としたレイヤードアーキテクチャ。�
 - **GUI Framework**: marimo >= 0.22.4（`src/notebook.py` をインタラクティブノートブックGUIとして使用
 - **Data Processing**: pandas 2.3+
 - **Package Manager**: uv（`uv.lock`でロック）
-- **Build Tool**: Nuitka（実行可能バイナリのコンパイル）
+- **Build Tool**: PyInstaller >= 6.19.0（実行可能バイナリのバンドル。Nuitka および Flet は廃止済み）
 
 ## Key Libraries
 

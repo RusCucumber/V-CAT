@@ -214,6 +214,13 @@ def _launch_marimo(notebook_path: Path) -> None:
 
 **テストパターン**: `pytest` + `monkeypatch`（`sys` 属性）または `unittest.mock.patch`。`sys.frozen` / `sys._MEIPASS` / `sys.argv` のモックで完結可能。
 
+**pytest パス設定**: `src/launcher.py` はパッケージに含まれないため、`tests/test_launcher.py` が `import launcher` でモジュールを解決できるよう `pyproject.toml` に以下を追加する：
+
+```toml
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+```
+
 ### Integration Tests
 
 PyInstaller バンドル全体の統合テストは Issue #29（`notebook.spec` 作成）完了後に手動実施。

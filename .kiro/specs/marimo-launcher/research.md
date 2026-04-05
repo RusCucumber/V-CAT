@@ -91,6 +91,23 @@
 
 ---
 
+### pytest `pythonpath` 設定の必要性
+
+- **Context**: `src/launcher.py` は `src/vsf_freq_counter/` パッケージに含まれないため、`tests/test_launcher.py` が `import launcher` を実行する際に Python がモジュールを発見できない
+- **Sources Consulted**: pyproject.toml（`[tool.hatch.build.targets.wheel]` の `packages = ["src/vsf_freq_counter"]` を確認）、pytest ドキュメント（`pythonpath` 設定）
+- **Findings**:
+  - `pyproject.toml` に `[tool.pytest.ini_options]` セクションが存在しないため、`src/` がパス検索対象に含まれていない
+  - pytest 7.0+ では `pythonpath = ["src"]` を `pyproject.toml` に追加するだけで解決できる
+  - `conftest.py` で `sys.path.insert` する方法もあるが、`pyproject.toml` 設定の方が明示的かつ再現性が高い
+- **Implications**: 実装時に `pyproject.toml` へ `[tool.pytest.ini_options] pythonpath = ["src"]` を追加すること。テスト戦略セクションに明記済み
+
+### Steering tech.md の Build Tool 不整合
+
+- **Context**: steering/tech.md が "Build Tool: Nuitka" と記載していたが、本 spec および Issue #28/#29 は PyInstaller を採用している
+- **Resolution**: tech.md を "PyInstaller >= 6.19.0（Nuitka および Flet は廃止済み）" に更新済み
+
+---
+
 ## References
 
 - [PyInstaller Runtime Information](https://pyinstaller.org/en/stable/runtime-information.html) — `sys.frozen` と `sys._MEIPASS` の公式説明
