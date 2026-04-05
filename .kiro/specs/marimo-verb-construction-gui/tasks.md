@@ -6,7 +6,7 @@
 
 ---
 
-- [ ] 1. marimo 依存関係を追加してプロジェクトセットアップを行う
+- [x] 1. marimo 依存関係を追加してプロジェクトセットアップを行う
   - `uv run marimo run src/notebook.py` の起動コマンドが動作することを確認する
   - `src/notebook.py` を新規作成し、marimo notebook として認識されるファイルヘッダーを設定する
   - _Requirements: 6.1, 6.2_
