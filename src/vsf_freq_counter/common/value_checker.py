@@ -9,6 +9,7 @@ def is_all_equal(value: Collection[Any]) -> bool:
         return True
     return False
 
+
 # TODO: fix
 # 現状，入力が "aaa" などの2文字以上の文字列の場合，*args で分解されて，エラーが発生しない
 def validate_all_lengths_same(arg1: Collection[Any], arg2: Collection[Any], *args: Collection[Any]) -> None:
@@ -21,6 +22,7 @@ def validate_all_lengths_same(arg1: Collection[Any], arg2: Collection[Any], *arg
         return
 
     raise ValueError(f"Lengths must be same. Including lengths = {len_set}")
+
 
 def validate_none_synchronized(
     arg1: Collection[Any],
@@ -37,6 +39,7 @@ def validate_none_synchronized(
                 f"Index {i}: arg1 is {'None' if s is None else 'not None'}, "
                 f"arg2 is {'None' if t is None else 'not None'}."
             )
+
 
 def validate_natural_number(value: Number) -> None:
     if not isinstance(value, Number):

@@ -12,13 +12,14 @@ class VerbDetector(metaclass=ABCMeta):
     def detect_verbs(self, doc: Doc) -> list[Token]:
         raise NotImplementedError
 
+
 class TargetVerbDetector(VerbDetector):
     def __init__(
-            self,
-            verb_xpos_list: Collection[str] =["VB", "VBD", "VBG", "VBN", "VBP", "VBZ"],
-            ineligible_dependency_list: Collection[str] =["aux", "aux:pass", "nsubj", "nsubj:pass", "iobj", "amod"],
-            target_verb_list: Optional[Collection[str]] =None
-        ):
+        self,
+        verb_xpos_list: Collection[str] = ["VB", "VBD", "VBG", "VBN", "VBP", "VBZ"],
+        ineligible_dependency_list: Collection[str] = ["aux", "aux:pass", "nsubj", "nsubj:pass", "iobj", "amod"],
+        target_verb_list: Optional[Collection[str]] = None,
+    ):
         self._verb_xpos_list = validate_collection_of_str(verb_xpos_list)
         self._ineligible_dependency_list = validate_collection_of_str(ineligible_dependency_list)
 
@@ -37,7 +38,7 @@ class TargetVerbDetector(VerbDetector):
         return self._ineligible_dependency_list
 
     @property
-    def target_verb_list(self) -> Collection[str]|None:
+    def target_verb_list(self) -> Collection[str] | None:
         return self._target_verb_list
 
     def is_verb(self, token: Token) -> bool:
@@ -49,7 +50,7 @@ class TargetVerbDetector(VerbDetector):
         return False
 
     def is_eligible_verb(self, token: Token) -> bool:
-        if token.dep_ in self.ineligible_dependency_list: # MEMO: 現状 Parser クラスと密結合...
+        if token.dep_ in self.ineligible_dependency_list:  # MEMO: 現状 Parser クラスと密結合...
             return False
 
         return True

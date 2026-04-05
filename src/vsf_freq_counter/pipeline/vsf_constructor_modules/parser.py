@@ -9,9 +9,10 @@ class Parser(metaclass=ABCMeta):
     def parse(self, doc: str) -> Doc:
         raise NotImplementedError
 
+
 class EnUdL1CombinedTrfParser(Parser):
     def __init__(self):
-        spacy.prefer_gpu() # type: ignore
+        spacy.prefer_gpu()  # type: ignore
 
         # NOTE: lemmatizer が実装されていないため，en_core_web_sm から取得
         #       英語の lemmatizer はルールベースのため，処理には影響を与えないだろう
