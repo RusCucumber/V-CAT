@@ -121,5 +121,28 @@ def processing(
     return (thread,)
 
 
+@app.cell
+def freq_table_view(freq_table, mo):
+    mo.stop(freq_table is None)
+    _df_view = mo.ui.dataframe(freq_table.reset_index())
+    return (_df_view,)
+
+
+@app.cell
+def save_button(freq_table, mo):
+    mo.stop(freq_table is None)
+    try:
+        _csv = freq_table.to_csv(index=True).encode("utf-8")
+        _btn = mo.download(
+            data=_csv,
+            filename="freq_table.csv",
+            mimetype="text/csv",
+            label="Download CSV",
+        )
+    except Exception as e:
+        _btn = mo.callout(mo.md(f"保存に失敗しました: {e}"), kind="danger")
+    return (_btn,)
+
+
 if __name__ == "__main__":
     app.run()

@@ -55,13 +55,13 @@
 
 - [ ] 5. 頻度表ビューと CSV 保存を実装する
 
-- [ ] 5.1 (P) 頻度表のインタラクティブビューを実装する
+- [x] 5.1 (P) 頻度表のインタラクティブビューを実装する
   - `freq_table` が `None` の場合は `mo.stop()` で表示をスキップする
   - `freq_table.reset_index()` を呼び出したうえで `mo.ui.dataframe()` に渡し、カラムソートおよびフィルタリングが可能なインタラクティブ表示にする（MultiIndex 表示バグ回避のため `reset_index()` は必須）
   - `verb_construction`・`frequency`・`normalized` 系の列が表示列に含まれることを確認する
   - _Requirements: 3.1, 3.2, 3.3, 3.4_
 
-- [ ] 5.2 (P) CSV ダウンロードボタンを実装する
+- [x] 5.2 (P) CSV ダウンロードボタンを実装する
   - `freq_table` が `None` の場合はボタンを非表示にする
   - `mo.download()` を使い `freq_table.to_csv(index=True)` の結果をファイルとしてダウンロード提供する
   - CSV 書き込み失敗時は `mo.callout(kind="danger")` で失敗理由をユーザーに通知する
