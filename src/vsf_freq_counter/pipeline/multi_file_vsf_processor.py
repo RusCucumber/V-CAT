@@ -12,7 +12,6 @@ from vsf_freq_counter.pipeline.vsf_frequency_table_summarizer import VSFFrequenc
 
 
 class MultiFileVSFProcessor(metaclass=ABCMeta):
-
     @property
     @abstractmethod
     def document_loader(self) -> DocumentLoader:
@@ -48,7 +47,6 @@ class MultiFileVSFProcessor(metaclass=ABCMeta):
 
 
 class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
-
     def __init__(
         self,
         document_loader: DocumentLoader,
@@ -141,7 +139,7 @@ class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
                 token_dfs.append(token_df)
 
                 freq_df = self._freq_table_maker.make_vsf_frequency_table(verb_list, vsf_string)
-                freq_dfs.append(freq_df)
+                freq_dfs.append(freq_df.reset_index())
 
             if progress_callback is not None:
                 progress_callback(i + 1, total_files, txt_path.name)
@@ -152,9 +150,7 @@ class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
         token_table = pd.concat(token_dfs, ignore_index=True)
 
         if token_table.empty:
-            raise ValueError(
-                f"No verb constructions were detected in any file under: {folder}"
-            )
+            raise ValueError(f"No verb constructions were detected in any file under: {folder}")
 
         freq_table = self._freq_table_summarizer.summarize_vsf_frequency_table(freq_dfs)
 
