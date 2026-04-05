@@ -19,3 +19,6 @@ build/
 
 # the results of planning with claude code
 plan.md
+
+# marimo cache
+__marimo__/

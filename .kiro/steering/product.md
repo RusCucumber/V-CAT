@@ -8,6 +8,7 @@ VSF Freq Counter（動詞下位範疇化フレーム頻度カウンター）は�
 - **VSF構築**: 複数のVSF構築アルゴリズムを提供（TAASSC準拠・動詞タイプ付き）
 - **頻度集計**: VSFの出現頻度テーブルを生成し、正規化・フィルタリングを適用
 - **文書読み込み**: テキストファイル（通常形式・COCA形式）のロードと前処理
+- **バッチ処理**: `MultiFileVSFProcessor`によりフォルダ内の複数`.txt`ファイルを一括処理し、token_table・freq_tableを生成
 - **デスクトップGUI**: Fletベースのクロスプラットフォームアプリケーション
 
 ## Target Use Cases

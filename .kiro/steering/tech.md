@@ -8,7 +8,7 @@ NLPパイプラインを中心としたレイヤードアーキテクチャ。�
 
 - **Language**: Python 3.11.9（`.python-version`でピン留め）
 - **NLP Framework**: spaCy 3.5.x（カスタムモデル `en_ud_L1_combined_trf` + `en_core_web_sm`）
-- **GUI Framework**: Flet 0.80+（クロスプラットフォームデスクトップアプリ）
+- **GUI Framework**: Flet 0.80+（クロスプラットフォームデスクトップアプリ）; marimo >= 0.10.0（`src/notebook.py` を追加 GUI エントリーポイントとして併存）
 - **Data Processing**: pandas 2.3+
 - **Package Manager**: uv（`uv.lock`でロック）
 - **Build Tool**: Nuitka（実行可能バイナリのコンパイル）
