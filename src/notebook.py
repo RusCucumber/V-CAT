@@ -27,12 +27,19 @@ def highlight_sentence(
     import ast
     import html as _html
 
+    from vsf_freq_counter.common.value_checker import validate_all_lengths_same
+
     try:
         tokens: list[str] = ast.literal_eval(sentence_tokens)
         ids: list[int] = ast.literal_eval(token_ids)
         sent_ids: list[int] = ast.literal_eval(sentence_token_ids)
     except (SyntaxError, ValueError) as e:
         raise ValueError(f"引数のパースに失敗しました: {e}") from e
+
+    try:
+        validate_all_lengths_same(tokens, sent_ids)
+    except ValueError as e:
+        raise ValueError(f"Lengths of tokens and sentence_token_ids do not match: {e}") from e
 
     highlight_set = set(ids)
     parts: list[str] = []
