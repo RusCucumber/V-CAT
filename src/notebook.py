@@ -35,7 +35,7 @@ def imports():
 
 
     processor = load_pipeline()
-    return (mo,)
+    return mo, processor
 
 
 @app.cell
@@ -58,7 +58,14 @@ def results_state(mo):
     token_table, set_token_table = mo.state(None)
     freq_table, set_freq_table = mo.state(None)
     current_thread, set_current_thread = mo.state(None)
-    return current_thread, set_current_thread
+    return (
+        current_thread,
+        freq_table,
+        set_current_thread,
+        set_freq_table,
+        set_token_table,
+        token_table,
+    )
 
 
 @app.cell
@@ -67,23 +74,51 @@ def processing(
     folder_input,
     mo,
     process_button,
+    processor,
     set_current_thread,
+    set_freq_table,
+    set_token_table,
 ):
+    from pathlib import Path
+
     mo.stop(not process_button.value)
 
     # 前回スレッドが存在する場合はキャンセル
     if current_thread is not None:
         current_thread.should_exit = True
 
-    _folder_path = folder_input.path(0)
+    folder_path = folder_input.path(0)
 
     def run_processing():
-        pass  # Task 4.2 で処理ロジックを実装
+        total = len(list(Path(folder_path).glob("*.txt")))
+        try:
+            with mo.status.progress_bar(total=total) as bar:
+
+                def progress_callback(_i: int, _total: int, filename: str) -> None:
+                    if thread.should_exit:
+                        raise InterruptedError
+                    bar.update(increment=1, title=filename)
+
+                result_token_table, result_freq_table = processor.process_folder(
+                    folder_path, progress_callback
+                )
+
+            set_token_table(result_token_table)
+            set_freq_table(result_freq_table)
+
+        except InterruptedError:
+            pass
+        except FileNotFoundError as e:
+            mo.output.replace(mo.callout(mo.md(str(e)), kind="danger"))
+        except NotADirectoryError as e:
+            mo.output.replace(mo.callout(mo.md(str(e)), kind="danger"))
+        except ValueError as e:
+            mo.output.replace(mo.callout(mo.md(str(e)), kind="danger"))
 
     thread = mo.Thread(target=run_processing)
     thread.start()
     set_current_thread(thread)
-    return
+    return (thread,)
 
 
 if __name__ == "__main__":

@@ -38,7 +38,7 @@
   - `process_button.value` がクリック時 `True` になり、実行後に自動リセットされることを確認する
   - _Requirements: 2.1_
 
-- [ ] 4. 解析処理の非同期実行・進捗表示・エラーハンドリングを実装する
+- [x] 4. 解析処理の非同期実行・進捗表示・エラーハンドリングを実装する
 
 - [x] 4.1 Run ボタンゲートと前回スレッド停止ロジックを実装する
   - `mo.stop(not process_button.value)` でボタン未クリック時はセル実行を早期終了する
@@ -46,7 +46,7 @@
   - 新スレッド起動直後に `set_current_thread(thread)` を呼び出してスレッド参照を state 経由で永続化する
   - _Requirements: 2.2_
 
-- [ ] 4.2 バックグラウンド処理・進捗コールバック・エラーハンドリングを実装する
+- [x] 4.2 バックグラウンド処理・進捗コールバック・エラーハンドリングを実装する
   - `mo.Thread` を使い `process_folder()` をバックグラウンドで実行し UI をノンブロッキングにする
   - スレッド関数内で `mo.status.progress_bar()` を生成し（外部から渡さず内部生成）、`progress_callback` として `process_folder()` に渡して進捗を表示する
   - `FileNotFoundError`・`NotADirectoryError`・`ValueError` をキャッチし `mo.callout(kind="danger")` でインラインエラー表示する
