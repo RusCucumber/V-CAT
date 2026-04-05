@@ -123,16 +123,18 @@ def processing(
 
 @app.cell
 def freq_table_view(freq_table, mo):
-    mo.stop(freq_table is None)
-    _df_view = mo.ui.dataframe(freq_table.reset_index())
+    _ft = freq_table()
+    mo.stop(_ft is None)
+    _df_view = mo.ui.dataframe(_ft.reset_index())
     return (_df_view,)
 
 
 @app.cell
 def save_button(freq_table, mo):
-    mo.stop(freq_table is None)
+    _ft = freq_table()
+    mo.stop(_ft is None)
     try:
-        _csv = freq_table.to_csv(index=True).encode("utf-8")
+        _csv = _ft.to_csv(index=True).encode("utf-8")
         _btn = mo.download(
             data=_csv,
             filename="freq_table.csv",
