@@ -124,6 +124,11 @@ def process_button(mo):
 
 
 @app.cell
+def input_layout(folder_input, mo, process_button):
+    mo.vstack([folder_input, process_button])
+
+
+@app.cell
 def results_state(mo):
     token_table, set_token_table = mo.state(None)
     freq_table, set_freq_table = mo.state(None)
@@ -194,6 +199,7 @@ def freq_table_view(freq_table, mo):
     _ft = freq_table()
     mo.stop(_ft is None)
     _df_view = mo.ui.dataframe(_ft.reset_index())
+    _df_view
     return (_df_view,)
 
 
@@ -211,6 +217,7 @@ def save_button(freq_table, mo):
         )
     except Exception as e:
         _btn = mo.callout(mo.md(f"保存に失敗しました: {e}"), kind="danger")
+    _btn
     return (_btn,)
 
 
@@ -222,6 +229,7 @@ def construction_selector(freq_table, mo):
         options=_ft.index.get_level_values("verb_construction").unique().tolist(),
         label="Verb Construction",
     )
+    construction_selector
     return (construction_selector,)
 
 
