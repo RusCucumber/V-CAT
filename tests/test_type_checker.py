@@ -52,9 +52,9 @@ def test_validate_iterable_of_str(value, expectation):
     pytest.param({1, 2, 3}, nullcontext(), id="set[int]"), # set
     pytest.param((1, 2, 3), nullcontext(), id="tuple[int]"), # tuple
     pytest.param({1: "help", 2: "stop", 3: "share"}, nullcontext(), id="dict[int, Any]"), # dict w/ int keys
-    pytest.param(np.array([1, 2, 3]), nullcontext(), id="np.ndarray[int]"), # np.ndarray
     pytest.param([], nullcontext(), id="empty list"),
     # 異常系
+    pytest.param(np.array([1, 2, 3]), pytest.raises(TypeError), id="np.ndarray[int]"), # np.ndarray
     pytest.param(0, pytest.raises(TypeError), id="int"), # non-Iterable object
     pytest.param(None, pytest.raises(TypeError), id="None"),
     pytest.param("1, 2, 3", pytest.raises(TypeError), id="str"), # str
