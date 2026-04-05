@@ -14,11 +14,13 @@ def validate_collection_of_str(value: Any) -> Collection[str]:
 
     return value
 def validate_collection_of_int(value: Any) -> Collection[int]:
-    """Validate that the input value is a Collection of Python-naitve int (i.e., int64 by NumPy is not accepted.).
+    """Validate that the input value is a Collection of Python-native int.
 
-    Args:        value: The value to validate.
+    Args:
+        value: The value to validate.
 
-    Returns:        The input value if it is a Collection of int.
+    Returns:
+        The input value if it is a Collection of int.
     """
 
     if not isinstance(value, Collection):
