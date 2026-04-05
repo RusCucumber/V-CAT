@@ -166,6 +166,9 @@ def processing(
         current_thread.should_exit = True
 
     folder_path = folder_input.path(0)
+    if folder_path is None:
+        mo.output.replace(mo.callout(mo.md("Select a folder"), kind="warn"))
+        mo.stop(True)
 
     def run_processing():
         total = len(list(Path(folder_path).glob("*.txt")))
@@ -194,7 +197,7 @@ def processing(
     thread = mo.Thread(target=run_processing)
     thread.start()
     set_current_thread(thread)
-    return (thread,)
+    return
 
 
 @app.cell
@@ -203,7 +206,7 @@ def freq_table_view(freq_table, mo):
     mo.stop(_ft is None)
     _df_view = mo.ui.dataframe(_ft.reset_index())
     _df_view
-    return (_df_view,)
+    return
 
 
 @app.cell
@@ -221,7 +224,7 @@ def save_button(freq_table, mo):
     except Exception as e:
         _btn = mo.callout(mo.md(f"保存に失敗しました: {e}"), kind="danger")
     _btn
-    return (_btn,)
+    return
 
 
 @app.cell
