@@ -21,6 +21,12 @@
 **Purpose**: VSF構築パイプラインの内部コンポーネント（parser・verb_detector・vsf_string_constructor等）  
 **Example**: `EnUdL1CombinedTrfParser`（Parser抽象クラスの具体実装）
 
+### Pipeline Orchestrator
+**Location**: `src/vsf_freq_counter/pipeline/multi_file_vsf_processor.py`  
+**Purpose**: 全パイプラインステージを統合し、フォルダ内の複数ファイルを一括処理する。`process_folder()`が`(token_table, freq_table)`を返す  
+**Example**: `MultiFileVSFProcessor`（抽象）→ `BasicMultiFileVSFProcessor`（具体）  
+**Progress pattern**: `process_folder`は`Callable[[int, int, str], None] | None`型のコールバックを受け取り、進捗をGUIへ通知できる
+
 ### Common Utilities
 **Location**: `src/vsf_freq_counter/common/`  
 **Purpose**: 型チェック・値チェック等の横断的ユーティリティ  
