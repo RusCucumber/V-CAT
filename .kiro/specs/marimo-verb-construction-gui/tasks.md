@@ -11,7 +11,7 @@
   - `src/notebook.py` を新規作成し、marimo notebook として認識されるファイルヘッダーを設定する
   - _Requirements: 6.1, 6.2_
 
-- [ ] 2. パイプライン初期化とリアクティブ状態管理の基盤を実装する
+- [x] 2. パイプライン初期化とリアクティブ状態管理の基盤を実装する
 
 - [x] 2.1 spaCy モデルのキャッシュ付きパイプライン初期化を実装する
   - `@mo.persistent_cache` デコレータを用いた `load_pipeline()` 関数を定義し、モデルロードを初回のみ実行する
@@ -19,7 +19,7 @@
   - `.marimo_cache/` にディスクキャッシュが生成されることを確認する
   - _Requirements: 6.4_
 
-- [ ] 2.2 token_table・freq_table・current_thread のリアクティブ状態を宣言する
+- [x] 2.2 token_table・freq_table・current_thread のリアクティブ状態を宣言する
   - `mo.state(None)` を用いて `token_table`・`freq_table`・`current_thread` の getter/setter ペアを宣言する
   - `results_state` cell を `processing` cell より前に配置し、setter が後続セルから参照できる状態を確立する
   - 初期値はすべて `None` に設定する

@@ -35,7 +35,22 @@ def imports():
 
 
     processor = load_pipeline()
-    return
+    return mo, processor
+
+
+@app.cell
+def results_state(mo):
+    token_table, set_token_table = mo.state(None)
+    freq_table, set_freq_table = mo.state(None)
+    current_thread, set_current_thread = mo.state(None)
+    return (
+        current_thread,
+        freq_table,
+        set_current_thread,
+        set_freq_table,
+        set_token_table,
+        token_table,
+    )
 
 
 if __name__ == "__main__":
