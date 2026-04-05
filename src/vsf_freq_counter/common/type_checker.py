@@ -26,6 +26,8 @@ def validate_collection_of_int(value: Any) -> Collection[int]:
     if not isinstance(value, Collection):
         raise TypeError(f"value must be Collection[int], not {type(value)}")
 
+    if isinstance(value, str):
+        raise TypeError("value must be Collection[int], not str.")
     if not all(isinstance(element, int) for element in value):
         raise TypeError("value must be Collection[int]. Included non-int element(s).")
 
