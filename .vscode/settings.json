@@ -28,4 +28,12 @@
         "-vv",
         "-s"
     ],
+    "python-envs.terminal.autoActivationType": "off",
+    "python.terminal.activateEnvironment": false,
+    "[csv]": {
+        "editor.wordWrap": "off"
+    },
+    "[plaintext]": {
+        "editor.wordWrap": "off"
+    }
 }
