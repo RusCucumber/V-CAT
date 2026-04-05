@@ -17,7 +17,7 @@ class VerbDependentTokenIdentifier(metaclass=ABCMeta):
 
 
 class TAASSCLikeVerbDependentTokenIdentifier(VerbDependentTokenIdentifier):
-    def __init__(self, punct_dep_list: Collection[str] =["punct", "discourse"]):
+    def __init__(self, punct_dep_list: Collection[str] = ["punct", "discourse"]):
         self._punct_dep_list = validate_collection_of_str(punct_dep_list)
 
     @property
@@ -56,13 +56,12 @@ class TAASSCLikeVerbDependentTokenIdentifier(VerbDependentTokenIdentifier):
 
         return verb_depedent_tokens_list
 
-
     def __call__(self, verb_list: list[Token]) -> list[list[Token]]:
         return self.identify_verb_dependent_tokens_from_list(verb_list)
 
 
 class RightwardVerbDependentTokenIdentifier(VerbDependentTokenIdentifier):
-    def __init__(self, punct_dep_list: Collection[str] =["punct", "discourse"]) -> None:
+    def __init__(self, punct_dep_list: Collection[str] = ["punct", "discourse"]) -> None:
         self._punct_dep_list = validate_collection_of_str(punct_dep_list)
 
     @property
