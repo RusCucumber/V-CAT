@@ -15,30 +15,36 @@ class MultiFileVSFProcessor(metaclass=ABCMeta):
 
     @property
     @abstractmethod
-    def document_loader(self) -> DocumentLoader: ...
+    def document_loader(self) -> DocumentLoader:
+        raise NotImplementedError
 
     @property
     @abstractmethod
-    def vsf_constructor(self) -> VSFConstructor: ...
+    def vsf_constructor(self) -> VSFConstructor:
+        raise NotImplementedError
 
     @property
     @abstractmethod
-    def token_table_builder(self) -> VerbConstructionTokenTableBuilder: ...
+    def token_table_builder(self) -> VerbConstructionTokenTableBuilder:
+        raise NotImplementedError
 
     @property
     @abstractmethod
-    def freq_table_maker(self) -> VSFFrequencyTableMaker: ...
+    def freq_table_maker(self) -> VSFFrequencyTableMaker:
+        raise NotImplementedError
 
     @property
     @abstractmethod
-    def freq_table_summarizer(self) -> VSFFrequencyTableSummarizer: ...
+    def freq_table_summarizer(self) -> VSFFrequencyTableSummarizer:
+        raise NotImplementedError
 
     @abstractmethod
     def process_folder(
         self,
         folder_path: str | Path,
         progress_callback: Callable[[int, int, str], None] | None = None,
-    ) -> tuple[pd.DataFrame, pd.DataFrame]: ...
+    ) -> tuple[pd.DataFrame, pd.DataFrame]:
+        raise NotImplementedError
 
 
 class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
@@ -139,6 +145,9 @@ class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
 
             if progress_callback is not None:
                 progress_callback(i + 1, total_files, txt_path.name)
+
+        if len(token_dfs) == 0:
+            raise ValueError(f"No verb constructions were detected in any file under: {folder}")
 
         token_table = pd.concat(token_dfs, ignore_index=True)
 
