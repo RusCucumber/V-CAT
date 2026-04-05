@@ -5,6 +5,8 @@
 本ドキュメントは、VSF Freq Counter デスクトップアプリの起動エントリポイント `src/launcher.py` の要件を定義する。  
 `launcher.py` は PyInstaller でバンドルされた実行ファイルから marimo notebook (`src/notebook.py`) を起動するコンポーネントであり、開発環境・バンドル実行環境の両方で正しく動作することが求められる。
 
+**スコープ外**: `notebook.spec`（PyInstaller 設定ファイル）の作成は Issue #29 で別途対応する。本 spec は `src/launcher.py` の実装のみを対象とする。
+
 **対象 Issue**: [feat] launcher.py (PyInstaller エントリポイント) の実装 (#28)  
 **親 Issue**: #25  
 **対象ブランチ**: `feat/launcherpy-pyinstaller-entry-point-#28`
@@ -45,7 +47,7 @@
 #### 受け入れ基準
 
 1. When notebook パスが解決されたとき, the Launcher shall `sys.argv` を `['marimo', 'run', str(notebook_path), '--no-token']` に上書きする。
-2. The Launcher shall `marimo._cli.main` モジュールの `main()` 関数を呼び出して marimo を起動する。
+2. The Launcher shall `marimo._cli.cli` モジュールの `main()` 関数を呼び出して marimo を起動する。
 3. The Launcher shall `--no-token` オプションを指定し、認証トークンを不要にする。
 4. While marimo が実行中のとき, the Launcher shall marimo プロセスの制御を維持し、ユーザーがブラウザで notebook にアクセスできる状態を保つ。
 
@@ -55,12 +57,13 @@
 
 **Objective:** As a 開発者, I want launcher.py が PyInstaller でバンドルされたときに正しく動作することを, so that エンドユーザーへの配布が可能になる。
 
+**注**: `notebook.spec` の作成・設定は本要件のスコープ外（Issue #29 で対応）。
+
 #### 受け入れ基準
 
-1. The Launcher shall `notebook.py` をバンドルの `datas` に含めることを前提とした実装とし、`sys._MEIPASS` ディレクトリから読み込む。
-2. Where PyInstaller バンドルが生成されたとき, the Launcher shall `notebook.spec` の `datas` 設定に `notebook.py` が含まれることを要求する。
-3. The Launcher shall `marimo._cli.main` の import をエントリポイント内で実行し、PyInstaller の hidden imports 解決をサポートする。
-4. The Launcher shall Python 標準ライブラリ（`sys`、`pathlib`）のみに依存し、サードパーティ依存を最小化する（marimo の import は起動直前に行う）。
+1. The Launcher shall `notebook.py` が `sys._MEIPASS` ディレクトリに展開されることを前提として、バンドル実行時のパスを解決する。
+2. The Launcher shall `marimo._cli.cli` の import をエントリポイント内で実行し、PyInstaller の hidden imports 解決をサポートする。
+3. The Launcher shall Python 標準ライブラリ（`sys`、`pathlib`）のみをトップレベルで import し、サードパーティ依存は marimo CLI 呼び出し直前に import する。
 
 ---
 
