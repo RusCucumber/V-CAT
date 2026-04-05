@@ -8,16 +8,16 @@ NLPパイプラインを中心としたレイヤードアーキテクチャ。�
 
 - **Language**: Python 3.11.9（`.python-version`でピン留め）
 - **NLP Framework**: spaCy 3.5.x（カスタムモデル `en_ud_L1_combined_trf` + `en_core_web_sm`）
-- **GUI Framework**: Flet 0.80+（クロスプラットフォームデスクトップアプリ）; marimo >= 0.10.0（`src/notebook.py` を追加 GUI エントリーポイントとして併存）
+- **GUI Framework**: marimo >= 0.22.4（`src/notebook.py` をインタラクティブノートブックGUIとして使用
 - **Data Processing**: pandas 2.3+
 - **Package Manager**: uv（`uv.lock`でロック）
-- **Build Tool**: Nuitka（実行可能バイナリのコンパイル）
+- **Build Tool**: PyInstaller >= 6.19.0（実行可能バイナリのバンドル。Nuitka および Flet は廃止済み）
 
 ## Key Libraries
 
 - **spaCy**: 構文解析・依存関係解析（`spacy.prefer_gpu()`でGPU対応）
 - **pandas**: VSF頻度テーブルの生成・操作
-- **flet**: デスクトップGUIコンポーネント
+- **marimo**: インタラクティブノートブックGUI
 
 ## Development Standards
 
@@ -54,11 +54,8 @@ uv run ruff format src/
 # 型チェック
 uv run mypy src/
 
-# アプリ起動
-uv run flet run src/app.py
-
-# バイナリビルド
-bash nuitka_build.sh
+# ノートブックアプリ起動
+uv run marimo run src/notebook.py
 ```
 
 ## Key Technical Decisions
@@ -66,7 +63,7 @@ bash nuitka_build.sh
 - **カスタムspaCyモデル**: `en_ud_L1_combined_trf`はHugging Faceからwhlで直接インストール。第二言語学習者コーパスに最適化されたUDタグセット使用
 - **lemmatizer分離**: カスタムモデルにlemmatizer未実装のため、`en_core_web_sm`からパイプ追加
 - **GPU優先**: `spacy.prefer_gpu()`によりGPU利用可能時に自動切替
-- **Nuitkaビルド**: 配布用にPythonコードを実行可能バイナリへコンパイル
+- **marimoノートブック**: Flet/Nuitkaを廃止しmarimoへ移行。`src/notebook.py`がGUIエントリーポイントとして機能
 
 ---
 _Document standards and patterns, not every dependency_

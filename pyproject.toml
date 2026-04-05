@@ -7,7 +7,6 @@ authors = [
 ]
 dependencies = [
     "spacy<3.6.0",
-    "jupyterlab>=4.4.3",
     "numpy==1.26.4",
     "en-ud-l1-combined-trf @ https://huggingface.co/RusCucumber/en_ud_L1_combined_trf/resolve/main/en_ud_L1_combined_trf-1.0.2-py3-none-any.whl",
     "pandas>=2.3.0",
@@ -33,6 +32,7 @@ dev = [
     "pytest-mock>=3.14.1",
     "spacy-huggingface-hub>=0.0.10",
     "pypdf>=6.9.2",
+    "pyinstaller>=6.19.0",
 ]
 
 [tool.hatch.metadata]
@@ -49,6 +49,9 @@ exclude = [".mypy_cache"]
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "C90"]
 ignore = ["E203"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
 
 [tool.mypy]
 python_version = "3.11"
