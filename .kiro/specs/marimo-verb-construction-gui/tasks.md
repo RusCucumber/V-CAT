@@ -67,7 +67,7 @@
   - CSV 書き込み失敗時は `mo.callout(kind="danger")` で失敗理由をユーザーに通知する
   - _Requirements: 4.1, 4.2, 4.3, 4.4_
 
-- [ ] 6. コンコーダンス閲覧とハイライト表示を実装する
+- [x] 6. コンコーダンス閲覧とハイライト表示を実装する
 
 - [x] 6.1 (P) ハイライト HTML 生成関数を実装する
   - `sentence_tokens`・`token_ids`・`sentence_token_ids` を受け取り `<mark>` タグ付き HTML 文字列を返す純粋関数 `highlight_sentence()` を実装する
@@ -87,7 +87,7 @@
   - `mo.Html()` で生成した HTML を表示し、例文が存在しない場合は「例文が見つかりません」に相当するメッセージを表示する
   - _Requirements: 5.2, 5.5_
 
-- [ ] 7. highlight_sentence 関数のユニットテストを実装する
+- [x] 7. highlight_sentence 関数のユニットテストを実装する
   - 1トークンのハイライト・複数トークンのハイライトの正常系テストを `tests/test_notebook.py` に実装する
   - HTML 特殊文字（`<`・`>`・`&`）を含むトークンが正しくエスケープされることを確認するテストを実装する
   - `sentence_token_ids` の部分集合でない `token_ids` を入力したときの挙動を確認するテストを実装する
