@@ -182,5 +182,16 @@ def save_button(freq_table, mo):
     return (_btn,)
 
 
+@app.cell
+def construction_selector(freq_table, mo):
+    _ft = freq_table()
+    mo.stop(_ft is None)
+    construction_selector = mo.ui.dropdown(
+        options=_ft.index.get_level_values("verb_construction").unique().tolist(),
+        label="Verb Construction",
+    )
+    return (construction_selector,)
+
+
 if __name__ == "__main__":
     app.run()

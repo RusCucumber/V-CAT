@@ -76,7 +76,7 @@
   - `token_ids` と `sentence_token_ids` の集合差分でハイライト対象トークンを特定する
   - _Requirements: 5.3, 5.4_
 
-- [ ] 6.2 verb_construction ドロップダウンセレクターを実装する
+- [x] 6.2 verb_construction ドロップダウンセレクターを実装する
   - `freq_table` が `None` の場合はコンポーネントを非表示にする
   - `freq_table.index.get_level_values("verb_construction").unique().tolist()` をオプションとして `mo.ui.dropdown()` を定義し、`construction_selector` として公開する
   - _Requirements: 5.1_
