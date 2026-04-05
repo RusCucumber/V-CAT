@@ -41,6 +41,7 @@ graph TB
         imports_cell[imports cell\nload_pipeline cached]
         folder_input_cell[folder_input cell\nmo.ui.file_browser]
         process_button_cell[process_button cell\nmo.ui.run_button]
+        results_state_cell[results_state cell\nmo.state token_table/freq_table]
         processing_cell[processing cell\nmo.Thread]
         freq_table_view_cell[freq_table_view cell\nmo.ui.dataframe]
         save_button_cell[save_button cell\nmo.download]
@@ -59,16 +60,18 @@ graph TB
     imports_cell -->|インスタンス化| processor
     folder_input_cell -->|folder_path| processing_cell
     process_button_cell -->|mo.stop ゲート| processing_cell
+    results_state_cell -->|set_results setter| processing_cell
     processing_cell -->|process_folder| processor
     processor --> token_builder
     processor --> freq_maker
     processor --> freq_summarizer
     parser -->|spaCy モデル| processor
-    processing_cell -->|token_table, freq_table| freq_table_view_cell
-    processing_cell -->|freq_table| save_button_cell
-    processing_cell -->|token_table, freq_table| construction_selector_cell
+    processing_cell -->|set_results 呼び出し| results_state_cell
+    results_state_cell -->|token_table, freq_table| freq_table_view_cell
+    results_state_cell -->|freq_table| save_button_cell
+    results_state_cell -->|token_table, freq_table| construction_selector_cell
     construction_selector_cell -->|選択 verb_construction| concordance_view_cell
-    processing_cell -->|token_table| concordance_view_cell
+    results_state_cell -->|token_table| concordance_view_cell
 ```
 
 **Architecture Integration**:
@@ -144,7 +147,7 @@ stateDiagram-v2
 | 2.1 | Run ボタン有効化 | `process_button` cell | State |
 | 2.2 | `process_folder()` 呼び出し | `processing` cell | Service |
 | 2.3 | 進捗表示 | `processing` cell | State |
-| 2.4 | 結果 DataFrame 保持 | `processing` cell | State |
+| 2.4 | 結果 DataFrame 保持 | `results_state` cell（宣言）/ `processing` cell（setter 呼び出し） | State |
 | 2.5 | 解析エラー表示 | `processing` cell | State |
 | 3.1–3.4 | 頻度表インタラクティブビュー | `freq_table_view` cell | State |
 | 4.1–4.4 | CSV 保存 | `save_button` cell | Batch |
@@ -162,7 +165,8 @@ stateDiagram-v2
 | `imports` cell | Infrastructure | spaCy モデルをキャッシュしてパイプラインを初期化 | 6.4 | spaCy, BasicMultiFileVSFProcessor (P0) | State |
 | `folder_input` cell | UI | `mo.ui.file_browser` でフォルダを選択 | 1.1–1.3 | marimo (P0) | State |
 | `process_button` cell | UI | Run ボタンで処理を明示的トリガー | 2.1 | marimo (P0) | State |
-| `processing` cell | Application | `mo.Thread` で `process_folder` を非同期実行し進捗表示 | 1.4, 2.2–2.5 | processor (P0), mo.Thread (P0) | Service, State |
+| `results_state` cell | Application | `mo.state()` で `token_table`・`freq_table` を宣言し reactive グラフに公開 | 2.4 | marimo (P0) | State |
+| `processing` cell | Application | `mo.Thread` で `process_folder` を非同期実行し進捗表示。前回スレッドを停止後に新スレッド起動 | 1.4, 2.2–2.5 | processor (P0), mo.Thread (P0), set_results (P0) | Service, State |
 | `freq_table_view` cell | UI | `mo.ui.dataframe` で頻度表を表示 | 3.1–3.4 | freq_table (P0) | State |
 | `save_button` cell | UI | `mo.download` で CSV ダウンロード | 4.1–4.4 | freq_table (P0) | Batch |
 | `construction_selector` cell | UI | `mo.ui.dropdown` で verb_construction を選択 | 5.1 | freq_table (P0) | State |
@@ -211,25 +215,63 @@ processor: BasicMultiFileVSFProcessor = load_pipeline()
 
 ### Application Layer
 
+#### `results_state` cell
+
+| Field | Detail |
+|-------|--------|
+| Intent | `mo.state()` で `token_table`・`freq_table`・`current_thread` を宣言し、`processing` cell のスレッドから setter 経由で更新できる reactive 変数として notebook スコープに公開する |
+| Requirements | 2.4 |
+
+**Responsibilities & Constraints**
+
+- `(token_table, set_token_table)` および `(freq_table, set_freq_table)` を `mo.state(None)` で宣言する
+- `(current_thread, set_current_thread)` を `mo.state(None)` で宣言し、実行中スレッドの参照を notebook スコープで永続管理する
+- このセルを `processing` cell より前に配置し、setter を `processing` cell からの参照先として確立する
+- 初期値はすべて `None`
+
+**Contracts**: State [ ✓ ]
+
+##### State Management
+
+```python
+# results_state cell（processing cell より前に配置）
+token_table, set_token_table = mo.state(None)
+freq_table, set_freq_table = mo.state(None)
+current_thread, set_current_thread = mo.state(None)
+```
+
+- **State model**: `token_table` / `freq_table` は `None`（未完了）または `pd.DataFrame`（完了後）
+- **State model**: `current_thread` は `None`（スレッド未起動）または `mo.Thread` インスタンス（実行中 or 完了済み）
+- **Update path**: `processing` cell の `mo.Thread` 内から `set_token_table(df)` / `set_freq_table(df)` を呼び出す
+- **Update path**: `processing` cell でスレッド起動直後に `set_current_thread(thread)` を呼び出す
+- **Reactive propagation**: `set_token_table` / `set_freq_table` 呼び出しにより `freq_table_view`, `save_button`, `construction_selector`, `concordance_view` の各 cell が自動再実行される
+- **Note**: `set_current_thread` の setter 呼び出しは `processing` cell を再トリガーしないよう、`mo.stop` ゲートが先に評価される cell 順序を維持すること
+
+---
+
 #### `processing` cell
 
 | Field | Detail |
 |-------|--------|
-| Intent | Run ボタンのゲートを確認後、`mo.Thread` で `process_folder()` を非同期実行し、結果の `token_table`・`freq_table` を reactive 変数として公開する |
+| Intent | Run ボタンのゲートを確認後、`current_thread` state 経由で前回スレッドを停止してから `mo.Thread` で `process_folder()` を非同期実行し、結果を `set_token_table` / `set_freq_table` 経由で reactive グラフに反映する |
 | Requirements | 1.4, 2.2, 2.3, 2.4, 2.5 |
 
 **Responsibilities & Constraints**
 
 - `mo.stop(not process_button.value)` で Run ボタン未クリック時は実行しない（要件 2.2 のゲート）
+- 新スレッド起動前に `current_thread` state を参照し、`current_thread.should_exit = True` で前回スレッドを停止する（二重実行保護）
 - `mo.Thread` でブロッキング処理をバックグラウンド実行（UI 非ブロッキング）
+- スレッド起動直後に `set_current_thread(thread)` を呼び出してスレッド参照を永続化する
 - `progress_callback` を `mo.status.progress_bar()` に結びつけて進捗を表示（要件 2.3）
 - `FileNotFoundError`, `NotADirectoryError`, `ValueError` をキャッチしてエラーメッセージを `mo.callout()` で表示（要件 1.4, 2.5）
-- 成功時は `(token_table, freq_table)` を reactive state として後続 cell に公開
+- 成功時は `set_token_table(token_table)` / `set_freq_table(freq_table)` を呼び出して結果を公開（要件 2.4）
 
 **Dependencies**
 
 - Inbound: `process_button.value`（mo.ui.run_button）— ゲート条件 (P0)
 - Inbound: `folder_input.path(0)`（mo.ui.file_browser）— フォルダパス (P0)
+- Inbound: `current_thread`, `set_current_thread`（results_state cell）— 前回スレッド参照と更新用 setter (P0)
+- Inbound: `set_token_table`, `set_freq_table`（results_state cell）— 結果公開用 setter (P0)
 - Outbound: `processor.process_folder()`（BasicMultiFileVSFProcessor）— 処理実行 (P0)
 
 **Contracts**: Service [ ✓ ] / State [ ✓ ]
@@ -251,13 +293,35 @@ def run_processing(
 ```
 
 **Preconditions**: `folder_path` が有効なディレクトリを指す（無効時は内部で処理）  
-**Postconditions**: 成功時は `token_table`, `freq_table` が reactive 変数として設定される  
+**Postconditions**: 成功時は `set_token_table` / `set_freq_table` 経由で後続 cell が更新される  
 **Invariants**: `token_table.columns` に `sentence_tokens`, `token_ids`, `sentence_token_ids` が含まれる
 
 **Implementation Notes**
 
-- `mo.Thread` 内で `mo.status.progress_bar()` を生成し、`progress_callback` として渡す（Issue #8402 の回避策）
-- スレッド完了後に `mo.state()` で `token_table`, `freq_table` を更新する
+- **`mo.status.progress_bar()` はスレッド関数の内部で生成すること**（外部で生成してスレッドへ渡すと marimo フロントエンドへの更新が届かない既知の問題: Issue #8402）。スレッド関数内で `progress_bar` を生成し、その `update()` を `progress_callback` として `process_folder()` に渡す:
+  ```python
+  # mo.Thread の target 関数内（外部から progress_bar を渡してはいけない）
+  def run_processing():
+      total = len(list(Path(folder_path).glob("*.txt")))
+      with mo.status.progress_bar(total=total) as bar:
+          def progress_callback(i: int, total: int, filename: str) -> None:
+              if thread.should_exit:
+                  raise InterruptedError
+              bar.update(increment=1, title=filename)
+          result = processor.process_folder(folder_path, progress_callback)
+      # 成功時: set_token_table / set_freq_table を呼び出す
+  ```
+- スレッド関数の先頭で `thread.should_exit` を定期チェックし、`True` の場合は処理を中断する
+- 前回スレッドの停止パターン（`current_thread` は `results_state` cell で `mo.state()` 管理されるため、セル再実行をまたいで参照が保持される）:
+  ```python
+  # processing cell（スレッド起動前）
+  if current_thread is not None:
+      current_thread.should_exit = True
+  thread = mo.Thread(target=run_processing, ...)
+  thread.start()
+  set_current_thread(thread)  # mo.state 経由で永続化
+  ```
+- 成功時: `set_token_table(result_token_table)` / `set_freq_table(result_freq_table)` をスレッド末尾で呼び出す
 - エラー時の表示には `mo.callout(kind="danger")` を使用
 
 ---
@@ -323,6 +387,10 @@ process_button: mo.ui.run_button = mo.ui.run_button(label="Run Analysis")
 | Intent | `mo.ui.dataframe()` で `freq_table` をインタラクティブに表示する |
 | Requirements | 3.1, 3.2, 3.3, 3.4 |
 
+**Dependencies**
+
+- Inbound: `freq_table`（results_state cell）— `set_freq_table` で更新される reactive state (P0)
+
 **Contracts**: State [ ✓ ]
 
 ##### State Management
@@ -347,6 +415,10 @@ mo.ui.dataframe(freq_table.reset_index())
 | Intent | `mo.download()` で `freq_table` を CSV としてダウンロード提供する |
 | Requirements | 4.1, 4.2, 4.3, 4.4 |
 
+**Dependencies**
+
+- Inbound: `freq_table`（results_state cell）— `set_freq_table` で更新される reactive state (P0)
+
 **Contracts**: Batch [ ✓ ]
 
 ##### Batch / Job Contract
@@ -364,6 +436,10 @@ mo.ui.dataframe(freq_table.reset_index())
 |-------|--------|
 | Intent | `freq_table` の `verb_construction` ユニーク値を `mo.ui.dropdown()` に表示 |
 | Requirements | 5.1 |
+
+**Dependencies**
+
+- Inbound: `freq_table`（results_state cell）— `set_freq_table` で更新される reactive state (P0)
 
 **Contracts**: State [ ✓ ]
 
@@ -385,6 +461,11 @@ construction_selector: mo.ui.dropdown = mo.ui.dropdown(
 |-------|--------|
 | Intent | 選択された `verb_construction` を含む例文を `mo.Html()` でハイライト表示する |
 | Requirements | 5.2, 5.3, 5.4, 5.5 |
+
+**Dependencies**
+
+- Inbound: `token_table`（results_state cell）— `set_token_table` で更新される reactive state (P0)
+- Inbound: `construction_selector.value`（construction_selector cell）— 選択された verb_construction (P0)
 
 **Contracts**: State [ ✓ ]
 
@@ -524,3 +605,7 @@ freq_table (pd.DataFrame, MultiIndex)
 - API 調査・設計判断根拠: `.kiro/specs/marimo-verb-construction-gui/research.md`
 - 実装プラン（初期構想）: `plan.md`
 - 親 Issue: GitHub #25、当該 Issue: GitHub #27
+
+### Flet との共存について
+
+本設計は `src/notebook.py`（marimo）を既存 `src/app.py`（Flet）と並存する独立した GUI エントリーポイントとして追加する。両者はそれぞれ独立したプロセスで起動するため UI ランタイムの競合は発生しない。`pyproject.toml` への `marimo >= 0.10.0` 追加は `uv add marimo` で事前確認済みであること（実装着手前に確認）。ステアリング `tech.md` も GUI Framework 欄を更新済み（`marimo notebook を追加 GUI エントリーポイントとして併存`）。
