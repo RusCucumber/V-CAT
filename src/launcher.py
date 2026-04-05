@@ -3,6 +3,7 @@
 PyInstaller バンドル実行環境と開発環境の両方で notebook.py を発見し、
 marimo._cli.cli.main() を呼び出す。
 """
+
 import sys
 from pathlib import Path
 
@@ -15,7 +16,7 @@ def _resolve_base_dir() -> Path:
     """
     if getattr(sys, "frozen", False):
         return Path(sys._MEIPASS)  # type: ignore[attr-defined]
-    return Path(__file__).parent
+    return Path(__file__).resolve().parent
 
 
 def _resolve_notebook_path(base_dir: Path) -> Path:
@@ -30,7 +31,7 @@ def _resolve_notebook_path(base_dir: Path) -> Path:
     Raises:
         SystemExit: notebook.py が存在しない場合。
     """
-    notebook_path = base_dir / "notebook.py"
+    notebook_path = (base_dir / "notebook.py").resolve()
     if not notebook_path.exists():
         print(f"エラー: notebook.py が見つかりません: {notebook_path}", file=sys.stderr)
         sys.exit(1)
