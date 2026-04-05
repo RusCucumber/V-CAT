@@ -25,15 +25,15 @@
   - 初期値はすべて `None` に設定する
   - _Requirements: 2.4_
 
-- [ ] 3. フォルダ選択と実行ボタンの UI を実装する
+- [x] 3. フォルダ選択と実行ボタンの UI を実装する
 
-- [ ] 3.1 (P) フォルダ選択 UI を実装する
+- [x] 3.1 (P) フォルダ選択 UI を実装する
   - `mo.ui.file_browser(selection_mode="directory", multiple=False)` で `folder_input` コンポーネントを定義する
   - `folder_input.path(0)` が `pathlib.Path` を返すことを確認する
   - tkinter `filedialog` は marimo web ランタイムと競合するため使用せず、`mo.ui.file_browser` のみで代替する
   - _Requirements: 1.1, 1.2, 1.3_
 
-- [ ] 3.2 (P) Run ボタンを実装する
+- [x] 3.2 (P) Run ボタンを実装する
   - `mo.ui.run_button(label="Run Analysis")` で `process_button` コンポーネントを定義する
   - `process_button.value` がクリック時 `True` になり、実行後に自動リセットされることを確認する
   - _Requirements: 2.1_

@@ -39,6 +39,21 @@ def imports():
 
 
 @app.cell
+def folder_input(mo):
+    folder_input = mo.ui.file_browser(
+        selection_mode="directory",
+        multiple=False,
+    )
+    return (folder_input,)
+
+
+@app.cell
+def process_button(mo):
+    process_button = mo.ui.run_button(label="Run Analysis")
+    return (process_button,)
+
+
+@app.cell
 def results_state(mo):
     token_table, set_token_table = mo.state(None)
     freq_table, set_freq_table = mo.state(None)
