@@ -96,7 +96,8 @@ def imports():
         document_loader = TxtFileDocumentLoader()
         vsf_constructor = VerbTypeTaggedVSFConstructor()
         token_table_builder = BasicVerbConstructionTokenTableBuilder()
-        freq_table_maker = BasicVSFFrequencyTableMaker()
+        # NOTE: min_frequency=None として全ての頻度を取得する。将来はユーザが指定できるように変更。
+        freq_table_maker = BasicVSFFrequencyTableMaker(min_frequency=None)
         freq_table_summarizer = BasicVSFFrequencyTableSummarizer()
         return BasicMultiFileVSFProcessor(
             document_loader=document_loader,
