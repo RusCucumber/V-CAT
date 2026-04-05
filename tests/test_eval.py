@@ -59,9 +59,7 @@ def test_int_safe_literal_list_eval(literal_str, expectation):
         # 異常系
         with expectation as excinfo:
             int_safe_literal_list_eval(literal_str)
-            print("invalid")
-            print(str(excinfo.value))
-            assert "Invalid" in str(excinfo.value)
+        assert "Invalid" in str(excinfo.value)
 
 @pytest.mark.parametrize(("literal_str", "expectation"), str_safe_literal_list_eval_cases())
 def test_str_safe_literal_list_eval(literal_str, expectation):
@@ -73,6 +71,4 @@ def test_str_safe_literal_list_eval(literal_str, expectation):
         # 異常系
         with expectation as excinfo:
             str_safe_literal_list_eval(literal_str)
-            print("invalid")
-            print(str(excinfo.value))
-            assert "Invalid" in str(excinfo.value)
+        assert "Invalid" in str(excinfo.value)
