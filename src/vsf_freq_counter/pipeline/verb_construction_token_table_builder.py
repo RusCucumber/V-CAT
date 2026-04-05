@@ -59,14 +59,16 @@ class BasicVerbConstructionTokenTableBuilder(VerbConstructionTokenTableBuilder):
 
             token_ids_repr = str([t.i for t in token_list])  # type: ignore[union-attr]
 
-            rows.append({
-                "verb": verb.lemma_,
-                "construction": vsf_str,
-                "tokens": tokens_repr,
-                "token_ids": token_ids_repr,
-                "sentence": verb.sent.text,
-                "sentence_tokens": str([t.text for t in verb.sent]),
-                "sentence_token_ids": str([t.i for t in verb.sent]),
-            })
+            rows.append(
+                {
+                    "verb": verb.lemma_,
+                    "construction": vsf_str,
+                    "tokens": tokens_repr,
+                    "token_ids": token_ids_repr,
+                    "sentence": verb.sent.text,
+                    "sentence_tokens": str([t.text for t in verb.sent]),
+                    "sentence_token_ids": str([t.i for t in verb.sent]),
+                }
+            )
 
         return pd.DataFrame(rows, columns=columns)

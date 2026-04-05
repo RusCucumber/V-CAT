@@ -9,26 +9,21 @@ from vsf_freq_counter.common.value_checker import validate_all_lengths_same
 class VSFStringConstructor(metaclass=ABCMeta):
     @abstractmethod
     def construct_vsf_string(
-            self,
-            verb: Token,
-            verb_dependent_token_list: list[Token]
+        self, verb: Token, verb_dependent_token_list: list[Token]
     ) -> tuple[str, list[Token]] | tuple[None, None]:
         raise NotImplementedError
 
     @abstractmethod
     def construct_vsf_string_from_list(
-            self,
-            verb_list: list[Token],
-            verb_dependent_tokens_list: list[list[Token]]
+        self, verb_list: list[Token], verb_dependent_tokens_list: list[list[Token]]
     ) -> list[tuple[str, list[Token]] | tuple[None, None]]:
         raise NotImplementedError
 
     def __call__(
-            self,
-            verb_list: list[Token],
-            verb_dependent_tokens_list: list[list[Token]]
+        self, verb_list: list[Token], verb_dependent_tokens_list: list[list[Token]]
     ) -> list[tuple[str, list[Token]] | tuple[None, None]]:
         return self.construct_vsf_string_from_list(verb_list, verb_dependent_tokens_list)
+
 
 # VSF ではなく，VAC を構築するためのクラス
 # TODO: rename vsf to vac in variables
@@ -37,9 +32,7 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
         pass
 
     def validate_verb_and_verb_dependent_token_list_pair(
-            self,
-            verb: Token,
-            verb_dependent_token_list: list[Token]
+        self, verb: Token, verb_dependent_token_list: list[Token]
     ) -> None:
         if verb not in verb_dependent_token_list:
             raise ValueError(f"{verb} must be in {verb_dependent_token_list}.")
@@ -94,10 +87,7 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
 
     # あるトークンが，特定の依存関係と品詞を満たすか判定する
     def does_token_satisfy_dependency_and_pos_condition(
-            self,
-            token: Token,
-            target_dep: Collection[str],
-            target_pos: Collection[str]
+        self, token: Token, target_dep: Collection[str], target_pos: Collection[str]
     ) -> bool:
         """
         - input:
@@ -224,9 +214,7 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
     # MEMO: → 諸々の処理をスキップするようにすれば良さそう
     # MEMO: ineligible verb の場合，(None, None) を返す
     def construct_vsf_string(
-            self,
-            verb: Token,
-            verb_dependent_token_list: list[Token]
+        self, verb: Token, verb_dependent_token_list: list[Token]
     ) -> tuple[str, list[Token]] | tuple[None, None]:
         """
         - input:
@@ -284,9 +272,7 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
 
     # VSF文字列の構築（リスト版）
     def construct_vsf_string_from_list(
-            self,
-            verb_list: list[Token],
-            verb_dependent_tokens_list: list[list[Token]]
+        self, verb_list: list[Token], verb_dependent_tokens_list: list[list[Token]]
     ) -> list[tuple[str, list[Token]] | tuple[None, None]]:
         """
         - input:
@@ -304,9 +290,7 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
         return vsf_result_list
 
     def __call__(
-            self,
-            verb_list: list[Token],
-            verb_dependent_tokens_list: list[list[Token]]
+        self, verb_list: list[Token], verb_dependent_tokens_list: list[list[Token]]
     ) -> list[tuple[str, list[Token]] | tuple[None, None]]:
         """
         - input:
@@ -323,9 +307,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         pass
 
     def validate_verb_and_verb_dependent_token_list_pair(
-            self,
-            verb: Token,
-            verb_dependent_token_list: list[Token]
+        self, verb: Token, verb_dependent_token_list: list[Token]
     ) -> None:
         if verb not in verb_dependent_token_list:
             raise ValueError(f"{verb} must be in {verb_dependent_token_list}.")
@@ -380,10 +362,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
     # あるトークンが，特定の依存関係と品詞を満たすか判定する
     def does_token_satisfy_dependency_and_pos_condition(
-            self,
-            token: Token,
-            target_dep: Collection[str],
-            target_pos: Collection[str]
+        self, token: Token, target_dep: Collection[str], target_pos: Collection[str]
     ) -> bool:
         """
         - input:
@@ -459,11 +438,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         if token.dep_ != "advcl":
             return True
 
-        target_subj_like_dep = [
-            "nsubj", "nsubj:pass", "nsubj:outer",
-            "csubj", "csubj:pass", "csubj:outer",
-            "expl"
-        ]
+        target_subj_like_dep = ["nsubj", "nsubj:pass", "nsubj:outer", "csubj", "csubj:pass", "csubj:outer", "expl"]
         for child_token in token.children:
             if child_token.dep_ in target_subj_like_dep:
                 return True
@@ -572,11 +547,8 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         return ""
 
-
     def construct_vsf_string(
-            self,
-            verb: Token,
-            verb_dependent_token_list: list[Token]
+        self, verb: Token, verb_dependent_token_list: list[Token]
     ) -> tuple[str, list[Token]] | tuple[None, None]:
         """
         - input:
@@ -627,9 +599,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
     # VSF文字列の構築（リスト版）
     def construct_vsf_string_from_list(
-            self,
-            verb_list: list[Token],
-            verb_dependent_tokens_list: list[list[Token]]
+        self, verb_list: list[Token], verb_dependent_tokens_list: list[list[Token]]
     ) -> list[tuple[str, list[Token]] | tuple[None, None]]:
         """
         - input:
@@ -647,9 +617,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         return vsf_result_list
 
     def __call__(
-            self,
-            verb_list: list[Token],
-            verb_dependent_tokens_list: list[list[Token]]
+        self, verb_list: list[Token], verb_dependent_tokens_list: list[list[Token]]
     ) -> list[tuple[str, list[Token]] | tuple[None, None]]:
         """
         - input:

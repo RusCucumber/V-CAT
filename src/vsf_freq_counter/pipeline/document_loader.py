@@ -8,17 +8,19 @@ from typing import Any
 class InvalidExtensionError(OSError):
     pass
 
+
 class DocumentLoader(metaclass=ABCMeta):
     @abstractmethod
     def load_document(self, document_source: Any) -> list[str]:
         raise NotImplementedError
 
+
 class TxtFileDocumentLoader(DocumentLoader):
-    def __init__(self, max_length: int =1000000, eos_punctuation: list[str] =[".", "!", "?"]):
+    def __init__(self, max_length: int = 1000000, eos_punctuation: list[str] = [".", "!", "?"]):
         self.__max_length = max_length
         self.__eos_punctuation = eos_punctuation
 
-    def to_path(self, doc_txt_path: str|os.PathLike) -> Path:
+    def to_path(self, doc_txt_path: str | os.PathLike) -> Path:
         if isinstance(doc_txt_path, (str, os.PathLike)):
             return Path(doc_txt_path)
 
@@ -77,7 +79,7 @@ class TxtFileDocumentLoader(DocumentLoader):
 
         return doc_list
 
-    def load_document(self, document_source: str|os.PathLike) -> list[str]:
+    def load_document(self, document_source: str | os.PathLike) -> list[str]:
         doc_txt_path: Path = self.to_path(document_source)
 
         self.check_is_exist(doc_txt_path)
@@ -90,15 +92,16 @@ class TxtFileDocumentLoader(DocumentLoader):
 
         return doc_list
 
+
 class COCATxtFileDocumentLoader(DocumentLoader):
-    def __init__(self, max_length: int =1000000, eos_punctuation: list[str] =[".", "!", "?"]):
+    def __init__(self, max_length: int = 1000000, eos_punctuation: list[str] = [".", "!", "?"]):
         self.__max_length = max_length
         self.__eos_punctuation = eos_punctuation
         self.__tags = ["<p>", "<h>"]
         self.__anonymized_tag = "@ @ @ @ @ @ @ @ @ @"
         self.__text_id_regex = re.compile(r"@@\S+")
 
-    def to_path(self, doc_txt_path: str|os.PathLike) -> Path:
+    def to_path(self, doc_txt_path: str | os.PathLike) -> Path:
         if isinstance(doc_txt_path, (str, os.PathLike)):
             return Path(doc_txt_path)
 
@@ -177,7 +180,7 @@ class COCATxtFileDocumentLoader(DocumentLoader):
 
         return doc_list
 
-    def load_document(self, document_source: str|os.PathLike) -> list[str]:
+    def load_document(self, document_source: str | os.PathLike) -> list[str]:
         doc_txt_path: Path = self.to_path(document_source)
 
         self.check_is_exist(doc_txt_path)
