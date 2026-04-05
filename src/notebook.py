@@ -33,7 +33,7 @@ def highlight_sentence(
         tokens: list[str] = str_safe_literal_list_eval(sentence_tokens)
         ids: list[int] = int_safe_literal_list_eval(token_ids)
         sent_ids: list[int] = int_safe_literal_list_eval(sentence_token_ids)
-    except (SyntaxError, ValueError) as e:
+    except ValueError as e:
         raise ValueError(f"引数のパースに失敗しました: {e}") from e
 
     try:
