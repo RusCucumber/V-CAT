@@ -13,7 +13,7 @@
 
 - [ ] 2. パイプライン初期化とリアクティブ状態管理の基盤を実装する
 
-- [ ] 2.1 spaCy モデルのキャッシュ付きパイプライン初期化を実装する
+- [x] 2.1 spaCy モデルのキャッシュ付きパイプライン初期化を実装する
   - `@mo.persistent_cache` デコレータを用いた `load_pipeline()` 関数を定義し、モデルロードを初回のみ実行する
   - `BasicMultiFileVSFProcessor` インスタンスを `processor` 変数として notebook スコープに公開する
   - `.marimo_cache/` にディスクキャッシュが生成されることを確認する
