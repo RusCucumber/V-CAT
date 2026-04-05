@@ -1,7 +1,47 @@
+import ast
+import html as _html
+
 import marimo
 
 __generated_with = "0.22.4"
 app = marimo.App()
+
+
+def highlight_sentence(
+    sentence_tokens: str,
+    token_ids: str,
+    sentence_token_ids: str,
+) -> str:
+    """sentence_tokens の各トークンを XSS エスケープし、token_ids に含まれるトークンを <mark> タグで
+    ハイライトした HTML 文字列を返す。
+
+    Args:
+        sentence_tokens: list[str] のリスト表現文字列
+        token_ids: list[int] のリスト表現文字列（ハイライト対象トークンの doc 内 ID）
+        sentence_token_ids: list[int] のリスト表現文字列（文全体トークンの doc 内 ID）
+
+    Returns:
+        <mark> タグ付き HTML 文字列
+
+    Raises:
+        ValueError: いずれかの引数のパースに失敗した場合
+    """
+    try:
+        tokens: list[str] = ast.literal_eval(sentence_tokens)
+        ids: list[int] = ast.literal_eval(token_ids)
+        sent_ids: list[int] = ast.literal_eval(sentence_token_ids)
+    except (SyntaxError, ValueError) as e:
+        raise ValueError(f"引数のパースに失敗しました: {e}") from e
+
+    highlight_set = set(ids)
+    parts: list[str] = []
+    for token, token_id in zip(tokens, sent_ids):
+        escaped = _html.escape(token)
+        if token_id in highlight_set:
+            parts.append(f"<mark>{escaped}</mark>")
+        else:
+            parts.append(escaped)
+    return " ".join(parts)
 
 
 @app.cell
@@ -17,7 +57,6 @@ def imports():
         VerbTypeTaggedVSFConstructor,
     )
 
-
     @mo.persistent_cache
     def load_pipeline() -> BasicMultiFileVSFProcessor:
         document_loader = TxtFileDocumentLoader()
@@ -32,7 +71,6 @@ def imports():
             freq_table_maker=freq_table_maker,
             freq_table_summarizer=freq_table_summarizer,
         )
-
 
     processor = load_pipeline()
     return mo, processor
@@ -99,9 +137,7 @@ def processing(
                         raise InterruptedError
                     bar.update(increment=1, title=filename)
 
-                result_token_table, result_freq_table = processor.process_folder(
-                    folder_path, progress_callback
-                )
+                result_token_table, result_freq_table = processor.process_folder(folder_path, progress_callback)
 
             set_token_table(result_token_table)
             set_freq_table(result_freq_table)

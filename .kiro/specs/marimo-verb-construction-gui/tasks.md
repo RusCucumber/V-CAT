@@ -69,7 +69,7 @@
 
 - [ ] 6. コンコーダンス閲覧とハイライト表示を実装する
 
-- [ ] 6.1 (P) ハイライト HTML 生成関数を実装する
+- [x] 6.1 (P) ハイライト HTML 生成関数を実装する
   - `sentence_tokens`・`token_ids`・`sentence_token_ids` を受け取り `<mark>` タグ付き HTML 文字列を返す純粋関数 `highlight_sentence()` を実装する
   - `ast.literal_eval()` で各引数の文字列表現をリストに変換する
   - XSS 対策として各トークンに `html.escape()` を適用してから `<mark>` タグを付与する
