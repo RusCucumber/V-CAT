@@ -40,7 +40,7 @@
 
 - [ ] 4. 解析処理の非同期実行・進捗表示・エラーハンドリングを実装する
 
-- [ ] 4.1 Run ボタンゲートと前回スレッド停止ロジックを実装する
+- [x] 4.1 Run ボタンゲートと前回スレッド停止ロジックを実装する
   - `mo.stop(not process_button.value)` でボタン未クリック時はセル実行を早期終了する
   - `current_thread` state を参照し、前回スレッドが存在する場合は `should_exit = True` でキャンセルする
   - 新スレッド起動直後に `set_current_thread(thread)` を呼び出してスレッド参照を state 経由で永続化する
