@@ -1,0 +1,279 @@
+from abc import ABCMeta
+from unittest.mock import MagicMock
+
+import pandas as pd
+import pytest
+
+from vsf_freq_counter.pipeline.multi_file_vsf_processor import (
+    BasicMultiFileVSFProcessor,
+    MultiFileVSFProcessor,
+)
+
+
+# ---------------------------------------------------------------------------
+# Task 5.1: 抽象クラスの構造検証テスト
+# ---------------------------------------------------------------------------
+
+
+def test_multi_file_vsf_processor_uses_abcmeta():
+    """MultiFileVSFProcessor が ABCMeta を metaclass として使用していることを確認する"""
+    assert isinstance(MultiFileVSFProcessor, ABCMeta)
+
+
+def test_multi_file_vsf_processor_cannot_be_instantiated_directly():
+    """MultiFileVSFProcessor を直接インスタンス化すると TypeError が発生することを確認する"""
+    with pytest.raises(TypeError):
+        MultiFileVSFProcessor()  # type: ignore[abstract]
+
+
+def test_multi_file_vsf_processor_abstract_properties():
+    """MultiFileVSFProcessor の5つの依存プロパティが @abstractmethod として宣言されていることを確認する"""
+    abstract_methods = MultiFileVSFProcessor.__abstractmethods__
+    assert "document_loader" in abstract_methods
+    assert "vsf_constructor" in abstract_methods
+    assert "token_table_builder" in abstract_methods
+    assert "freq_table_maker" in abstract_methods
+    assert "freq_table_summarizer" in abstract_methods
+    assert "process_folder" in abstract_methods
+
+
+# ---------------------------------------------------------------------------
+# ヘルパー: BasicMultiFileVSFProcessor のモック依存を構築する
+# ---------------------------------------------------------------------------
+
+
+def _make_token_df() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "verb": ["eat"],
+            "construction": ["nsubj-v-obj"],
+            "tokens": ["['I', 'eat', 'rice']"],
+            "token_ids": ["[0, 1, 2]"],
+            "sentence": ["I eat rice."],
+            "sentence_tokens": ["['I', 'eat', 'rice']"],
+            "sentence_token_ids": ["[0, 1, 2]"],
+        }
+    )
+
+
+def _make_freq_df() -> pd.DataFrame:
+    data = {"verb": ["eat"], "construction": ["nsubj-v-obj"]}
+    return pd.DataFrame(data)
+
+
+def _make_summarized_freq_df() -> pd.DataFrame:
+    df = pd.DataFrame(
+        {
+            "verb_frequency": [1],
+            "construction_frequency": [1],
+            "verb_construction_frequency": [1],
+            "normalized_verb_frequency": [1.0],
+            "normalized_construction_frequency": [1.0],
+            "normalized_verb_construction_frequency": [1.0],
+        },
+        index=pd.MultiIndex.from_tuples(
+            [("eat", "nsubj-v-obj", "eat_nsubj-v-obj")],
+            names=["verb", "construction", "verb_construction"],
+        ),
+    )
+    return df
+
+
+def _build_processor(token_df: pd.DataFrame | None = None, freq_df: pd.DataFrame | None = None):
+    """モック依存を持つ BasicMultiFileVSFProcessor を組み立てるヘルパー"""
+    if token_df is None:
+        token_df = _make_token_df()
+    if freq_df is None:
+        freq_df = _make_freq_df()
+
+    document_loader = MagicMock()
+    document_loader.load_document.return_value = ["I eat rice."]
+
+    vsf_constructor = MagicMock()
+    vsf_result_list = [("nsubj-v-obj", [MagicMock()])]
+    vsf_constructor.construct.return_value = (["eat"], vsf_result_list)
+
+    token_table_builder = MagicMock()
+    token_table_builder.build_verb_construction_token_table.return_value = token_df
+
+    freq_table_maker = MagicMock()
+    freq_table_maker.make_vsf_frequency_table.return_value = freq_df
+
+    freq_table_summarizer = MagicMock()
+    freq_table_summarizer.summarize_vsf_frequency_table.return_value = _make_summarized_freq_df()
+
+    processor = BasicMultiFileVSFProcessor(
+        document_loader=document_loader,
+        vsf_constructor=vsf_constructor,
+        token_table_builder=token_table_builder,
+        freq_table_maker=freq_table_maker,
+        freq_table_summarizer=freq_table_summarizer,
+    )
+    return processor
+
+
+# ---------------------------------------------------------------------------
+# Task 5.2: 正常系テスト（複数ファイル処理）
+# ---------------------------------------------------------------------------
+
+
+def test_process_folder_returns_tuple_of_dataframes(tmp_path):
+    """2件の .txt ファイルを処理し、返り値が tuple[pd.DataFrame, pd.DataFrame] であることを確認する"""
+    (tmp_path / "file1.txt").write_text("I eat rice.")
+    (tmp_path / "file2.txt").write_text("She drinks water.")
+
+    processor = _build_processor()
+    result = processor.process_folder(tmp_path)
+
+    assert isinstance(result, tuple)
+    assert len(result) == 2
+    token_table, freq_table = result
+    assert isinstance(token_table, pd.DataFrame)
+    assert isinstance(freq_table, pd.DataFrame)
+
+
+def test_process_folder_token_table_columns(tmp_path):
+    """token_table が設計どおりの columns を持つことを確認する"""
+    (tmp_path / "file1.txt").write_text("I eat rice.")
+
+    processor = _build_processor()
+    token_table, _ = processor.process_folder(tmp_path)
+
+    expected_columns = [
+        "verb",
+        "construction",
+        "tokens",
+        "token_ids",
+        "sentence",
+        "sentence_tokens",
+        "sentence_token_ids",
+    ]
+    assert list(token_table.columns) == expected_columns
+
+
+def test_process_folder_freq_table_index_names(tmp_path):
+    """freq_table の MultiIndex が設計どおりの names を持つことを確認する"""
+    (tmp_path / "file1.txt").write_text("I eat rice.")
+
+    processor = _build_processor()
+    _, freq_table = processor.process_folder(tmp_path)
+
+    assert list(freq_table.index.names) == ["verb", "construction", "verb_construction"]
+
+
+def test_process_folder_accepts_str_path(tmp_path):
+    """str 型の folder_path を渡しても正常に処理されることを確認する"""
+    (tmp_path / "file1.txt").write_text("I eat rice.")
+
+    processor = _build_processor()
+    result = processor.process_folder(str(tmp_path))
+
+    assert isinstance(result, tuple)
+
+
+# ---------------------------------------------------------------------------
+# Task 5.3: エラー系テスト
+# ---------------------------------------------------------------------------
+
+
+def test_process_folder_raises_file_not_found_for_nonexistent_path(tmp_path):
+    """存在しないパスを渡した場合に FileNotFoundError が発生することを確認する"""
+    processor = _build_processor()
+    with pytest.raises(FileNotFoundError):
+        processor.process_folder(tmp_path / "nonexistent")
+
+
+def test_process_folder_raises_file_not_found_for_empty_folder(tmp_path):
+    """.txt ファイルを含まないフォルダを渡した場合に FileNotFoundError が発生することを確認する"""
+    processor = _build_processor()
+    with pytest.raises(FileNotFoundError):
+        processor.process_folder(tmp_path)
+
+
+def test_process_folder_raises_not_a_directory_for_file_path(tmp_path):
+    """ファイルパスを渡した場合に NotADirectoryError が発生することを確認する"""
+    txt_file = tmp_path / "file.txt"
+    txt_file.write_text("I eat rice.")
+
+    processor = _build_processor()
+    with pytest.raises(NotADirectoryError):
+        processor.process_folder(txt_file)
+
+
+def test_process_folder_raises_value_error_when_no_verbs_detected(tmp_path):
+    """すべてのモックが空の動詞リストを返す場合に ValueError が発生することを確認する"""
+    (tmp_path / "file1.txt").write_text("I eat rice.")
+
+    document_loader = MagicMock()
+    document_loader.load_document.return_value = ["no verbs here"]
+
+    vsf_constructor = MagicMock()
+    vsf_constructor.construct.return_value = ([], [])
+
+    token_table_builder = MagicMock()
+    token_table_builder.build_verb_construction_token_table.return_value = pd.DataFrame()
+
+    freq_table_maker = MagicMock()
+    freq_table_maker.make_vsf_frequency_table.return_value = pd.DataFrame()
+
+    freq_table_summarizer = MagicMock()
+
+    processor = BasicMultiFileVSFProcessor(
+        document_loader=document_loader,
+        vsf_constructor=vsf_constructor,
+        token_table_builder=token_table_builder,
+        freq_table_maker=freq_table_maker,
+        freq_table_summarizer=freq_table_summarizer,
+    )
+
+    with pytest.raises(ValueError):
+        processor.process_folder(tmp_path)
+
+
+# ---------------------------------------------------------------------------
+# Task 5.4: 進捗コールバックテスト
+# ---------------------------------------------------------------------------
+
+
+def test_process_folder_callback_called_correct_number_of_times(tmp_path):
+    """2件の .txt ファイルを処理したときにコールバックがちょうど2回呼ばれることを確認する"""
+    (tmp_path / "file1.txt").write_text("I eat rice.")
+    (tmp_path / "file2.txt").write_text("She drinks water.")
+
+    processor = _build_processor()
+    callback = MagicMock()
+    processor.process_folder(tmp_path, progress_callback=callback)
+
+    assert callback.call_count == 2
+
+
+def test_process_folder_callback_called_with_correct_args(tmp_path):
+    """コールバックの引数が (1, 2, filename) と (2, 2, filename) の形式であることを確認する"""
+    file1 = tmp_path / "aaa.txt"
+    file2 = tmp_path / "bbb.txt"
+    file1.write_text("I eat rice.")
+    file2.write_text("She drinks water.")
+
+    processor = _build_processor()
+    callback = MagicMock()
+    processor.process_folder(tmp_path, progress_callback=callback)
+
+    # ファイル名リストは glob の順序に依存するため、引数を集めて検証する
+    calls = callback.call_args_list
+    indices = [c.args[0] for c in calls]
+    totals = [c.args[1] for c in calls]
+    filenames = [c.args[2] for c in calls]
+
+    assert sorted(indices) == [1, 2]
+    assert all(t == 2 for t in totals)
+    assert set(filenames) == {"aaa.txt", "bbb.txt"}
+
+
+def test_process_folder_callback_none_does_not_raise(tmp_path):
+    """progress_callback=None で実行しても正常終了することを確認する"""
+    (tmp_path / "file1.txt").write_text("I eat rice.")
+
+    processor = _build_processor()
+    result = processor.process_folder(tmp_path, progress_callback=None)
+
+    assert isinstance(result, tuple)
