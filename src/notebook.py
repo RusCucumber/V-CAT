@@ -44,6 +44,38 @@ def highlight_sentence(
     return " ".join(parts)
 
 
+def build_concordance_html(token_table_df, selected: str) -> str:
+    """token_table から選択された verb_construction に一致する行を HTML に変換する。
+
+    Args:
+        token_table_df: token_table DataFrame
+                        （verb, construction, sentence_tokens, token_ids, sentence_token_ids 列を含む）
+        selected: 選択された verb_construction 文字列（小文字）
+
+    Returns:
+        ハイライト付き例文の HTML 文字列。例文が存在しない場合は「例文が見つかりません」を含む文字列。
+    """
+
+    mask = (token_table_df["verb"] + "_" + token_table_df["construction"]).str.lower() == selected
+    matched = token_table_df[mask]
+
+    if matched.empty:
+        return "<p>例文が見つかりません</p>"
+
+    parts: list[str] = []
+    for _, row in matched.iterrows():
+        try:
+            html = highlight_sentence(row["sentence_tokens"], row["token_ids"], row["sentence_token_ids"])
+            parts.append(f"<p>{html}</p>")
+        except ValueError:
+            continue
+
+    if not parts:
+        return "<p>例文が見つかりません</p>"
+
+    return "\n".join(parts)
+
+
 @app.cell
 def imports():
     import marimo as mo
@@ -191,6 +223,15 @@ def construction_selector(freq_table, mo):
         label="Verb Construction",
     )
     return (construction_selector,)
+
+
+@app.cell
+def concordance_view(construction_selector, mo, token_table):
+    _tt = token_table()
+    mo.stop(_tt is None or construction_selector.value is None)
+    _html_content = build_concordance_html(_tt, construction_selector.value)
+    mo.Html(_html_content)
+    return
 
 
 if __name__ == "__main__":

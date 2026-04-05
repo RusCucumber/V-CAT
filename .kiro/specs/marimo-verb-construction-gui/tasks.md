@@ -81,7 +81,7 @@
   - `freq_table.index.get_level_values("verb_construction").unique().tolist()` をオプションとして `mo.ui.dropdown()` を定義し、`construction_selector` として公開する
   - _Requirements: 5.1_
 
-- [ ] 6.3 コンコーダンスビューのハイライト表示を実装する
+- [x] 6.3 コンコーダンスビューのハイライト表示を実装する
   - `construction_selector.value` が変化するたびにリアクティブ再実行されるセルを実装する
   - `token_table` から選択された `verb_construction` に一致する行を抽出し `highlight_sentence()` で HTML に変換する
   - `mo.Html()` で生成した HTML を表示し、例文が存在しない場合は「例文が見つかりません」に相当するメッセージを表示する
