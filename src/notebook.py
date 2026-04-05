@@ -24,15 +24,15 @@ def highlight_sentence(
     Raises:
         ValueError: いずれかの引数のパースに失敗した場合
     """
-    import ast
     import html as _html
 
+    from vsf_freq_counter.common.eval import int_safe_literal_list_eval, str_safe_literal_list_eval
     from vsf_freq_counter.common.value_checker import validate_all_lengths_same
 
     try:
-        tokens: list[str] = ast.literal_eval(sentence_tokens)
-        ids: list[int] = ast.literal_eval(token_ids)
-        sent_ids: list[int] = ast.literal_eval(sentence_token_ids)
+        tokens: list[str] = str_safe_literal_list_eval(sentence_tokens)
+        ids: list[int] = int_safe_literal_list_eval(token_ids)
+        sent_ids: list[int] = int_safe_literal_list_eval(sentence_token_ids)
     except (SyntaxError, ValueError) as e:
         raise ValueError(f"引数のパースに失敗しました: {e}") from e
 
