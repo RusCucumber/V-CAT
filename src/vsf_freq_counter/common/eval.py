@@ -10,7 +10,7 @@ def _cast_list_elements_to_int(lst: list[Any]) -> list[int]:
     Args:
         lst: A list of elements to cast.
     Returns:
-        A list of int if all elements can be cast to int, otherwise raises ValueError.
+        A list of int if all elements can be cast to int.
     """
     casted_list = []
     for element in lst:
@@ -23,7 +23,7 @@ def _cast_list_elements_to_str(lst: list[Any]) -> list[str]:
     Args:
         lst: A list of elements to cast.
     Returns:
-        A list of str if all elements can be cast to str, otherwise raises ValueError.
+        A list of str if all elements can be cast to str.
     """
     casted_list = []
     for element in lst:
@@ -49,7 +49,7 @@ def int_safe_literal_list_eval(literal_str: str) -> list[int]:
         raise ValueError(f"Invalid literal for int_safe_literal_list_eval(): {literal_str}") from e
 
     if not isinstance(result, list):
-        raise ValueError(f"Input string must represent a list, got {type(result)}")
+        raise ValueError(f"Invalid input string for int_safe_literal_list_eval(): {literal_str}")
 
     try:
         result = _cast_list_elements_to_int(result)
@@ -79,7 +79,7 @@ def str_safe_literal_list_eval(literal_str: str) -> list[str]:
         raise ValueError(f"Invalid literal for str_safe_literal_list_eval(): {literal_str}") from e
 
     if not isinstance(result, list):
-        raise ValueError(f"Input string must represent a list, got {type(result)}")
+        raise ValueError(f"Invalid input string for str_safe_literal_list_eval(): {literal_str}")
 
     try:
         result = _cast_list_elements_to_str(result)
