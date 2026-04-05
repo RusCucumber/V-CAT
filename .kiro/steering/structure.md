@@ -29,12 +29,12 @@
 
 ### Common Utilities
 **Location**: `src/vsf_freq_counter/common/`  
-**Purpose**: 型チェック・値チェック等の横断的ユーティリティ  
-**Example**: `type_checker.py`、`value_checker.py`
+**Purpose**: 型チェック・値チェック・安全な文字列評価等の横断的ユーティリティ  
+**Example**: `type_checker.py`、`value_checker.py`、`eval.py`（`ast.literal_eval`ベースの型安全リスト評価）
 
 ### GUI Entry Point
-**Location**: `src/app.py`  
-**Purpose**: Fletアプリのエントリーポイント。`pyproject.toml`の`[tool.flet.app]`で参照
+**Location**: `src/notebook.py`  
+**Purpose**: marimoノートブックアプリのエントリーポイント。`uv run marimo run src/notebook.py`で起動
 
 ### Tests
 **Location**: `tests/`  
