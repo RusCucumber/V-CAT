@@ -1,12 +1,10 @@
-import ast
-import html as _html
-
 import marimo
 
 __generated_with = "0.22.4"
 app = marimo.App()
 
 
+@app.function
 def highlight_sentence(
     sentence_tokens: str,
     token_ids: str,
@@ -26,6 +24,9 @@ def highlight_sentence(
     Raises:
         ValueError: いずれかの引数のパースに失敗した場合
     """
+    import ast
+    import html as _html
+
     try:
         tokens: list[str] = ast.literal_eval(sentence_tokens)
         ids: list[int] = ast.literal_eval(token_ids)
@@ -44,6 +45,7 @@ def highlight_sentence(
     return " ".join(parts)
 
 
+@app.function
 def build_concordance_html(token_table_df, selected: str) -> str:
     """token_table から選択された verb_construction に一致する行を HTML に変換する。
 
@@ -126,6 +128,7 @@ def process_button(mo):
 @app.cell
 def input_layout(folder_input, mo, process_button):
     mo.vstack([folder_input, process_button])
+    return
 
 
 @app.cell
