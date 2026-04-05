@@ -1,7 +1,7 @@
-"""marimo ノートブックアプリの起動エントリポイント。
+"""Entry point for launching the marimo notebook application.
 
-PyInstaller バンドル実行環境と開発環境の両方で notebook.py を発見し、
-marimo._cli.cli.main() を呼び出す。
+Locates notebook.py in both PyInstaller bundled environments and development
+environments, then calls marimo._cli.cli.main().
 """
 
 import sys
@@ -9,10 +9,11 @@ from pathlib import Path
 
 
 def _resolve_base_dir() -> Path:
-    """実行環境を検出しベースディレクトリを返す。
+    """Detect the runtime environment and return the base directory.
 
     Returns:
-        frozen 環境では Path(sys._MEIPASS)、開発環境では launcher.py の親ディレクトリ。
+        Path(sys._MEIPASS) in a frozen (PyInstaller) environment, or the
+        parent directory of launcher.py in a development environment.
     """
     if getattr(sys, "frozen", False):
         return Path(sys._MEIPASS)  # type: ignore[attr-defined]
@@ -20,29 +21,29 @@ def _resolve_base_dir() -> Path:
 
 
 def _resolve_notebook_path(base_dir: Path) -> Path:
-    """base_dir / 'notebook.py' を解決して返す。存在しない場合は sys.exit(1)。
+    """Resolve and return base_dir / 'notebook.py'. Exits with code 1 if not found.
 
     Args:
-        base_dir: notebook.py を探すベースディレクトリ。
+        base_dir: Base directory to search for notebook.py.
 
     Returns:
-        notebook.py の絶対パス。
+        Absolute path to notebook.py.
 
     Raises:
-        SystemExit: notebook.py が存在しない場合。
+        SystemExit: If notebook.py does not exist.
     """
     notebook_path = (base_dir / "notebook.py").resolve()
     if not notebook_path.exists():
-        print(f"エラー: notebook.py が見つかりません: {notebook_path}", file=sys.stderr)
+        print(f"Error: notebook.py not found: {notebook_path}", file=sys.stderr)
         sys.exit(1)
     return notebook_path
 
 
 def _launch_marimo(notebook_path: Path) -> None:
-    """sys.argv を書き換えて marimo._cli.cli.main() を呼び出す。
+    """Rewrite sys.argv and call marimo._cli.cli.main().
 
     Args:
-        notebook_path: 起動する notebook.py のパス。
+        notebook_path: Path to the notebook.py to launch.
     """
     sys.argv = ["marimo", "run", str(notebook_path), "--no-token"]
     from marimo._cli.cli import main  # noqa: PLC0415

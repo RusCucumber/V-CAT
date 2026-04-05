@@ -10,19 +10,19 @@ def highlight_sentence(
     token_ids: str,
     sentence_token_ids: str,
 ) -> str:
-    """sentence_tokens の各トークンを XSS エスケープし、token_ids に含まれるトークンを <mark> タグで
-    ハイライトした HTML 文字列を返す。
+    """XSS-escape each token in sentence_tokens and return an HTML string with
+    tokens in token_ids wrapped in <mark> tags.
 
     Args:
-        sentence_tokens: list[str] のリスト表現文字列
-        token_ids: list[int] のリスト表現文字列（ハイライト対象トークンの doc 内 ID）
-        sentence_token_ids: list[int] のリスト表現文字列（文全体トークンの doc 内 ID）
+        sentence_tokens: String representation of list[str]
+        token_ids: String representation of list[int] (IDs of tokens to highlight within the doc)
+        sentence_token_ids: String representation of list[int] (IDs of all tokens in the sentence within the doc)
 
     Returns:
-        <mark> タグ付き HTML 文字列
+        HTML string with <mark> tags applied to highlighted tokens.
 
     Raises:
-        ValueError: いずれかの引数のパースに失敗した場合
+        ValueError: If parsing any of the arguments fails.
     """
     import html as _html
 
@@ -34,7 +34,7 @@ def highlight_sentence(
         ids: list[int] = int_safe_literal_list_eval(token_ids)
         sent_ids: list[int] = int_safe_literal_list_eval(sentence_token_ids)
     except ValueError as e:
-        raise ValueError(f"引数のパースに失敗しました: {e}") from e
+        raise ValueError(f"Failed to parse arguments: {e}") from e
 
     try:
         validate_all_lengths_same(tokens, sent_ids)
@@ -54,22 +54,23 @@ def highlight_sentence(
 
 @app.function
 def build_concordance_html(token_table_df, selected: str) -> str:
-    """token_table から選択された verb_construction に一致する行を HTML に変換する。
+    """Convert rows from token_table matching the selected verb_construction to HTML.
 
     Args:
         token_table_df: token_table DataFrame
-                        （verb, construction, sentence_tokens, token_ids, sentence_token_ids 列を含む）
-        selected: 選択された verb_construction 文字列（小文字）
+                        (must contain verb, construction, sentence_tokens, token_ids, sentence_token_ids columns)
+        selected: The selected verb_construction string (lowercase)
 
     Returns:
-        ハイライト付き例文の HTML 文字列。例文が存在しない場合は「例文が見つかりません」を含む文字列。
+        HTML string of highlighted example sentences. If no examples exist, returns a string
+        indicating that no example sentences were found.
     """
 
     mask = (token_table_df["verb"] + "_" + token_table_df["construction"]).str.lower() == selected
     matched = token_table_df[mask]
 
     if matched.empty:
-        return "<p>例文が見つかりません</p>"
+        return "<p>No example sentences found.</p>"
 
     parts: list[str] = []
     for _, row in matched.iterrows():
@@ -80,7 +81,7 @@ def build_concordance_html(token_table_df, selected: str) -> str:
             continue
 
     if not parts:
-        return "<p>例文が見つかりません</p>"
+        return "<p>No example sentences found.</p>"
 
     return "\n".join(parts)
 

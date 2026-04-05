@@ -86,13 +86,13 @@ class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
         folder_path: str | Path,
         progress_callback: Callable[[int, int, str], None] | None = None,
     ) -> tuple[pd.DataFrame, pd.DataFrame]:
-        """フォルダ内のすべての .txt ファイルを処理し、token_table と freq_table を返す。
+        """Process all .txt files in a folder and return token_table and freq_table.
 
         Returns:
-            token_table (pd.DataFrame): コンコーダンス用詳細テーブル
+            token_table (pd.DataFrame): Detailed concordance table.
                 columns: verb, construction, tokens, token_ids,
                          sentence, sentence_tokens, sentence_token_ids
-            freq_table (pd.DataFrame): 集約済み頻度テーブル
+            freq_table (pd.DataFrame): Aggregated frequency table.
                 index:   verb, construction, verb_construction
                 columns: verb_frequency, construction_frequency,
                          verb_construction_frequency,
@@ -100,10 +100,10 @@ class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
                          normalized_construction_frequency,
                          normalized_verb_construction_frequency
         Raises:
-            FileNotFoundError: folder_path が存在しない場合
-            NotADirectoryError: folder_path がディレクトリでない場合
-            FileNotFoundError: folder_path 内に .txt ファイルが存在しない場合
-            ValueError: 処理後に動詞構文が1件も検出されなかった場合
+            FileNotFoundError: If folder_path does not exist.
+            NotADirectoryError: If folder_path is not a directory.
+            FileNotFoundError: If no .txt files are found in folder_path.
+            ValueError: If no verb constructions are detected after processing.
         """
         folder = Path(folder_path)
 
