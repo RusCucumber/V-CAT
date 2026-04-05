@@ -70,12 +70,6 @@ def test_validate_iterable_of_int(value, expectation):
         if excinfo is None:
             print(result)
 
-            # np.ndarray の場合
-            if isinstance(value, np.ndarray):
-                assert np.array_equal(result, value) # type: ignore
-                return
-
-            # それ以外
             assert result == value
             return
 
