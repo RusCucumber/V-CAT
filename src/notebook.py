@@ -213,15 +213,7 @@ def processing(
 
         except InterruptedError:
             pass
-        except FileNotFoundError as e:
-            set_token_table(None)
-            set_freq_table(None)
-            mo.output.replace(mo.callout(mo.md(str(e)), kind="danger"))
-        except NotADirectoryError as e:
-            set_token_table(None)
-            set_freq_table(None)
-            mo.output.replace(mo.callout(mo.md(str(e)), kind="danger"))
-        except ValueError as e:
+        except (FileNotFoundError, NotADirectoryError, ValueError) as e:
             set_token_table(None)
             set_freq_table(None)
             mo.output.replace(mo.callout(mo.md(str(e)), kind="danger"))
