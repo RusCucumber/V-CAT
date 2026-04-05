@@ -178,6 +178,7 @@ def _launch_marimo(notebook_path: Path) -> None:
 
 - Integration: `notebook.spec`（Issue #29）の `hiddenimports=['marimo._cli.cli']` および `datas=[('src/notebook.py', '.')]` 設定と連携して初めてバンドル実行が完結する
 - Validation: `notebook_path.exists()` によるファイル存在確認を `sys.argv` 書き換えより前に実行すること
+- Module guard: ヘルパー関数（`_resolve_base_dir`, `_resolve_notebook_path`, `_launch_marimo`）はモジュールレベルで定義し、呼び出しは `if __name__ == '__main__':` ブロック内に限定すること。これにより `tests/test_launcher.py` が各関数を `import launcher` 経由で個別テストできる（`notebook.py` の `if __name__ == "__main__": app.run()` パターンと同様）
 - Risks: `marimo._cli.cli` のプライベート API 変更リスク。marimo >= 0.22.4 で確認済み。CI でバージョンアップ時に検証すること
 
 ---
