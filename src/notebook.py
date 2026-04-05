@@ -194,6 +194,8 @@ def processing(
         mo.stop(True)
 
     def run_processing():
+        set_token_table(None)
+        set_freq_table(None)
         total = len(list(Path(folder_path).glob("*.txt")))
         try:
             with mo.status.progress_bar(total=total) as bar:
@@ -212,10 +214,16 @@ def processing(
         except InterruptedError:
             pass
         except FileNotFoundError as e:
+            set_token_table(None)
+            set_freq_table(None)
             mo.output.replace(mo.callout(mo.md(str(e)), kind="danger"))
         except NotADirectoryError as e:
+            set_token_table(None)
+            set_freq_table(None)
             mo.output.replace(mo.callout(mo.md(str(e)), kind="danger"))
         except ValueError as e:
+            set_token_table(None)
+            set_freq_table(None)
             mo.output.replace(mo.callout(mo.md(str(e)), kind="danger"))
 
     thread = mo.Thread(target=run_processing)
