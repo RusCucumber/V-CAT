@@ -184,8 +184,9 @@ def processing(
     mo.stop(not process_button.value)
 
     # 前回スレッドが存在する場合はキャンセル
-    if current_thread is not None:
-        current_thread.should_exit = True
+    thread_obj = current_thread()
+    if thread_obj is not None:
+        thread_obj._exit_event.set()
 
     folder_path = folder_input.path(0)
     if folder_path is None:
@@ -204,8 +205,9 @@ def processing(
 
                 result_token_table, result_freq_table = processor.process_folder(folder_path, progress_callback)
 
-            set_token_table(result_token_table)
-            set_freq_table(result_freq_table)
+            if not thread.should_exit:
+                set_token_table(result_token_table)
+                set_freq_table(result_freq_table)
 
         except InterruptedError:
             pass
