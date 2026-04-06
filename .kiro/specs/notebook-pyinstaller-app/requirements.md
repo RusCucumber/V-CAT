@@ -43,7 +43,7 @@ notebook.spec を実装し、pyinstaller による stand-alone python app の設
 1. The notebook.spec shall `src/notebook.py` を `datas` に追加し、バンドル内のルート（`'.'`）に配置する。
 2. The notebook.spec shall `spacy.util.get_package_path('en_core_web_sm')` の返却パスを `datas` に追加し、バンドル内の `en_core_web_sm/` に配置する。
 3. The notebook.spec shall `spacy.util.get_package_path('en_core_web_trf')` の返却パスを `datas` に追加し、バンドル内の `en_core_web_trf/` に配置する。
-4. The notebook.spec shall `en_ud_L1_combined_trf` モデルのパスを `datas` に追加し、バンドル内の `en_ud_l1_combined_trf/` に配置する。
+4. The notebook.spec shall `spacy.util.get_package_path('en_ud_L1_combined_trf')` の返却パスを `datas` に追加し、バンドル内の `en_ud_L1_combined_trf/` に配置する。
 5. When バンドル済み実行ファイルが起動したとき、the VSF Freq Counter App shall `sys._MEIPASS` 配下のモデルパスを参照して spaCy モデルをロードできる。
 
 ---
@@ -55,7 +55,7 @@ notebook.spec を実装し、pyinstaller による stand-alone python app の設
 #### Acceptance Criteria
 
 1. The notebook.spec shall `hiddenimports` に `spacy`、`thinc` を含める。
-2. The notebook.spec shall `hiddenimports` に `en_core_web_sm`、`en_core_web_trf`、`en_ud_l1_combined_trf` を含める。
+2. The notebook.spec shall `hiddenimports` に `en_core_web_sm`、`en_core_web_trf`、`en_ud_L1_combined_trf` を含める。
 3. The notebook.spec shall `hiddenimports` に `transformers`、`torch`、`thinc.backends` を含める。
 4. If バンドル時に `ModuleNotFoundError` が発生したとき、the notebook.spec shall 該当モジュールを `hiddenimports` に追加することで解決できるよう、隠れインポートリストを拡張可能な構造（Python リスト変数）で定義する。
 
