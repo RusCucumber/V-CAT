@@ -40,20 +40,20 @@
   - 将来の `ModuleNotFoundError` に備え、リスト構造を拡張可能な形で維持する
   - _Requirements: 3.1, 3.2, 3.3, 3.4_
 
-- [ ] 3. ビルドと動作を検証する
+- [x] 3. ビルドと動作を検証する
 - [x] 3.1 ビルドコマンドの正常完了を確認する
   - `uv run pyinstaller notebook.spec` を実行してエラーなく完了することを確認する
   - `dist/notebook/` ディレクトリと `dist/notebook/notebook`（macOS/Linux）または `dist/notebook/notebook.exe`（Windows）が生成されることを確認する
   - `build/notebook/warn-notebook.txt` を確認し、各モデルパッケージのデータが収集されていることを検証する
   - _Requirements: 1.3_
 
-- [ ] 3.2 バンドル済みアプリの起動と解析機能を確認する
+- [x] 3.2 バンドル済みアプリの起動と解析機能を確認する
   - `dist/notebook/notebook` を実行してブラウザで marimo UI（フォルダ入力・実行ボタン・データフレームビュー・コンコーダンスビュー）が表示されることを確認する
   - フォルダを選択して「Run Analysis」を実行し、`.txt` ファイルが処理されて頻度表が表示されることを確認する
   - `uv run marimo run src/notebook.py` の開発環境と同一の処理結果が得られることを確認する
   - _Requirements: 4.3, 5.1, 5.2, 5.3_
 
-- [ ]* 3.3 notebook.py 未検出時のエラー終了を確認する
+- [x]* 3.3 notebook.py 未検出時のエラー終了を確認する
   - `dist/notebook/notebook.py` を削除した状態で実行ファイルを起動する
   - 標準エラーにエラーメッセージが出力され、exit code 1 で終了することを確認する（`launcher.py` の `_resolve_notebook_path()` 実装済み）
   - _Requirements: 5.4_
