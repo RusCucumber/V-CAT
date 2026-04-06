@@ -2,7 +2,7 @@
 
 ## タスク一覧
 
-- [ ] 1. notebook.spec の基本骨格を実装する
+- [x] 1. notebook.spec の基本骨格を実装する
 - [x] 1.1 Analysis ブロックの基本設定を実装する
   - `src/launcher.py` をエントリポイント（`scripts`）として指定する
   - `Path(SPEC).parent` で `project_root` を解決し、`pathex` に `src/` を追加する
@@ -10,7 +10,7 @@
   - `console=True`、`debug=False`、`strip=False` を EXE ブロックに設定する
   - _Requirements: 1.1, 1.2, 1.4_
 
-- [ ] 1.2 PYZ / EXE / COLLECT ブロックを実装する
+- [x] 1.2 PYZ / EXE / COLLECT ブロックを実装する
   - Analysis の `pure` から PYZ アーカイブを生成する
   - PYZ と `a.scripts` を EXE ブロックでリンクする
   - EXE・`a.datas`・`a.binaries`・`a.zipfiles` を COLLECT ブロックで `dist/notebook/` に集約する
