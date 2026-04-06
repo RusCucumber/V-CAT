@@ -33,7 +33,7 @@
   - `launcher.py` の `_resolve_notebook_path()` が `base_dir / 'notebook.py'` で参照できることを確認する
   - _Requirements: 2.1_
 
-- [ ] 2.4 transformers・torch・thinc の動的インポートを宣言する
+- [x] 2.4 transformers・torch・thinc の動的インポートを宣言する
   - `EXTRA_HIDDEN_IMPORTS: list[str] = ['transformers', 'torch', 'thinc.backends']` を定義する（`collect_all` は使用しない）
   - spaCy・thinc の基本モジュール（Req 3.1 で指定）が `_pyinstaller_hooks_contrib` の既存フックでカバーされていることを確認し、不足があれば `EXTRA_HIDDEN_IMPORTS` に追記する
   - spaCy モデルパッケージ自体（`en_core_web_sm` 等）は Task 2.2 の `collect_all` hidden imports でカバー済みのため重複追加しない
