@@ -30,6 +30,7 @@
 - `src/launcher.py`: `_resolve_base_dir()` → `_resolve_notebook_path()` → `_launch_marimo()` の 3 段階でエントリポイントを処理。frozen 環境（`sys.frozen == True`）では `sys._MEIPASS` を基底ディレクトリとして使用する。
 - `src/notebook.py`: marimo がソースとして読み込む。`ast.parse()` で解析されるため、`.pyc` ではなく `.py` として `datas` に含める必要がある。
 - `_pyinstaller_hooks_contrib`: `hook-spacy.py`（`collect_data_files('spacy')` + `collect_submodules('spacy')`）と `hook-thinc.py` が既存フックとして自動適用される。
+- **frozen 環境でのモデル解決メカニズム（Issue 3 対応）**: PyInstaller onedir バンドルは起動時に `sys._MEIPASS`（バンドルの展開ディレクトリ）を自動的に `sys.path` の先頭に追加する。`spacy.load('en_ud_L1_combined_trf')` は内部で `importlib.import_module('en_ud_L1_combined_trf')` を呼び出すため、`hiddenimports` によってバンドルに含められたモデルパッケージが `sys.path` 経由で発見される。`hook-spacy.py` の `collect_submodules('spacy')` が spaCy の entry point スキャン機能を保持するため、カスタムモデルのファクトリ登録も frozen 環境で有効になる。
 
 ### Architecture Pattern & Boundary Map
 
@@ -147,10 +148,10 @@ sequenceDiagram
 | 2.2 | `en_core_web_sm` を datas に追加 | PreBuild Helper | `collect_all('en_core_web_sm')` | 実行フロー |
 | 2.3 | `en_core_web_trf` を datas に追加 | PreBuild Helper | `collect_all('en_core_web_trf')` | 実行フロー |
 | 2.4 | `en_ud_L1_combined_trf` を datas に追加 | PreBuild Helper | `collect_all('en_ud_L1_combined_trf')` | 実行フロー |
-| 2.5 | frozen 環境で spaCy モデルをロード | PreBuild Helper + hiddenimports | `collect_all` の hiddenimports | 実行フロー |
+| 2.5 | frozen 環境で spaCy モデルをロード | PreBuild Helper + hiddenimports | `collect_all` の hiddenimports + `sys._MEIPASS` → `sys.path` 自動追加（PyInstaller onedir） | 実行フロー |
 | 3.1 | spaCy・thinc の hiddenimports | PreBuild Helper（既存フック補完） | hiddenimports リスト変数 | — |
 | 3.2 | spaCy モデルパッケージの hiddenimports | PreBuild Helper | `collect_all('model')` の hiddenimports | — |
-| 3.3 | transformers・torch の hiddenimports | PreBuild Helper | `collect_all('transformers')` | — |
+| 3.3 | transformers・torch の hiddenimports | PreBuild Helper | `EXTRA_HIDDEN_IMPORTS`（`collect_all` 不使用） | — |
 | 3.4 | hiddenimports を拡張可能なリスト構造で定義 | PreBuild Helper | Python リスト変数 `EXTRA_HIDDEN_IMPORTS` | — |
 | 4.1 | `collect_all('marimo')` の呼び出し | PreBuild Helper | `collect_all('marimo')` | ビルドフロー |
 | 4.2 | marimo リソースのマージ（`+` 演算子） | Analysis Block | datas / binaries / hiddenimports 引数 | ビルドフロー |
@@ -185,8 +186,9 @@ sequenceDiagram
 
 **Responsibilities & Constraints**
 
-- `collect_all('marimo')` / `collect_all('en_core_web_sm')` / `collect_all('en_core_web_trf')` / `collect_all('en_ud_L1_combined_trf')` / `collect_all('transformers')` を呼び出す
+- `collect_all('marimo')` / `collect_all('en_core_web_sm')` / `collect_all('en_core_web_trf')` / `collect_all('en_ud_L1_combined_trf')` を呼び出す
 - 各呼び出し結果を `datas_<pkg>`, `binaries_<pkg>`, `hiddenimports_<pkg>` 変数に分解して格納する
+- **`transformers` は `collect_all` を使用しない**。要件 3.3 は hiddenimports のみを指定しており、`collect_all('transformers')` はモデル設定・tokenizer データ等の大量ファイルを収集してバンドルサイズが 2GB 制限を超過するリスクがある。代わりに `EXTRA_HIDDEN_IMPORTS` に `['transformers', 'torch', 'thinc.backends']` を追加する。
 - 追加の hiddenimports を Python リスト変数 `EXTRA_HIDDEN_IMPORTS` で管理し、拡張を容易にする
 - `collect_all` の呼び出しは spec ファイルのトップレベル（`Analysis` より前）に配置する
 
@@ -200,14 +202,15 @@ sequenceDiagram
 
 - Trigger: `uv run pyinstaller notebook.spec` 実行時に spec ファイルが Python として評価される
 - Input / validation: 各パッケージが `.venv/lib/python3.11/site-packages/` にインストール済みであること
-- Output / destination: `datas_marimo`、`binaries_marimo`、`hiddenimports_marimo`、`datas_sm`、`hiddenimports_sm`、`datas_trf`、`hiddenimports_trf`、`datas_l1`、`hiddenimports_l1`、`datas_trans`、`binaries_trans`、`hiddenimports_trans`、`EXTRA_HIDDEN_IMPORTS` リスト変数
+- Output / destination: `datas_marimo`、`binaries_marimo`、`hiddenimports_marimo`、`datas_sm`、`hiddenimports_sm`、`datas_trf`、`hiddenimports_trf`、`datas_l1`、`hiddenimports_l1`、`EXTRA_HIDDEN_IMPORTS` リスト変数（`transformers` / `torch` / `thinc.backends` を含む）
 - Idempotency & recovery: `collect_all` は冪等。パッケージが未インストールの場合は `ImportError` を raise し、ビルドが失敗する（意図的フェイルファスト）
 
 **Implementation Notes**
 
 - `en_ud_L1_combined_trf`（大文字 `L`）を正確に指定する。小文字 `l` では `ModuleNotFoundError`
-- `collect_all('torch')` は `_pyinstaller_hooks_contrib` にフックが存在する可能性があるため、動作確認時にサイズ影響を評価し必要に応じて除外する
+- `transformers` は `EXTRA_HIDDEN_IMPORTS = ['transformers', 'torch', 'thinc.backends']` で対応する。実行時に `ModuleNotFoundError` が発生した場合のみ `collect_submodules('transformers')` の追加を検討する（段階的アプローチ）。`collect_all('transformers')` は使用しない（数百 MB のデータファイルを取り込み 2GB 制限超過のリスク）。
 - `en_core_web_trf` はソースコードで直接ロードされていないが、`en_ud_L1_combined_trf` の transformer パイプラインが内部依存する可能性があるため含める（詳細は `research.md` 参照）
+- **`collect_all()` vs `get_package_path()` の設計判断（Issue 2 対応）**: 要件 AC 2.2〜2.4 は `spacy.util.get_package_path()` の使用を前提に記述されているが、本設計では `collect_all(model_name)` を採用する。理由は `collect_all` が「データファイル（datas）＋ entry point 登録に必要な hidden imports」の両方を収集するのに対し、`get_package_path()` はデータファイルのパスしか返さないためである。`collect_all` が返す datas 宛先はモジュール名（例: `en_core_web_sm`）をキーとしており、spaCy の frozen-mode での `importlib.import_module()` ベースのモデル解決と整合する。ビルド後は `build/notebook/warn-notebook.txt` を確認し、各モデルパッケージのデータが正しく収集されていることを確認すること。
 
 ---
 
@@ -222,9 +225,9 @@ sequenceDiagram
 
 - `scripts`: `['src/launcher.py']`（エントリポイント）
 - `pathex`: `[str(project_root / 'src')]`（`vsf_freq_counter` パッケージ解決のため）
-- `datas`: `[('src/notebook.py', '.')] + datas_marimo + datas_sm + datas_trf + datas_l1 + datas_trans`
-- `binaries`: `binaries_marimo + binaries_trans`
-- `hiddenimports`: `hiddenimports_marimo + hiddenimports_sm + hiddenimports_trf + hiddenimports_l1 + hiddenimports_trans + EXTRA_HIDDEN_IMPORTS`
+- `datas`: `[('src/notebook.py', '.')] + datas_marimo + datas_sm + datas_trf + datas_l1`
+- `binaries`: `binaries_marimo`
+- `hiddenimports`: `hiddenimports_marimo + hiddenimports_sm + hiddenimports_trf + hiddenimports_l1 + EXTRA_HIDDEN_IMPORTS`
 
 **Dependencies**
 
@@ -350,18 +353,17 @@ datas_marimo, binaries_marimo, hiddenimports_marimo = collect_all('marimo')
 datas_sm,  _,   hiddenimports_sm  = collect_all('en_core_web_sm')
 datas_trf, _,   hiddenimports_trf = collect_all('en_core_web_trf')
 datas_l1,  _,   hiddenimports_l1  = collect_all('en_ud_L1_combined_trf')
-datas_trans, binaries_trans, hiddenimports_trans = collect_all('transformers')
-
-EXTRA_HIDDEN_IMPORTS: list[str] = []  # 追加が必要なモジュールをここに追加
+# transformers は collect_all を使わず hiddenimports のみで対応（バンドルサイズ 2GB 制限超過リスク回避）
+EXTRA_HIDDEN_IMPORTS: list[str] = ['transformers', 'torch', 'thinc.backends']
 
 # --- Analysis ---
 a = Analysis(
     ['src/launcher.py'],
     pathex=[str(project_root / 'src')],
-    datas=[('src/notebook.py', '.')] + datas_marimo + datas_sm + datas_trf + datas_l1 + datas_trans,
-    binaries=binaries_marimo + binaries_trans,
+    datas=[('src/notebook.py', '.')] + datas_marimo + datas_sm + datas_trf + datas_l1,
+    binaries=binaries_marimo,
     hiddenimports=hiddenimports_marimo + hiddenimports_sm + hiddenimports_trf
-                  + hiddenimports_l1 + hiddenimports_trans + EXTRA_HIDDEN_IMPORTS,
+                  + hiddenimports_l1 + EXTRA_HIDDEN_IMPORTS,
 )
 
 pyz = PYZ(a.pure)
