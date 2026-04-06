@@ -36,6 +36,11 @@
 **Location**: `src/notebook.py`  
 **Purpose**: marimoノートブックアプリのエントリーポイント。`uv run marimo run src/notebook.py`で起動
 
+### PyInstaller Launcher
+**Location**: `src/launcher.py`  
+**Purpose**: PyInstaller バンドル環境・開発環境の両方で`notebook.py`を検出して起動するエントリーポイント。`sys.frozen`属性でビルド済みバイナリか否かを判定し、`sys._MEIPASS`（バンドル環境）または`__file__`の親ディレクトリ（開発環境）をベースパスとして使用する  
+**Pattern**: `_resolve_base_dir()` → `_resolve_notebook_path()` → `_launch_marimo()` の3段階で起動処理を分離
+
 ### Tests
 **Location**: `tests/`  
 **Purpose**: pytest単体テスト。各モジュールに対応するテストファイル  
