@@ -47,7 +47,7 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
         return
 
     # VSF 構築の適正検証
-    def is_eligible_for_vac_construction(self, verb_depedent_token_list: list[Token]) -> bool:
+    def is_eligible_for_vac_construction(self, verb_dependent_token_list: list[Token]) -> bool:
         """
         - input: verb_dependent_token_list (list[Token]) ... verb and its adjacent tokens
         - output: bool
@@ -59,10 +59,10 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
         """
 
         # 条件1. 動詞が1つ以上のトークンと隣接している場合 True
-        if len(verb_depedent_token_list) >= 2:
+        if len(verb_dependent_token_list) >= 2:
             return True
 
-        verb = verb_depedent_token_list[0]
+        verb = verb_dependent_token_list[0]
 
         # 条件2. 動詞1語で，かつ，be動詞でない
         if verb.lemma_ == "be":
@@ -213,7 +213,7 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
 
     # VSF文字列の構築
     # TODO: verb と verb_dependent_token_list の組み合わせが妥当か検証する処理を追加
-    # MEMO: verb_depedent_token_list をループで回して，verb と一致する場合のみ，
+    # MEMO: verb_dependent_token_list をループで回して，verb と一致する場合のみ，
     # MEMO: → 諸々の処理をスキップするようにすれば良さそう
     # MEMO: ineligible verb の場合，(None, None) を返す
     def construct_vsf_string(
@@ -325,7 +325,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         return
 
     # VSF 構築の適正検証
-    def is_eligible_for_vsf_construction(self, verb_depedent_token_list: list[Token]) -> bool:
+    def is_eligible_for_vsf_construction(self, verb_dependent_token_list: list[Token]) -> bool:
         """
         - input: verb_dependent_token_list (list[Token]) ... verb and its adjacent tokens
         - output: bool
@@ -337,10 +337,10 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         """
 
         # 条件1. 動詞が1つ以上のトークンと隣接している場合 True
-        if len(verb_depedent_token_list) >= 2:
+        if len(verb_dependent_token_list) >= 2:
             return True
 
-        verb = verb_depedent_token_list[0]
+        verb = verb_dependent_token_list[0]
 
         # 条件2. 動詞1語で，かつ，be動詞でない
         if verb.lemma_ == "be":
