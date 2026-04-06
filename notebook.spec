@@ -5,13 +5,16 @@ from PyInstaller.utils.hooks import collect_all
 
 project_root = Path(SPEC).parent  # type: ignore[name-defined]  # noqa: F821
 
+# --- PreBuild Helper ---
+datas_marimo, binaries_marimo, hiddenimports_marimo = collect_all("marimo")
+
 # --- Analysis ---
 a = Analysis(
     ["src/launcher.py"],
     pathex=[str(project_root / "src")],
-    datas=[],
-    binaries=[],
-    hiddenimports=[],
+    datas=datas_marimo,
+    binaries=binaries_marimo,
+    hiddenimports=hiddenimports_marimo,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

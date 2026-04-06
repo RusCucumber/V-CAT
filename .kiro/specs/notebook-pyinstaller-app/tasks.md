@@ -17,7 +17,7 @@
   - _Requirements: 1.2, 1.3, 5.1_
 
 - [ ] 2. PreBuild Helper でリソースとデータを収集する
-- [ ] 2.1 marimo の全リソースを収集してバンドルに含める
+- [x] 2.1 marimo の全リソースを収集してバンドルに含める
   - `collect_all('marimo')` を呼び出し `datas_marimo`・`binaries_marimo`・`hiddenimports_marimo` に分解して格納する
   - Analysis の `datas`・`binaries`・`hiddenimports` それぞれに `+` 演算子で結合する
   - _Requirements: 4.1, 4.2_
