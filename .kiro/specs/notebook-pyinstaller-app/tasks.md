@@ -28,7 +28,7 @@
   - frozen 環境で `spacy.load()` が `sys._MEIPASS` 経由でモデルを発見できることを前提とし、`hiddenimports` でモジュールエントリポイントを保持する
   - _Requirements: 2.2, 2.3, 2.4, 2.5_
 
-- [ ] 2.3 notebook.py をバンドルのルートに配置する
+- [x] 2.3 notebook.py をバンドルのルートに配置する
   - Analysis の `datas` に `('src/notebook.py', '.')` タプルを追加し、`sys._MEIPASS` 直下に配置する
   - `launcher.py` の `_resolve_notebook_path()` が `base_dir / 'notebook.py'` で参照できることを確認する
   - _Requirements: 2.1_

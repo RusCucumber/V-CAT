@@ -15,7 +15,7 @@ datas_l1, _, hiddenimports_l1 = collect_all("en_ud_L1_combined_trf")
 a = Analysis(
     ["src/launcher.py"],
     pathex=[str(project_root / "src")],
-    datas=datas_marimo + datas_sm + datas_trf + datas_l1,
+    datas=[("src/notebook.py", ".")] + datas_marimo + datas_sm + datas_trf + datas_l1,
     binaries=binaries_marimo,
     hiddenimports=hiddenimports_marimo + hiddenimports_sm + hiddenimports_trf + hiddenimports_l1,
     hookspath=[],
