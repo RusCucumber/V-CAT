@@ -3,7 +3,7 @@
 ## タスク一覧
 
 - [ ] 1. notebook.spec の基本骨格を実装する
-- [ ] 1.1 Analysis ブロックの基本設定を実装する
+- [x] 1.1 Analysis ブロックの基本設定を実装する
   - `src/launcher.py` をエントリポイント（`scripts`）として指定する
   - `Path(SPEC).parent` で `project_root` を解決し、`pathex` に `src/` を追加する
   - `onedir` 形式で出力先を `dist/notebook/` とするパラメータを設定する（EXE `name='notebook'`、COLLECT `name='notebook'`）
