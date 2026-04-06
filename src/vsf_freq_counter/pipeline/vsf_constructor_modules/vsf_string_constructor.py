@@ -47,21 +47,22 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
         return
 
     # VSF 構築の適正検証
-    def is_eligible_for_vac_construction(self, verb_depedent_token_list: list[Token]) -> bool:
+    def is_eligible_for_vac_construction(self, verb_dependent_token_list: list[Token]) -> bool:
         """
-        - input: verb_dependent_token_list (list[Token]) ... 動詞と，その動詞と隣接するトークンのリスト
+        - input: verb_dependent_token_list (list[Token]) ... verb and its adjacent tokens
         - output: bool
-        動詞と，その動詞と隣接するトークンが VSF 構築に適当か判定する．具体的には以下の項目を確認する．
-        1. 動詞と，その動詞と隣接するトークンが，全て合わせて2語以上の場合，True
-        2. 動詞1語かつ，be 動詞で「ない」場合，True
-        3. 動詞1語かつ，原型として利用され「ない」場合，True (i.e., to + infinitive だけの場合，False)
+        Determines whether the verb and its adjacent tokens are eligible for VSF construction.
+        Specifically, the following conditions are checked:
+        1. True if the verb and its adjacent tokens total 2 or more words.
+        2. True if the verb is a single word and is NOT a be-verb.
+        3. True if the verb is a single word and is NOT used as a base form (i.e., False if only to + infinitive).
         """
 
         # 条件1. 動詞が1つ以上のトークンと隣接している場合 True
-        if len(verb_depedent_token_list) >= 2:
+        if len(verb_dependent_token_list) >= 2:
             return True
 
-        verb = verb_depedent_token_list[0]
+        verb = verb_dependent_token_list[0]
 
         # 条件2. 動詞1語で，かつ，be動詞でない
         if verb.lemma_ == "be":
@@ -76,9 +77,10 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
     # 動詞の種類を識別
     def classify_verb_or_copula(self, verb: Token) -> str:
         """
-        - input: verb (Token) ... 動詞
+        - input: verb (Token) ... verb token
         - output: verb_type (str) ... v or vcop
-        受け取った動詞 verb に cop(xxxx, verb) という依存関係があるか解析し，ある場合に vcop ない場合に v を返す
+        Analyzes whether the given verb has a cop(xxxx, verb) dependency relation.
+        Returns "vcop" if it does, otherwise returns "v".
         """
         if verb.dep_ == "cop":
             return "vcop"
@@ -91,11 +93,11 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
     ) -> bool:
         """
         - input:
-            token (Token) ... トークン
-            target_dep (Collection[str]) ... UD v2 ラベルのリスト
-            target_pos (Collection[str]) ... xpos tag のリスト
+            token (Token) ... token to check
+            target_dep (Collection[str]) ... list of UD v2 dependency labels
+            target_pos (Collection[str]) ... list of xpos tags
         - output: bool
-        受け取ったトークンの依存関係ラベルを target_dep と target_pos に応じて検証する
+        Validates the dependency label of the given token against target_dep and target_pos.
         """
         if token.dep_ not in target_dep:
             return False
@@ -109,9 +111,9 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
     # NOTE: TAASSCではaux(MD, VERB)の関係性があるとき，auxをmodalと変更する処理があるが，vsf構築には関係ないため未実装
     def is_auxiliary_token(self, token: Token) -> bool:
         """
-        - input: token (Token) ... トークン
+        - input: token (Token) ... token to check
         - output: bool
-        受け取ったトークンの依存関係ラベルが auxiliary の場合に True を返す
+        Returns True if the dependency label of the given token is auxiliary.
         """
 
         # modal という依存関係は UD v2 には存在しないが，TAASSC に基づいて検証する
@@ -123,9 +125,10 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
     # ncomp の判定
     def is_dep_ncomp(self, token: Token) -> bool:
         """
-        - input: token (Token) ... トークン
+        - input: token (Token) ... token to check
         - output: bool
-        受け取ったトークンの依存関係ラベルが xcomp か ccomp で，かつトークンの品詞が名詞の場合のみに True を返す
+        Returns True only if the dependency label of the given token is xcomp or ccomp
+        and the token's part of speech is a noun.
         """
 
         target_dep = ["xcomp", "ccomp"]
@@ -136,9 +139,9 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
     # 補語が動詞かの判定
     def is_complement_verb(self, token: Token) -> bool:
         """
-        - input: token (Token) ... トークン
+        - input: token (Token) ... token to check
         - output: bool
-        受け取ったトークンが動詞でかつ，ある動詞の補語として使われている場合 True を返す
+        Returns True if the given token is a verb and is used as a complement of another verb.
         """
 
         target_dep = ["xcomp", "ccomp"]
@@ -149,9 +152,9 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
     # to-inf 判定
     def is_to_infinitive(self, verb: Token) -> bool:
         """
-        - input: verb (Token) ... 動詞
+        - input: verb (Token) ... verb token
         - output: bool
-        動詞が to+不定詞の場合に True を返す
+        Returns True if the verb is a to-infinitive.
 
         """
         if verb.tag_ != "VB":
@@ -169,9 +172,9 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
     # 動名詞判定
     def is_gerund(self, verb: Token) -> bool:
         """
-        - input: verb (Token) ... 動詞
+        - input: verb (Token) ... verb token
         - output: bool
-        動詞が動名詞（-ing形) の場合に True を返す
+        Returns True if the verb is a gerund (-ing form).
         """
         if verb.tag_ == "VBG":
             return True
@@ -181,9 +184,9 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
     # 過去分詞判定
     def is_past_participle(self, verb: Token) -> bool:
         """
-        - input: verb (Token) ... 動詞
+        - input: verb (Token) ... verb token
         - output: bool
-        動詞がが過去分詞 (-ed) の場合に True を返す
+        Returns True if the verb is a past participle (-ed form).
         """
         if verb.tag_ == "VBN":
             return True
@@ -193,9 +196,9 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
     # 動詞の活用判定
     def classify_verb_form(self, verb: Token) -> str:
         """
-        - input: verb (Token) ... 動詞
+        - input: verb (Token) ... verb token
         - output: "to-inf.", "-ing", "-ed", ""
-        動詞の活用を to+不定詞，動名詞，過去分詞，それ以外 に判定する
+        Classifies the verb inflection as to-infinitive, gerund, past participle, or other.
         """
         if self.is_to_infinitive(verb):
             return "to-inf"
@@ -210,7 +213,7 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
 
     # VSF文字列の構築
     # TODO: verb と verb_dependent_token_list の組み合わせが妥当か検証する処理を追加
-    # MEMO: verb_depedent_token_list をループで回して，verb と一致する場合のみ，
+    # MEMO: verb_dependent_token_list をループで回して，verb と一致する場合のみ，
     # MEMO: → 諸々の処理をスキップするようにすれば良さそう
     # MEMO: ineligible verb の場合，(None, None) を返す
     def construct_vsf_string(
@@ -218,10 +221,10 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
     ) -> tuple[str, list[Token]] | tuple[None, None]:
         """
         - input:
-            verb (Token) ... 動詞
-            verb_dependent_token_list (list[Token]) ... 動詞と，その動詞と隣接するトークンのリスト
-        - output: (vsf_string, vsf_token_list) ... VSF文字列と採用トークンリストのタプル
-        vsf文字列を構築する
+            verb (Token) ... verb token
+            verb_dependent_token_list (list[Token]) ... verb and its adjacent tokens
+        - output: (vsf_string, vsf_token_list) ... tuple of VSF string and list of adopted tokens
+        Constructs the VSF string.
         """
 
         # 入力値の validation
@@ -276,9 +279,9 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
     ) -> list[tuple[str, list[Token]] | tuple[None, None]]:
         """
         - input:
-            verb_list (list[Token]) ... 動詞のリスト
-            verb_dependent_tokens_list (list[list[Token]]) ... 動詞とその動詞と隣接するトークンのリストのリスト
-        - output: vsf_result_list (list[tuple]) ... VSF文字列と採用トークンリストのタプルのリスト
+            verb_list (list[Token]) ... list of verb tokens
+            verb_dependent_tokens_list (list[list[Token]]) ... list of lists of each verb and its adjacent tokens
+        - output: vsf_result_list (list[tuple]) ... list of tuples of VSF string and adopted token list
         """
         validate_all_lengths_same(verb_list, verb_dependent_tokens_list)
 
@@ -294,9 +297,9 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
     ) -> list[tuple[str, list[Token]] | tuple[None, None]]:
         """
         - input:
-            verb_list (list[Token]) ... 動詞のリスト
-            verb_dependent_tokens_list (list[list[Token]]) ... 動詞とその動詞と隣接するトークンのリストのリスト
-        - output: vsf_result_list (list[tuple]) ... VSF文字列と採用トークンリストのタプルのリスト
+            verb_list (list[Token]) ... list of verb tokens
+            verb_dependent_tokens_list (list[list[Token]]) ... list of lists of each verb and its adjacent tokens
+        - output: vsf_result_list (list[tuple]) ... list of tuples of VSF string and adopted token list
         """
 
         return self.construct_vsf_string_from_list(verb_list, verb_dependent_tokens_list)
@@ -322,21 +325,22 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         return
 
     # VSF 構築の適正検証
-    def is_eligible_for_vsf_construction(self, verb_depedent_token_list: list[Token]) -> bool:
+    def is_eligible_for_vsf_construction(self, verb_dependent_token_list: list[Token]) -> bool:
         """
-        - input: verb_dependent_token_list (list[Token]) ... 動詞と，その動詞と隣接するトークンのリスト
+        - input: verb_dependent_token_list (list[Token]) ... verb and its adjacent tokens
         - output: bool
-        動詞と，その動詞と隣接するトークンが VSF 構築に適当か判定する．具体的には以下の項目を確認する．
-        1. 動詞と，その動詞と隣接するトークンが，全て合わせて2語以上の場合，True
-        2. 動詞1語かつ，be 動詞で「ない」場合，True
-        3. 動詞1語かつ，原型として利用され「ない」場合，True (i.e., to + infinitive だけの場合，False)
+        Determines whether the verb and its adjacent tokens are eligible for VSF construction.
+        Specifically, the following conditions are checked:
+        1. True if the verb and its adjacent tokens total 2 or more words.
+        2. True if the verb is a single word and is NOT a be-verb.
+        3. True if the verb is a single word and is NOT used as a base form (i.e., False if only to + infinitive).
         """
 
         # 条件1. 動詞が1つ以上のトークンと隣接している場合 True
-        if len(verb_depedent_token_list) >= 2:
+        if len(verb_dependent_token_list) >= 2:
             return True
 
-        verb = verb_depedent_token_list[0]
+        verb = verb_dependent_token_list[0]
 
         # 条件2. 動詞1語で，かつ，be動詞でない
         if verb.lemma_ == "be":
@@ -351,9 +355,10 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
     # 動詞の種類を識別
     def classify_verb_or_copula(self, verb: Token) -> str:
         """
-        - input: verb (Token) ... 動詞
+        - input: verb (Token) ... verb token
         - output: verb_type (str) ... v or vcop
-        受け取った動詞 verb に cop(xxxx, verb) という依存関係があるか解析し，ある場合に vcop ない場合に v を返す
+        Analyzes whether the given verb has a cop(xxxx, verb) dependency relation.
+        Returns "vcop" if it does, otherwise returns "v".
         """
         if verb.dep_ == "cop":
             return "vcop"
@@ -366,11 +371,11 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
     ) -> bool:
         """
         - input:
-            token (Token) ... トークン
-            target_dep (Collection[str]) ... UD v2 ラベルのリスト
-            target_pos (Collection[str]) ... xpos tag のリスト
+            token (Token) ... token to check
+            target_dep (Collection[str]) ... list of UD v2 dependency labels
+            target_pos (Collection[str]) ... list of xpos tags
         - output: bool
-        受け取ったトークンの依存関係ラベルを target_dep と target_pos に応じて検証する
+        Validates the dependency label of the given token against target_dep and target_pos.
         """
         if token.dep_ not in target_dep:
             return False
@@ -384,9 +389,9 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
     # NOTE: TAASSCではaux(MD, VERB)の関係性があるとき，auxをmodalと変更する処理があるが，vsf構築には関係ないため未実装
     def is_auxiliary_token(self, token: Token) -> bool:
         """
-        - input: token (Token) ... トークン
+        - input: token (Token) ... token to check
         - output: bool
-        受け取ったトークンの依存関係ラベルが auxiliary の場合に True を返す
+        Returns True if the dependency label of the given token is auxiliary.
         """
 
         # modal という依存関係は UD v2 には存在しないが，TAASSC に基づいて検証する
@@ -398,25 +403,25 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
     # adverbial の判定
     def is_adverbial(self, token: Token) -> bool:
         """
-        - input: token (Token) ... トークン
+        - input: token (Token) ... token to check
         - output: bool
-        以下の2つの条件を満たすか判定
-        1. 動詞と副詞の関係性があるか
-        2. 依存先の token に主語またはそれと同等の関係性がある token との依存関係があるか (i.e., closed な副詞句)
+        Determines whether the following 2 conditions are satisfied:
+        1. The token has an adverbial dependency relation with a verb.
+        2. The token's head has a dependency relation equivalent to a subject (i.e., a closed adverbial clause).
 
-        なお，副詞は以下とする．
-        - advcl (副詞句)
+        Adverbial dependency relations considered:
+        - advcl (adverbial clause)
         - advcl:relcl
             (
-                関係代名詞による副詞句;
-                I tried to explain myself, which was a bad idea における advcl:relcl(explain, idea)
+                adverbial clause by relative pronoun;
+                advcl:relcl(explain, idea) in "I tried to explain myself, which was a bad idea"
             ).
-        - advmod (副詞)
-        - obl (副詞的名詞; I will arrive there on Friday における obl(arrive, Friday))
-        - obl:agent (受動態の動作主)
-        - obl:tmod (時間に関する副詞的名詞)
+        - advmod (adverb)
+        - obl (adverbial noun; obl(arrive, Friday) in "I will arrive there on Friday")
+        - obl:agent (agent in passive constructions)
+        - obl:tmod (adverbial noun of time)
 
-        また，主語またはそれと同等の関係性は，依存関係が advcl のときのみ判定し，以下を対象とする
+        Subject-like dependency relations (checked only when the dependency is advcl):
         - nsubj
         - nsubj:pass
         - nsubj:outer
@@ -448,9 +453,10 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
     # ncomp の判定
     def is_dep_ncomp(self, token: Token) -> bool:
         """
-        - input: token (Token) ... トークン
+        - input: token (Token) ... token to check
         - output: bool
-        受け取ったトークンの依存関係ラベルが xcomp か ccomp で，かつトークンの品詞が名詞の場合のみに True を返す
+        Returns True only if the dependency label of the given token is xcomp or ccomp
+        and the token's part of speech is a noun.
         """
 
         target_dep = ["xcomp", "ccomp"]
@@ -461,9 +467,9 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
     # 補語が動詞かの判定
     def is_complement_verb(self, token: Token) -> bool:
         """
-        - input: token (Token) ... トークン
+        - input: token (Token) ... token to check
         - output: bool
-        受け取ったトークンが動詞でかつ，ある動詞の補語として使われている場合 True を返す
+        Returns True if the given token is a verb and is used as a complement of another verb.
         """
 
         target_dep = ["xcomp", "ccomp"]
@@ -474,9 +480,9 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
     # to-inf 判定
     def is_to_infinitive(self, verb: Token) -> bool:
         """
-        - input: verb (Token) ... 動詞
+        - input: verb (Token) ... verb token
         - output: bool
-        動詞が to+不定詞の場合に True を返す
+        Returns True if the verb is a to-infinitive.
 
         """
         if verb.tag_ != "VB":
@@ -494,9 +500,9 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
     # 動名詞判定
     def is_gerund(self, verb: Token) -> bool:
         """
-        - input: verb (Token) ... 動詞
+        - input: verb (Token) ... verb token
         - output: bool
-        動詞が動名詞（-ing形) の場合に True を返す
+        Returns True if the verb is a gerund (-ing form).
         """
         if verb.tag_ == "VBG":
             return True
@@ -506,9 +512,9 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
     # 過去分詞判定
     def is_past_participle(self, verb: Token) -> bool:
         """
-        - input: verb (Token) ... 動詞
+        - input: verb (Token) ... verb token
         - output: bool
-        動詞がが過去分詞 (-ed) の場合に True を返す
+        Returns True if the verb is a past participle (-ed form).
         """
         if verb.tag_ == "VBN":
             return True
@@ -517,9 +523,9 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
     def is_bare_infinitive(self, verb: Token) -> bool:
         """
-        - input: verb (Token) ... 動詞
+        - input: verb (Token) ... verb token
         - output: bool
-        動詞が原型不定詞 (bare infinitive) の場合に True を返す
+        Returns True if the verb is a bare infinitive.
         """
         if verb.tag_ == "VB":
             return True
@@ -529,9 +535,9 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
     # 動詞の活用判定
     def classify_verb_form(self, verb: Token) -> str:
         """
-        - input: verb (Token) ... 動詞
-        - output: "to-inf.", "-ing", "-ed", ""
-        動詞の活用を to+不定詞，動名詞，過去分詞，それ以外 に判定する
+        - input: verb (Token) ... verb token
+        - output: "to-inf", "-ing", "-ed", ""
+        Classifies the verb inflection as to-infinitive, gerund, past participle, or other.
         """
         if self.is_to_infinitive(verb):
             return "to-inf"
@@ -552,10 +558,10 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
     ) -> tuple[str, list[Token]] | tuple[None, None]:
         """
         - input:
-            verb (Token) ... 動詞
-            verb_dependent_token_list (list[Token]) ... 動詞と，その動詞と隣接するトークンのリスト
-        - output: (vsf_string, vsf_token_list) ... VSF文字列と採用トークンリストのタプル
-        vsf文字列を構築する
+            verb (Token) ... verb token
+            verb_dependent_token_list (list[Token]) ... verb and its adjacent tokens
+        - output: (vsf_string, vsf_token_list) ... tuple of VSF string and list of adopted tokens
+        Constructs the VSF string.
         """
 
         # 入力値の validation
@@ -603,9 +609,9 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
     ) -> list[tuple[str, list[Token]] | tuple[None, None]]:
         """
         - input:
-            verb_list (list[Token]) ... 動詞のリスト
-            verb_dependent_tokens_list (list[list[Token]]) ... 動詞とその動詞と隣接するトークンのリストのリスト
-        - output: vsf_result_list (list[tuple]) ... VSF文字列と採用トークンリストのタプルのリスト
+            verb_list (list[Token]) ... list of verb tokens
+            verb_dependent_tokens_list (list[list[Token]]) ... list of lists of each verb and its adjacent tokens
+        - output: vsf_result_list (list[tuple]) ... list of tuples of VSF string and adopted token list
         """
         validate_all_lengths_same(verb_list, verb_dependent_tokens_list)
 
@@ -621,9 +627,9 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
     ) -> list[tuple[str, list[Token]] | tuple[None, None]]:
         """
         - input:
-            verb_list (list[Token]) ... 動詞のリスト
-            verb_dependent_tokens_list (list[list[Token]]) ... 動詞とその動詞と隣接するトークンのリストのリスト
-        - output: vsf_result_list (list[tuple]) ... VSF文字列と採用トークンリストのタプルのリスト
+            verb_list (list[Token]) ... list of verb tokens
+            verb_dependent_tokens_list (list[list[Token]]) ... list of lists of each verb and its adjacent tokens
+        - output: vsf_result_list (list[tuple]) ... list of tuples of VSF string and adopted token list
         """
 
         return self.construct_vsf_string_from_list(verb_list, verb_dependent_tokens_list)

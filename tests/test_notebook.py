@@ -105,80 +105,98 @@ def _make_token_table(rows: list[dict]) -> pd.DataFrame:
 
 class TestBuildConcordanceHtml:
     def test_matching_rows_returns_highlighted_html(self):
-        tt = _make_token_table([{
-            "verb": "go",
-            "construction": "VERB ADP",
-            "tokens": "['go', 'home']",
-            "token_ids": "[1, 2]",
-            "sentence": "He goes home",
-            "sentence_tokens": "['He', 'goes', 'home']",
-            "sentence_token_ids": "[0, 1, 2]",
-        }])
+        tt = _make_token_table(
+            [
+                {
+                    "verb": "go",
+                    "construction": "VERB ADP",
+                    "tokens": "['go', 'home']",
+                    "token_ids": "[1, 2]",
+                    "sentence": "He goes home",
+                    "sentence_tokens": "['He', 'goes', 'home']",
+                    "sentence_token_ids": "[0, 1, 2]",
+                }
+            ]
+        )
         result = build_concordance_html(tt, "go_verb adp")
         assert "<mark>" in result
         assert "He" in result
 
     def test_no_matching_rows_returns_not_found(self):
-        tt = _make_token_table([{
-            "verb": "run",
-            "construction": "VERB ADV",
-            "tokens": "['run', 'fast']",
-            "token_ids": "[0, 1]",
-            "sentence": "He runs fast",
-            "sentence_tokens": "['He', 'runs', 'fast']",
-            "sentence_token_ids": "[0, 1, 2]",
-        }])
+        tt = _make_token_table(
+            [
+                {
+                    "verb": "run",
+                    "construction": "VERB ADV",
+                    "tokens": "['run', 'fast']",
+                    "token_ids": "[0, 1]",
+                    "sentence": "He runs fast",
+                    "sentence_tokens": "['He', 'runs', 'fast']",
+                    "sentence_token_ids": "[0, 1, 2]",
+                }
+            ]
+        )
         result = build_concordance_html(tt, "go_verb adp")
-        assert "例文が見つかりません" in result
+        assert "No example sentences found." in result
 
     def test_invalid_row_data_is_skipped(self):
-        tt = _make_token_table([
-            {
-                "verb": "go",
-                "construction": "VERB ADP",
-                "tokens": "['go', 'home']",
-                "token_ids": "invalid",
-                "sentence": "He goes home",
-                "sentence_tokens": "['He', 'goes', 'home']",
-                "sentence_token_ids": "[0, 1, 2]",
-            },
-            {
-                "verb": "go",
-                "construction": "VERB ADP",
-                "tokens": "['go', 'there']",
-                "token_ids": "[1, 2]",
-                "sentence": "She goes there",
-                "sentence_tokens": "['She', 'goes', 'there']",
-                "sentence_token_ids": "[0, 1, 2]",
-            },
-        ])
+        tt = _make_token_table(
+            [
+                {
+                    "verb": "go",
+                    "construction": "VERB ADP",
+                    "tokens": "['go', 'home']",
+                    "token_ids": "invalid",
+                    "sentence": "He goes home",
+                    "sentence_tokens": "['He', 'goes', 'home']",
+                    "sentence_token_ids": "[0, 1, 2]",
+                },
+                {
+                    "verb": "go",
+                    "construction": "VERB ADP",
+                    "tokens": "['go', 'there']",
+                    "token_ids": "[1, 2]",
+                    "sentence": "She goes there",
+                    "sentence_tokens": "['She', 'goes', 'there']",
+                    "sentence_token_ids": "[0, 1, 2]",
+                },
+            ]
+        )
         result = build_concordance_html(tt, "go_verb adp")
         # 最初の行はスキップ、2行目は表示
         assert "She" in result
         assert "<mark>" in result
 
     def test_all_rows_parse_error_returns_not_found(self):
-        tt = _make_token_table([{
-            "verb": "go",
-            "construction": "VERB ADP",
-            "tokens": "['go']",
-            "token_ids": "not_valid",
-            "sentence": "He goes",
-            "sentence_tokens": "['He', 'goes']",
-            "sentence_token_ids": "[0, 1]",
-        }])
+        tt = _make_token_table(
+            [
+                {
+                    "verb": "go",
+                    "construction": "VERB ADP",
+                    "tokens": "['go']",
+                    "token_ids": "not_valid",
+                    "sentence": "He goes",
+                    "sentence_tokens": "['He', 'goes']",
+                    "sentence_token_ids": "[0, 1]",
+                }
+            ]
+        )
         result = build_concordance_html(tt, "go_verb adp")
-        assert "例文が見つかりません" in result
+        assert "No example sentences found." in result
 
     def test_verb_construction_match_is_case_insensitive(self):
-        tt = _make_token_table([{
-            "verb": "Go",
-            "construction": "VERB ADP",
-            "tokens": "['Go', 'home']",
-            "token_ids": "[0]",
-            "sentence": "Go home",
-            "sentence_tokens": "['Go', 'home']",
-            "sentence_token_ids": "[0, 1]",
-        }])
+        tt = _make_token_table(
+            [
+                {
+                    "verb": "Go",
+                    "construction": "VERB ADP",
+                    "tokens": "['Go', 'home']",
+                    "token_ids": "[0]",
+                    "sentence": "Go home",
+                    "sentence_tokens": "['Go', 'home']",
+                    "sentence_token_ids": "[0, 1]",
+                }
+            ]
+        )
         result = build_concordance_html(tt, "go_verb adp")
         assert "<mark>" in result
