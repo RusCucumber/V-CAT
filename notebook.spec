@@ -7,14 +7,17 @@ project_root = Path(SPEC).parent  # type: ignore[name-defined]  # noqa: F821
 
 # --- PreBuild Helper ---
 datas_marimo, binaries_marimo, hiddenimports_marimo = collect_all("marimo")
+datas_sm, _, hiddenimports_sm = collect_all("en_core_web_sm")
+datas_trf, _, hiddenimports_trf = collect_all("en_core_web_trf")
+datas_l1, _, hiddenimports_l1 = collect_all("en_ud_L1_combined_trf")
 
 # --- Analysis ---
 a = Analysis(
     ["src/launcher.py"],
     pathex=[str(project_root / "src")],
-    datas=datas_marimo,
+    datas=datas_marimo + datas_sm + datas_trf + datas_l1,
     binaries=binaries_marimo,
-    hiddenimports=hiddenimports_marimo,
+    hiddenimports=hiddenimports_marimo + hiddenimports_sm + hiddenimports_trf + hiddenimports_l1,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

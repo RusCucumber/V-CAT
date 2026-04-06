@@ -22,7 +22,7 @@
   - Analysis の `datas`・`binaries`・`hiddenimports` それぞれに `+` 演算子で結合する
   - _Requirements: 4.1, 4.2_
 
-- [ ] 2.2 spaCy モデル 3 種のデータファイルを収集してバンドルに含める
+- [x] 2.2 spaCy モデル 3 種のデータファイルを収集してバンドルに含める
   - `collect_all('en_core_web_sm')` / `collect_all('en_core_web_trf')` / `collect_all('en_ud_L1_combined_trf')` を呼び出し、それぞれ `datas_*`・`hiddenimports_*` に分解する（大文字 `L1` に注意）
   - 収集した datas と hiddenimports を Analysis ブロックの対応する引数に結合する
   - frozen 環境で `spacy.load()` が `sys._MEIPASS` 経由でモデルを発見できることを前提とし、`hiddenimports` でモジュールエントリポイントを保持する
