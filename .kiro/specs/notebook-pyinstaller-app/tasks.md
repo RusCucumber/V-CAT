@@ -41,7 +41,7 @@
   - _Requirements: 3.1, 3.2, 3.3, 3.4_
 
 - [ ] 3. ビルドと動作を検証する
-- [ ] 3.1 ビルドコマンドの正常完了を確認する
+- [x] 3.1 ビルドコマンドの正常完了を確認する
   - `uv run pyinstaller notebook.spec` を実行してエラーなく完了することを確認する
   - `dist/notebook/` ディレクトリと `dist/notebook/notebook`（macOS/Linux）または `dist/notebook/notebook.exe`（Windows）が生成されることを確認する
   - `build/notebook/warn-notebook.txt` を確認し、各モデルパッケージのデータが収集されていることを検証する
