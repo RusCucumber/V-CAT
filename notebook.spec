@@ -21,13 +21,47 @@ datas_spacy_legacy_meta = copy_metadata("spacy-legacy")
 # transformers は collect_all を使わず hiddenimports のみで対応（バンドルサイズ 2GB 制限超過リスク回避）
 EXTRA_HIDDEN_IMPORTS: list[str] = ["transformers", "torch", "thinc.backends"]
 
+all_datas = (
+    [("src/notebook.py", ".")]
+    + datas_marimo
+    + datas_sm
+    + datas_trf
+    + datas_l1
+    + datas_vsf
+    + datas_spacy_trf
+    + datas_spacy_align
+    + datas_spacy_legacy
+    + datas_spacy_legacy_meta
+    + datas_pymdownx
+)
+all_binaries = (
+    binaries_marimo
+    + binaries_vsf
+    + binaries_spacy_trf
+    + binaries_spacy_align
+    + binaries_spacy_legacy
+    + binaries_pymdownx
+)
+all_hiddenimports = (
+    hiddenimports_marimo
+    + hiddenimports_sm
+    + hiddenimports_trf
+    + hiddenimports_l1
+    + hiddenimports_vsf
+    + hiddenimports_spacy_trf
+    + hiddenimports_spacy_align
+    + hiddenimports_spacy_legacy
+    + hiddenimports_pymdownx
+    + EXTRA_HIDDEN_IMPORTS
+)
+
 # --- Analysis ---
 a = Analysis(
-    [str(project_root / "src" / "launcher.py")],
+    ["src/launcher.py"],
     pathex=[str(project_root / "src")],
-    datas=[(str(project_root / "src" / "notebook.py"), ".")] + datas_marimo + datas_sm + datas_trf + datas_l1 + datas_vsf + datas_spacy_trf + datas_spacy_align + datas_spacy_legacy + datas_spacy_legacy_meta + datas_pymdownx,
-    binaries=binaries_marimo + binaries_vsf + binaries_spacy_trf + binaries_spacy_align + binaries_spacy_legacy + binaries_pymdownx,
-    hiddenimports=hiddenimports_marimo + hiddenimports_sm + hiddenimports_trf + hiddenimports_l1 + hiddenimports_vsf + hiddenimports_spacy_trf + hiddenimports_spacy_align + hiddenimports_spacy_legacy + hiddenimports_pymdownx + EXTRA_HIDDEN_IMPORTS,
+    datas=all_datas,
+    binaries=all_binaries,
+    hiddenimports=all_hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[str(project_root / "rthook_spacy_transformers.py")],
