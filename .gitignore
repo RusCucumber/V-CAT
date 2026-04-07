@@ -22,3 +22,6 @@ plan.md
 
 # marimo cache
 __marimo__/
+
+# build artifacts from pyinstaller
+dist/
