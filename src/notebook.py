@@ -99,11 +99,11 @@ def base_imports():
 @app.cell
 def max_length_slider(mo):
     max_length_slider = mo.ui.slider(
-        start=100_000,
-        stop=1_000_000,
-        step=100_000,
-        value=1_000_000,
-        label="Max Document Length (characters)",
+        start=1,
+        stop=10,
+        step=1,
+        value=10,
+        label="Max Document Length (×100,000 characters)",
         show_value=True,
     )
     return (max_length_slider,)
@@ -122,7 +122,7 @@ def pipeline(mo, max_length_slider):
 
     @mo.persistent_cache
     def load_pipeline(max_length: int) -> BasicMultiFileVSFProcessor:
-        document_loader = TxtFileDocumentLoader(max_length=max_length)
+        document_loader = TxtFileDocumentLoader(max_length=max_length * 100_000)
         # TODO: target_verb_list を将来ユーザが指定できるように変更。
         # 変更方法はユーザがテキスト入力で動詞リストを指定する方法と、
         # 予め定義されたリスト (e.g., .txt ファイル) から選択する方法を想定。
