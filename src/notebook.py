@@ -92,9 +92,11 @@ def build_concordance_html(token_table_df, selected: str) -> str:
 
 @app.cell
 def base_imports():
+    from pathlib import Path
+
     import marimo as mo
 
-    return (mo,)
+    return (mo, Path)
 
 
 @app.cell
@@ -125,7 +127,59 @@ def pipeline_setting_uis(mo):
 
 
 @app.cell
-def pipeline(mo, max_length_slider, min_frequency_input, normalization_unit_input):
+def target_verb_list_uis(mo):
+    verb_text_input = mo.ui.text_area(
+        value="",
+        placeholder="run, walk, eat",
+        label="Target Verbs (comma-separated)",
+    )
+    verb_file_input = mo.ui.file_browser(
+        selection_mode="file",
+        multiple=False,
+        filetypes=[".txt"],
+        label="Or select a .txt file (one verb per line)",
+    )
+    return (verb_text_input, verb_file_input)
+
+
+@app.cell
+def target_verb_list_resolver(verb_text_input, verb_file_input, Path):
+
+    _file_path = verb_file_input.path(0)
+    _resolved: tuple[str, ...] | None = None
+
+    if _file_path is not None:
+        _raw = Path(_file_path).read_text(encoding="utf-8")
+        _verbs = [v.strip() for v in _raw.splitlines() if v.strip()]
+        _resolved = tuple(_verbs) if _verbs else None
+    elif verb_text_input.value.strip():
+        _verbs = [v.strip() for v in verb_text_input.value.split(",") if v.strip()]
+        _resolved = tuple(_verbs) if _verbs else None
+
+    target_verb_list = _resolved
+    print(target_verb_list)
+    return (target_verb_list,)
+
+
+@app.cell
+def target_verb_list_preview(target_verb_list, verb_file_input, mo):
+    import pandas as pd
+
+    mo.stop(target_verb_list is None)
+
+    _source = "file" if verb_file_input.path(0) is not None else "text input"
+    _df = pd.DataFrame({"verb": list(target_verb_list)})
+    mo.vstack(
+        [
+            mo.md(f"**{len(target_verb_list)} verb(s) loaded from {_source}:**"),
+            mo.ui.table(data=_df, selection=None),
+        ]
+    )
+    return
+
+
+@app.cell
+def pipeline(mo, max_length_slider, min_frequency_input, normalization_unit_input, target_verb_list):
     from vsf_freq_counter.pipeline import (
         BasicMultiFileVSFProcessor,
         BasicVerbConstructionTokenTableBuilder,
@@ -135,22 +189,19 @@ def pipeline(mo, max_length_slider, min_frequency_input, normalization_unit_inpu
         VerbTypeTaggedVSFConstructor,
     )
 
-    # 重いコンポーネント（spaCy モデルロード）を引数なしで独立キャッシュ。
-    # max_length が変わっても再ロードされない。
+    # 重いコンポーネント（spaCy モデルロード）を target_verb_list でキャッシュ。
+    # target_verb_list が変わると再ロードされる。
     @mo.persistent_cache
-    def load_vsf_constructor() -> VerbTypeTaggedVSFConstructor:
-        # TODO: target_verb_list を将来ユーザが指定できるように変更。
-        # 変更方法はユーザがテキスト入力で動詞リストを指定する方法と、
-        # 予め定義されたリスト (e.g., .txt ファイル) から選択する方法を想定。
-        return VerbTypeTaggedVSFConstructor()
+    def load_vsf_constructor(tvl: tuple[str, ...] | None) -> VerbTypeTaggedVSFConstructor:
+        return VerbTypeTaggedVSFConstructor(target_verb_list=tvl)
 
-    # 軽量コンポーネントは max_length・min_frequency・normalization_unit に依存して再生成。
+    # 軽量コンポーネントは max_length・min_frequency・normalization_unit・tvl に依存して再生成。
     @mo.persistent_cache
     def load_pipeline(
-        max_length: int, min_frequency: int | None, normalization_unit: int
+        max_length: int, min_frequency: int | None, normalization_unit: int, tvl: tuple[str, ...] | None
     ) -> BasicMultiFileVSFProcessor:
         document_loader = TxtFileDocumentLoader(max_length=max_length)
-        vsf_constructor = load_vsf_constructor()
+        vsf_constructor = load_vsf_constructor(tvl)
         token_table_builder = BasicVerbConstructionTokenTableBuilder()
         freq_table_maker = BasicVSFFrequencyTableMaker(
             min_frequency=min_frequency, normalization_unit=normalization_unit
@@ -167,7 +218,7 @@ def pipeline(mo, max_length_slider, min_frequency_input, normalization_unit_inpu
     # min_frequency が 0 のとき None（フィルタなし）として扱う。
     _min_freq = None if min_frequency_input.value == 0 else int(min_frequency_input.value)
     _norm_unit = int(normalization_unit_input.value)
-    processor = load_pipeline(max_length_slider.value, _min_freq, _norm_unit)
+    processor = load_pipeline(max_length_slider.value, _min_freq, _norm_unit, target_verb_list)
     return (processor,)
 
 
@@ -193,8 +244,29 @@ def process_button(mo):
 
 
 @app.cell
-def input_layout(folder_input, max_length_slider, min_frequency_input, mo, normalization_unit_input, process_button):
-    mo.vstack([folder_input, max_length_slider, min_frequency_input, normalization_unit_input, process_button])
+def input_layout(
+    folder_input,
+    max_length_slider,
+    min_frequency_input,
+    mo,
+    normalization_unit_input,
+    process_button,
+    verb_file_input,
+    verb_text_input,
+):
+    mo.vstack(
+        [
+            folder_input,
+            max_length_slider,
+            min_frequency_input,
+            normalization_unit_input,
+            mo.md("---"),
+            mo.md("**Target Verb Filter** (optional — leave blank to include all verbs)"),
+            verb_text_input,
+            verb_file_input,
+            process_button,
+        ]
+    )
     return
 
 
@@ -218,13 +290,13 @@ def processing(
     current_thread,
     folder_input,
     mo,
+    Path,
     process_button,
     processor,
     set_current_thread,
     set_freq_table,
     set_token_table,
 ):
-    from pathlib import Path
 
     mo.stop(not process_button.value)
 
