@@ -120,13 +120,20 @@ def pipeline(mo, max_length_slider):
         VerbTypeTaggedVSFConstructor,
     )
 
+    # 重いコンポーネント（spaCy モデルロード）を引数なしで独立キャッシュ。
+    # max_length が変わっても再ロードされない。
     @mo.persistent_cache
-    def load_pipeline(max_length: int) -> BasicMultiFileVSFProcessor:
-        document_loader = TxtFileDocumentLoader(max_length=max_length)
+    def load_vsf_constructor() -> VerbTypeTaggedVSFConstructor:
         # TODO: target_verb_list を将来ユーザが指定できるように変更。
         # 変更方法はユーザがテキスト入力で動詞リストを指定する方法と、
         # 予め定義されたリスト (e.g., .txt ファイル) から選択する方法を想定。
-        vsf_constructor = VerbTypeTaggedVSFConstructor()
+        return VerbTypeTaggedVSFConstructor()
+
+    # 軽量コンポーネントのみ max_length に依存して再生成。
+    @mo.persistent_cache
+    def load_pipeline(max_length: int) -> BasicMultiFileVSFProcessor:
+        document_loader = TxtFileDocumentLoader(max_length=max_length)
+        vsf_constructor = load_vsf_constructor()
         token_table_builder = BasicVerbConstructionTokenTableBuilder()
         # TODO: min_frequency=None として全ての頻度を取得する。将来はユーザが指定できるように変更。
         # さらに、normalization の単位もユーザが選択できるようにする (freq_table_summarizer にも同じ値を適用)。
