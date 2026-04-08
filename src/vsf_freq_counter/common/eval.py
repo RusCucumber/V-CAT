@@ -17,6 +17,7 @@ def _cast_list_elements_to_int(lst: list[Any]) -> list[int]:
         casted_list.append(int(element))
     return casted_list
 
+
 def _cast_list_elements_to_str(lst: list[Any]) -> list[str]:
     """Cast elements of a list to str if possible.
 
@@ -29,6 +30,7 @@ def _cast_list_elements_to_str(lst: list[Any]) -> list[str]:
     for element in lst:
         casted_list.append(str(element))
     return casted_list
+
 
 def int_safe_literal_list_eval(literal_str: str) -> list[int]:
     """Safely evaluate a string containing a Python literal expression to a list of int.
@@ -57,8 +59,8 @@ def int_safe_literal_list_eval(literal_str: str) -> list[int]:
     except (TypeError, ValueError) as e:
         raise ValueError(f"Invalid list elements for int_safe_literal_list_eval(): {literal_str}") from e
 
-
     return result
+
 
 def str_safe_literal_list_eval(literal_str: str) -> list[str]:
     """Safely evaluate a string containing a Python literal expression to a list of str.

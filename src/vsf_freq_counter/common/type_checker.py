@@ -13,6 +13,8 @@ def validate_collection_of_str(value: Any) -> Collection[str]:
         raise TypeError("value must be Collection[str]. Included non-str element(s).")
 
     return value
+
+
 def validate_collection_of_int(value: Any) -> Collection[int]:
     """Validate that the input value is a Collection of Python-native int.
 

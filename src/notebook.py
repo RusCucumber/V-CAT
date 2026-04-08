@@ -90,9 +90,27 @@ def build_concordance_html(token_table_df, selected: str) -> str:
 
 
 @app.cell
-def imports():
+def base_imports():
     import marimo as mo
 
+    return (mo,)
+
+
+@app.cell
+def max_length_slider(mo):
+    max_length_slider = mo.ui.slider(
+        start=100_000,
+        stop=1_000_000,
+        step=100_000,
+        value=1_000_000,
+        label="Max Document Length (characters)",
+        show_value=True,
+    )
+    return (max_length_slider,)
+
+
+@app.cell
+def pipeline(mo, max_length_slider):
     from vsf_freq_counter.pipeline import (
         BasicMultiFileVSFProcessor,
         BasicVerbConstructionTokenTableBuilder,
@@ -103,9 +121,8 @@ def imports():
     )
 
     @mo.persistent_cache
-    def load_pipeline() -> BasicMultiFileVSFProcessor:
-        # TODO: 将来、TxtFileDocumentLoader の引数を変更可能にする。
-        document_loader = TxtFileDocumentLoader()
+    def load_pipeline(max_length: int) -> BasicMultiFileVSFProcessor:
+        document_loader = TxtFileDocumentLoader(max_length=max_length)
         # TODO: target_verb_list を将来ユーザが指定できるように変更。
         # 変更方法はユーザがテキスト入力で動詞リストを指定する方法と、
         # 予め定義されたリスト (e.g., .txt ファイル) から選択する方法を想定。
@@ -123,8 +140,8 @@ def imports():
             freq_table_summarizer=freq_table_summarizer,
         )
 
-    processor = load_pipeline()
-    return mo, processor
+    processor = load_pipeline(max_length_slider.value)
+    return (processor,)
 
 
 @app.cell
@@ -149,8 +166,8 @@ def process_button(mo):
 
 
 @app.cell
-def input_layout(folder_input, mo, process_button):
-    mo.vstack([folder_input, process_button])
+def input_layout(folder_input, max_length_slider, mo, process_button):
+    mo.vstack([folder_input, max_length_slider, process_button])
     return
 
 
