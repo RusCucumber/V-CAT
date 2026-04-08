@@ -90,8 +90,8 @@ class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
 
         Returns:
             token_table (pd.DataFrame): Detailed concordance table.
-                columns: verb, construction, tokens, token_ids,
-                         sentence, sentence_tokens, sentence_token_ids
+                columns: verb, construction, tokens, token_ids, sentence,
+                         sentence_tokens, sentence_token_ids, txt_file
             freq_table (pd.DataFrame): Aggregated frequency table.
                 index:   verb, construction, verb_construction
                 columns: verb_frequency, construction_frequency,
@@ -136,6 +136,7 @@ class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
                 token_df = self._token_table_builder.build_verb_construction_token_table(
                     verb_list, vsf_string, vsf_tokens
                 )
+                token_df["txt_file"] = txt_path.name
                 token_dfs.append(token_df)
 
                 freq_df = self._freq_table_maker.make_vsf_frequency_table(verb_list, vsf_string)

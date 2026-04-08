@@ -9,7 +9,6 @@ from vsf_freq_counter.pipeline.multi_file_vsf_processor import (
     MultiFileVSFProcessor,
 )
 
-
 # ---------------------------------------------------------------------------
 # Task 5.1: 抽象クラスの構造検証テスト
 # ---------------------------------------------------------------------------
@@ -147,8 +146,20 @@ def test_process_folder_token_table_columns(tmp_path):
         "sentence",
         "sentence_tokens",
         "sentence_token_ids",
+        "txt_file",
     ]
     assert list(token_table.columns) == expected_columns
+
+
+def test_process_folder_token_table_has_txt_file_column_with_filename(tmp_path):
+    """token_table の txt_file 列に処理したファイル名が含まれることを確認する"""
+    (tmp_path / "file1.txt").write_text("I eat rice.")
+
+    processor = _build_processor()
+    token_table, _ = processor.process_folder(tmp_path)
+
+    assert "txt_file" in token_table.columns
+    assert (token_table["txt_file"] == "file1.txt").all()
 
 
 def test_process_folder_freq_table_index_names(tmp_path):
