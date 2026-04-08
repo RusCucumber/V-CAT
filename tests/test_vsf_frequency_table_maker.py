@@ -405,6 +405,16 @@ def test_count_vsf_frequency(vsf_frequency_table_maker, verb_list, str_verb_list
         vsf_frequency_table_maker.count_vsf_frequency(str_verb_list, vsf_string_list)
 
 
+@pytest.mark.parametrize("vsf_frequency_table_maker", [((1, 10))], indirect=["vsf_frequency_table_maker"])
+def test_count_vsf_frequency_with_empty_input(vsf_frequency_table_maker):
+    output = vsf_frequency_table_maker.count_vsf_frequency([], [])
+
+    assert isinstance(output, pd.DataFrame)
+    assert output.empty
+    assert list(output.columns) == ["verb_frequency", "construction_frequency", "verb_construction_frequency"]
+    assert output.index.names == ["verb", "construction", "verb_construction"]
+
+
 @pytest.mark.parametrize(
     ("vsf_frequency_table_maker", "min_freq", "expected_length"),
     [
