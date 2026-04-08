@@ -16,11 +16,13 @@ def vsf_frequency_table_maker(request):
 
     return vsf_frequency_table_maker
 
+
 @pytest.fixture(scope="module")
 def nlp():
     nlp = spacy.load("en_ud_L1_combined_trf")
 
     return nlp
+
 
 @pytest.fixture
 def doc(nlp):
@@ -31,37 +33,22 @@ def doc(nlp):
 
     return doc
 
+
 @pytest.fixture
 def verb_list(doc):
     eat = doc[0]
     have = doc[1]
     make = doc[2]
 
-    verb_list = [
-        eat,
-        have,
-        make,
-        eat,
-        eat,
-        make,
-        eat,
-        make
-    ]
+    verb_list = [eat, have, make, eat, eat, make, eat, make]
 
     return verb_list
 
+
 @pytest.fixture
 def str_verb_list():
-    return [
-        "eat",
-        "have",
-        "make",
-        "eat",
-        "eat",
-        "make",
-        "eat",
-        "make"
-    ]
+    return ["eat", "have", "make", "eat", "eat", "make", "eat", "make"]
+
 
 @pytest.fixture
 def vsf_string_list():
@@ -73,14 +60,19 @@ def vsf_string_list():
         None,
         "nsubj-v-obj-xcomp",
         "nsubj-v-obj-advcl",
-        "nsubj-v-obj-xcomp"
+        "nsubj-v-obj-xcomp",
     ]
+
 
 @pytest.fixture
 def df_vsf_frequency():
     columns = [
-        "verb", "construction", "verb_construction",
-        "verb_frequency", "construction_frequency", "verb_construction_frequency"
+        "verb",
+        "construction",
+        "verb_construction",
+        "verb_frequency",
+        "construction_frequency",
+        "verb_construction_frequency",
     ]
     data = [
         ["eat", "nsubj-v-obj", "eat_nsubj-v-obj", 3, 3, 2],
@@ -96,6 +88,7 @@ def df_vsf_frequency():
 
     return df_vsf_frequency
 
+
 @pytest.fixture
 def df_normalized_vsf_frequency(df_vsf_frequency, request):
     normalization_unit = request.param
@@ -108,14 +101,14 @@ def df_normalized_vsf_frequency(df_vsf_frequency, request):
         [3 / 7 * normalization_unit, 1 / 7 * normalization_unit, 1 / 7 * normalization_unit],
     ]
 
-
     df_normalized_vsf_frequency: pd.DataFrame = df_vsf_frequency.copy(deep=True)
+    df_normalized_vsf_frequency = df_normalized_vsf_frequency.astype(float)
     df_normalized_vsf_frequency.loc[:, :] = normalized_value
 
     df_normalized_vsf_frequency.columns = [
         "normalized_verb_frequency",
         "normalized_construction_frequency",
-        "normalized_verb_construction_frequency"
+        "normalized_verb_construction_frequency",
     ]
 
     if normalization_unit == 7:
@@ -124,6 +117,7 @@ def df_normalized_vsf_frequency(df_vsf_frequency, request):
     print(df_normalized_vsf_frequency)
 
     return df_normalized_vsf_frequency
+
 
 @pytest.fixture
 def df_vsf_frequency_table(df_vsf_frequency, request):
@@ -134,11 +128,9 @@ def df_vsf_frequency_table(df_vsf_frequency, request):
     if normalization_unit is None:
         normalization_unit = 7
 
-    if min_frequency > 2:
+    if min_frequency >= 3:
         mask = [False, False, False, False, False]
-    elif min_frequency > 1:
-        mask = [True, False, False, False, False]
-    elif min_frequency > 0:
+    elif min_frequency >= 2:
         mask = [True, True, False, False, False]
     else:
         mask = [True, True, True, True, True]
@@ -152,12 +144,13 @@ def df_vsf_frequency_table(df_vsf_frequency, request):
     ]
 
     df_normalized_vsf_frequency: pd.DataFrame = df_vsf_frequency.copy(deep=True)
+    df_normalized_vsf_frequency = df_normalized_vsf_frequency.astype(float)
     df_normalized_vsf_frequency.loc[:, :] = normalized_value
 
     df_normalized_vsf_frequency.columns = [
         "normalized_verb_frequency",
         "normalized_construction_frequency",
-        "normalized_verb_construction_frequency"
+        "normalized_verb_construction_frequency",
     ]
 
     if normalization_unit == 7:
@@ -171,6 +164,7 @@ def df_vsf_frequency_table(df_vsf_frequency, request):
     print(df_vsf_frequency_table)
 
     return df_vsf_frequency_table
+
 
 @pytest.fixture
 def df_verb_vsf():
@@ -187,6 +181,7 @@ def df_verb_vsf():
 
     df_verb_vsf = pd.DataFrame(data, columns=columns)
     return df_verb_vsf
+
 
 @pytest.fixture
 def df_verb_vsf_w_non_alphabets():
@@ -209,6 +204,7 @@ def df_verb_vsf_w_non_alphabets():
     df_verb_vsf = pd.DataFrame(data, columns=columns)
     return df_verb_vsf
 
+
 @pytest.fixture
 def df_verb_vsf_w_large_case():
     columns = ["verb", "construction", "verb_construction"]
@@ -230,6 +226,7 @@ def df_verb_vsf_w_large_case():
     df_verb_vsf = pd.DataFrame(data, columns=columns)
     return df_verb_vsf
 
+
 @pytest.fixture
 def df_verb_vsf_w_non_alphabet_large_case():
     columns = ["verb", "construction", "verb_construction"]
@@ -247,18 +244,24 @@ def df_verb_vsf_w_non_alphabet_large_case():
     return df_verb_vsf
 
 
-@pytest.mark.parametrize(("min_frequency"), [
-    pytest.param(1000, id="default"),
-    pytest.param(None, id="None"),
-    pytest.param(100, id="custom"),
-    pytest.param(1, id="boundary"),
-])
-@pytest.mark.parametrize(("normalization_unit"), [
-    pytest.param(1_000_000, id="default"),
-    pytest.param(None, id="None"),
-    pytest.param(100, id="custom"),
-    pytest.param(1, id="boundary"),
-])
+@pytest.mark.parametrize(
+    ("min_frequency"),
+    [
+        pytest.param(1000, id="default"),
+        pytest.param(None, id="None"),
+        pytest.param(100, id="custom"),
+        pytest.param(1, id="boundary"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("normalization_unit"),
+    [
+        pytest.param(1_000_000, id="default"),
+        pytest.param(None, id="None"),
+        pytest.param(100, id="custom"),
+        pytest.param(1, id="boundary"),
+    ],
+)
 def test_init_vsf_frequency_table_maker_valid_case(min_frequency, normalization_unit):
     print(f"min_frequency = {min_frequency}")
     print(f"normalization_unit = {normalization_unit}")
@@ -275,109 +278,99 @@ def test_init_vsf_frequency_table_maker_valid_case(min_frequency, normalization_
     else:
         assert vsf_frequency_table_maker.normalization_unit == normalization_unit
 
-@pytest.mark.parametrize(("min_frequency", "normalization_unit", "expectation"), [
-    pytest.param(1000, -1000, pytest.raises(ValueError), id="1000, -1000"),
-    pytest.param(1000, 3.14, pytest.raises(TypeError), id="1000, 3.14"),
-    pytest.param(1000, -3.14, pytest.raises(TypeError), id="1000, -3.14"),
-    pytest.param(1000, 1000.0, pytest.raises(TypeError), id="1000, 1000.0"),
-    pytest.param(1000, 0, pytest.raises(ValueError), id="1000, 0"),
 
-    pytest.param(1, -1000, pytest.raises(ValueError), id="1, -1000"),
-    pytest.param(1, 3.14, pytest.raises(TypeError), id="1, 3.14"),
-    pytest.param(1, -3.14, pytest.raises(TypeError), id="1, -3.14"),
-    pytest.param(1, 1000.0, pytest.raises(TypeError), id="1, 1000.0"),
-    pytest.param(1, 0, pytest.raises(ValueError), id="1, 0"),
-
-    pytest.param(None, -1000, pytest.raises(ValueError), id="None, -1000"),
-    pytest.param(None, 3.14, pytest.raises(TypeError), id="None, 3.14"),
-    pytest.param(None, -3.14, pytest.raises(TypeError), id="None, -3.14"),
-    pytest.param(None, 1000.0, pytest.raises(TypeError), id="None, 1000.0"),
-    pytest.param(None, 0, pytest.raises(ValueError), id="None, 0"),
-
-    pytest.param(-1000, -1000, pytest.raises(ValueError), id="-1000, -1000"),
-    pytest.param(-1000, 3.14, pytest.raises(ValueError), id="-1000, 3.14"),
-    pytest.param(-1000, -3.14, pytest.raises(ValueError), id="-1000, -3.14"),
-    pytest.param(-1000, 1000.0, pytest.raises(ValueError), id="-1000, 1000.0"),
-    pytest.param(-1000, 0, pytest.raises(ValueError), id="-1000, 0"),
-
-    pytest.param(3.14, -1000, pytest.raises(TypeError), id="3.14, -1000"),
-    pytest.param(3.14, 3.14, pytest.raises(TypeError), id="3.14, 3.14"),
-    pytest.param(3.14, -3.14, pytest.raises(TypeError), id="3.14, -3.14"),
-    pytest.param(3.14, 1000.0, pytest.raises(TypeError), id="3.14, 1000.0"),
-    pytest.param(3.14, 0, pytest.raises(TypeError), id="3.14, 0"),
-
-    pytest.param(-3.14, -1000, pytest.raises(TypeError), id="-3.14, -1000"),
-    pytest.param(-3.14, 3.14, pytest.raises(TypeError), id="-3.14, 3.14"),
-    pytest.param(-3.14, -3.14, pytest.raises(TypeError), id="-3.14, -3.14"),
-    pytest.param(-3.14, 1000, pytest.raises(TypeError), id="-3.14, 1000.0"),
-    pytest.param(-3.14, 0, pytest.raises(TypeError), id="-3.14, 0"),
-
-    pytest.param(1000.0, -1000, pytest.raises(TypeError), id="1000.0, -1000"),
-    pytest.param(1000.0, 3.14, pytest.raises(TypeError), id="1000.0, 3.14"),
-    pytest.param(1000.0, -3.14, pytest.raises(TypeError), id="1000.0, -3.14"),
-    pytest.param(1000.0, 1000.0, pytest.raises(TypeError), id="1000.0, 1000.0"),
-    pytest.param(1000.0, 0, pytest.raises(TypeError), id="1000.0, 0"),
-
-    pytest.param(0, -1000, pytest.raises(ValueError), id="0, -1000"),
-    pytest.param(0, 3.14, pytest.raises(ValueError), id="0, 3.14"),
-    pytest.param(0, -3.14, pytest.raises(ValueError), id="0, -3.14"),
-    pytest.param(0, 1000.0, pytest.raises(ValueError), id="0, 1000.0"),
-    pytest.param(0, 0, pytest.raises(ValueError), id="0, 0"),
-
-    pytest.param(-1000, 1000, pytest.raises(ValueError), id="-1000, 1000"),
-    pytest.param(3.14, 1000, pytest.raises(TypeError), id="3.14, 1000"),
-    pytest.param(-3.14, 1000, pytest.raises(TypeError), id="-3.14, 1000"),
-    pytest.param(1000.0, 1000, pytest.raises(TypeError), id="1000.0, 1000"),
-    pytest.param(0, 1000, pytest.raises(ValueError), id="0, 1000"),
-
-    pytest.param(-1000, 1, pytest.raises(ValueError), id="-1000, 1"),
-    pytest.param(3.14, 1, pytest.raises(TypeError), id="3.14, 1"),
-    pytest.param(-3.14, 1, pytest.raises(TypeError), id="-3.14, 1"),
-    pytest.param(1000.0, 1, pytest.raises(TypeError), id="1000.0, 1"),
-    pytest.param(0, 1, pytest.raises(ValueError), id="0, 1"),
-
-    pytest.param(-1000, None, pytest.raises(ValueError), id="-1000, None"),
-    pytest.param(3.14, None, pytest.raises(TypeError), id="3.14, None"),
-    pytest.param(-3.14, None, pytest.raises(TypeError), id="-3.14, None"),
-    pytest.param(1000.0, None, pytest.raises(TypeError), id="1000.0, None"),
-    pytest.param(0, None, pytest.raises(ValueError), id="0, None"),
-
-    pytest.param(-1000, -1000, pytest.raises(ValueError), id="-1000, -1000"),
-    pytest.param(3.14, -1000, pytest.raises(TypeError), id="3.14, -1000"),
-    pytest.param(-3.14, -1000, pytest.raises(TypeError), id="-3.14, -1000"),
-    pytest.param(1000.0, -1000, pytest.raises(TypeError), id="1000.0, -1000"),
-    pytest.param(0, -1000, pytest.raises(ValueError), id="0, -1000"),
-
-    pytest.param(-1000, 3.14, pytest.raises(ValueError), id="-1000, 3.14"),
-    pytest.param(3.14, 3.14, pytest.raises(TypeError), id="3.14, 3.14"),
-    pytest.param(-3.14, 3.14, pytest.raises(TypeError), id="-3.14, 3.14"),
-    pytest.param(1000.0, 3.14, pytest.raises(TypeError), id="1000.0, 3.14"),
-    pytest.param(0, 3.14, pytest.raises(ValueError), id="0, 3.14"),
-
-    pytest.param(-1000, -3.14, pytest.raises(ValueError), id="-1000, -3.14"),
-    pytest.param(3.14, -3.14, pytest.raises(TypeError), id="3.14, -3.14"),
-    pytest.param(-3.14, -3.14, pytest.raises(TypeError), id="-3.14, -3.14"),
-    pytest.param(1000.0, -3.14, pytest.raises(TypeError), id="1000.0, -3.14"),
-    pytest.param(0, -3.14, pytest.raises(ValueError), id="0, -3.14"),
-
-    pytest.param(-1000, 1000.0, pytest.raises(ValueError), id="-1000, 1000.0"),
-    pytest.param(3.14, 1000.0, pytest.raises(TypeError), id="3.14, 1000.0"),
-    pytest.param(-3.14, 1000.0, pytest.raises(TypeError), id="-3.14, 1000.0"),
-    pytest.param(1000.0, 1000.0, pytest.raises(TypeError), id="1000.0, 1000.0"),
-    pytest.param(0, 1000.0, pytest.raises(ValueError), id="0, 1000.0"),
-
-    pytest.param(-1000, 0, pytest.raises(ValueError), id="-1000, 0"),
-    pytest.param(3.14, 0, pytest.raises(TypeError), id="3.14, 0"),
-    pytest.param(-3.14, 0, pytest.raises(TypeError), id="-3.14, 0"),
-    pytest.param(1000.0, 0, pytest.raises(TypeError), id="1000.0, 0"),
-    pytest.param(0, 0, pytest.raises(ValueError), id="0, 0"),
-])
+@pytest.mark.parametrize(
+    ("min_frequency", "normalization_unit", "expectation"),
+    [
+        pytest.param(1000, -1000, pytest.raises(ValueError), id="1000, -1000"),
+        pytest.param(1000, 3.14, pytest.raises(TypeError), id="1000, 3.14"),
+        pytest.param(1000, -3.14, pytest.raises(TypeError), id="1000, -3.14"),
+        pytest.param(1000, 1000.0, pytest.raises(TypeError), id="1000, 1000.0"),
+        pytest.param(1000, 0, pytest.raises(ValueError), id="1000, 0"),
+        pytest.param(1, -1000, pytest.raises(ValueError), id="1, -1000"),
+        pytest.param(1, 3.14, pytest.raises(TypeError), id="1, 3.14"),
+        pytest.param(1, -3.14, pytest.raises(TypeError), id="1, -3.14"),
+        pytest.param(1, 1000.0, pytest.raises(TypeError), id="1, 1000.0"),
+        pytest.param(1, 0, pytest.raises(ValueError), id="1, 0"),
+        pytest.param(None, -1000, pytest.raises(ValueError), id="None, -1000"),
+        pytest.param(None, 3.14, pytest.raises(TypeError), id="None, 3.14"),
+        pytest.param(None, -3.14, pytest.raises(TypeError), id="None, -3.14"),
+        pytest.param(None, 1000.0, pytest.raises(TypeError), id="None, 1000.0"),
+        pytest.param(None, 0, pytest.raises(ValueError), id="None, 0"),
+        pytest.param(-1000, -1000, pytest.raises(ValueError), id="-1000, -1000"),
+        pytest.param(-1000, 3.14, pytest.raises(ValueError), id="-1000, 3.14"),
+        pytest.param(-1000, -3.14, pytest.raises(ValueError), id="-1000, -3.14"),
+        pytest.param(-1000, 1000.0, pytest.raises(ValueError), id="-1000, 1000.0"),
+        pytest.param(-1000, 0, pytest.raises(ValueError), id="-1000, 0"),
+        pytest.param(3.14, -1000, pytest.raises(TypeError), id="3.14, -1000"),
+        pytest.param(3.14, 3.14, pytest.raises(TypeError), id="3.14, 3.14"),
+        pytest.param(3.14, -3.14, pytest.raises(TypeError), id="3.14, -3.14"),
+        pytest.param(3.14, 1000.0, pytest.raises(TypeError), id="3.14, 1000.0"),
+        pytest.param(3.14, 0, pytest.raises(TypeError), id="3.14, 0"),
+        pytest.param(-3.14, -1000, pytest.raises(TypeError), id="-3.14, -1000"),
+        pytest.param(-3.14, 3.14, pytest.raises(TypeError), id="-3.14, 3.14"),
+        pytest.param(-3.14, -3.14, pytest.raises(TypeError), id="-3.14, -3.14"),
+        pytest.param(-3.14, 1000, pytest.raises(TypeError), id="-3.14, 1000.0"),
+        pytest.param(-3.14, 0, pytest.raises(TypeError), id="-3.14, 0"),
+        pytest.param(1000.0, -1000, pytest.raises(TypeError), id="1000.0, -1000"),
+        pytest.param(1000.0, 3.14, pytest.raises(TypeError), id="1000.0, 3.14"),
+        pytest.param(1000.0, -3.14, pytest.raises(TypeError), id="1000.0, -3.14"),
+        pytest.param(1000.0, 1000.0, pytest.raises(TypeError), id="1000.0, 1000.0"),
+        pytest.param(1000.0, 0, pytest.raises(TypeError), id="1000.0, 0"),
+        pytest.param(0, -1000, pytest.raises(ValueError), id="0, -1000"),
+        pytest.param(0, 3.14, pytest.raises(ValueError), id="0, 3.14"),
+        pytest.param(0, -3.14, pytest.raises(ValueError), id="0, -3.14"),
+        pytest.param(0, 1000.0, pytest.raises(ValueError), id="0, 1000.0"),
+        pytest.param(0, 0, pytest.raises(ValueError), id="0, 0"),
+        pytest.param(-1000, 1000, pytest.raises(ValueError), id="-1000, 1000"),
+        pytest.param(3.14, 1000, pytest.raises(TypeError), id="3.14, 1000"),
+        pytest.param(-3.14, 1000, pytest.raises(TypeError), id="-3.14, 1000"),
+        pytest.param(1000.0, 1000, pytest.raises(TypeError), id="1000.0, 1000"),
+        pytest.param(0, 1000, pytest.raises(ValueError), id="0, 1000"),
+        pytest.param(-1000, 1, pytest.raises(ValueError), id="-1000, 1"),
+        pytest.param(3.14, 1, pytest.raises(TypeError), id="3.14, 1"),
+        pytest.param(-3.14, 1, pytest.raises(TypeError), id="-3.14, 1"),
+        pytest.param(1000.0, 1, pytest.raises(TypeError), id="1000.0, 1"),
+        pytest.param(0, 1, pytest.raises(ValueError), id="0, 1"),
+        pytest.param(-1000, None, pytest.raises(ValueError), id="-1000, None"),
+        pytest.param(3.14, None, pytest.raises(TypeError), id="3.14, None"),
+        pytest.param(-3.14, None, pytest.raises(TypeError), id="-3.14, None"),
+        pytest.param(1000.0, None, pytest.raises(TypeError), id="1000.0, None"),
+        pytest.param(0, None, pytest.raises(ValueError), id="0, None"),
+        pytest.param(-1000, -1000, pytest.raises(ValueError), id="-1000, -1000"),
+        pytest.param(3.14, -1000, pytest.raises(TypeError), id="3.14, -1000"),
+        pytest.param(-3.14, -1000, pytest.raises(TypeError), id="-3.14, -1000"),
+        pytest.param(1000.0, -1000, pytest.raises(TypeError), id="1000.0, -1000"),
+        pytest.param(0, -1000, pytest.raises(ValueError), id="0, -1000"),
+        pytest.param(-1000, 3.14, pytest.raises(ValueError), id="-1000, 3.14"),
+        pytest.param(3.14, 3.14, pytest.raises(TypeError), id="3.14, 3.14"),
+        pytest.param(-3.14, 3.14, pytest.raises(TypeError), id="-3.14, 3.14"),
+        pytest.param(1000.0, 3.14, pytest.raises(TypeError), id="1000.0, 3.14"),
+        pytest.param(0, 3.14, pytest.raises(ValueError), id="0, 3.14"),
+        pytest.param(-1000, -3.14, pytest.raises(ValueError), id="-1000, -3.14"),
+        pytest.param(3.14, -3.14, pytest.raises(TypeError), id="3.14, -3.14"),
+        pytest.param(-3.14, -3.14, pytest.raises(TypeError), id="-3.14, -3.14"),
+        pytest.param(1000.0, -3.14, pytest.raises(TypeError), id="1000.0, -3.14"),
+        pytest.param(0, -3.14, pytest.raises(ValueError), id="0, -3.14"),
+        pytest.param(-1000, 1000.0, pytest.raises(ValueError), id="-1000, 1000.0"),
+        pytest.param(3.14, 1000.0, pytest.raises(TypeError), id="3.14, 1000.0"),
+        pytest.param(-3.14, 1000.0, pytest.raises(TypeError), id="-3.14, 1000.0"),
+        pytest.param(1000.0, 1000.0, pytest.raises(TypeError), id="1000.0, 1000.0"),
+        pytest.param(0, 1000.0, pytest.raises(ValueError), id="0, 1000.0"),
+        pytest.param(-1000, 0, pytest.raises(ValueError), id="-1000, 0"),
+        pytest.param(3.14, 0, pytest.raises(TypeError), id="3.14, 0"),
+        pytest.param(-3.14, 0, pytest.raises(TypeError), id="-3.14, 0"),
+        pytest.param(1000.0, 0, pytest.raises(TypeError), id="1000.0, 0"),
+        pytest.param(0, 0, pytest.raises(ValueError), id="0, 0"),
+    ],
+)
 def test_init_vsf_frequency_table_maker_invalid_case(min_frequency, normalization_unit, expectation):
     print(f"min_frequency = {min_frequency}")
     print(f"normalization_unit = {normalization_unit}")
 
     with expectation:
         BasicVSFFrequencyTableMaker(min_frequency, normalization_unit)
+
 
 @pytest.mark.parametrize("vsf_frequency_table_maker", [((1, 10))], indirect=["vsf_frequency_table_maker"])
 def test_count_vsf_frequency(vsf_frequency_table_maker, verb_list, str_verb_list, vsf_string_list, df_vsf_frequency):
@@ -411,24 +404,35 @@ def test_count_vsf_frequency(vsf_frequency_table_maker, verb_list, str_verb_list
     with pytest.raises(AttributeError):
         vsf_frequency_table_maker.count_vsf_frequency(str_verb_list, vsf_string_list)
 
-@pytest.mark.parametrize(("vsf_frequency_table_maker", "min_freq", "expected_length"), [
-    pytest.param((1, 10), 1, 2, id="min_freq=1"),
-    pytest.param((10, 10), 10, 0, id="min_freq=10"),
-    pytest.param((None, 10), 0, 5, id="min_freq=None"),
-], indirect=["vsf_frequency_table_maker"])
+
+@pytest.mark.parametrize(
+    ("vsf_frequency_table_maker", "min_freq", "expected_length"),
+    [
+        pytest.param((1, 10), 1, 5, id="min_freq=1"),
+        pytest.param((2, 10), 2, 2, id="min_freq=2"),
+        pytest.param((10, 10), 10, 0, id="min_freq=10"),
+        pytest.param((None, 10), 0, 5, id="min_freq=None"),
+    ],
+    indirect=["vsf_frequency_table_maker"],
+)
 def test_filter_by_min_frequency(vsf_frequency_table_maker, min_freq, expected_length, df_vsf_frequency):
     result = vsf_frequency_table_maker.filter_by_min_frequency(df_vsf_frequency)
 
     print(result)
 
     assert len(result) == expected_length
-    assert (result["verb_construction_frequency"] > min_freq).all()
+    assert (result["verb_construction_frequency"] >= min_freq).all()
 
-@pytest.mark.parametrize(("vsf_frequency_table_maker", "df_normalized_vsf_frequency"), [
-    pytest.param((10, 10), 10, id="norm_unit=10"),
-    pytest.param((10, 1), 1, id="norm_unit=1"),
-    pytest.param((10, None), 7, id="norm_unit=None"),
-], indirect=["vsf_frequency_table_maker", "df_normalized_vsf_frequency"])
+
+@pytest.mark.parametrize(
+    ("vsf_frequency_table_maker", "df_normalized_vsf_frequency"),
+    [
+        pytest.param((10, 10), 10, id="norm_unit=10"),
+        pytest.param((10, 1), 1, id="norm_unit=1"),
+        pytest.param((10, None), 7, id="norm_unit=None"),
+    ],
+    indirect=["vsf_frequency_table_maker", "df_normalized_vsf_frequency"],
+)
 def test_normalize_vsf_frequency(vsf_frequency_table_maker, df_normalized_vsf_frequency, df_vsf_frequency):
     result = vsf_frequency_table_maker.normalize_vsf_frequency(df_vsf_frequency)
 
@@ -436,17 +440,25 @@ def test_normalize_vsf_frequency(vsf_frequency_table_maker, df_normalized_vsf_fr
 
     assert (result == df_normalized_vsf_frequency).all().all()
 
-@pytest.mark.parametrize(("vsf_frequency_table_maker", "df_vsf_frequency_table"), [
-    pytest.param((10, 10), (10, 10), id="min_freq=10, norm_unit=10"),
-    pytest.param((10, 1), (10, 1), id="min_freq=10, norm_unit=1"),
-    pytest.param((10, None), (10, None), id="min_freq=10, norm_unit=None"),
-    pytest.param((1, 10), (1, 10), id="min_freq=1, norm_unit=10"),
-    pytest.param((1, 1), (1, 1), id="min_freq=1, norm_unit=1"),
-    pytest.param((1, None), (1, None), id="min_freq=1, norm_unit=None"),
-    pytest.param((None, 10), (None, 10), id="min_freq=None, norm_unit=10"),
-    pytest.param((None, 1), (None, 1), id="min_freq=None, norm_unit=1"),
-    pytest.param((None, None), (None, None), id="min_freq=None, norm_unit=None"),
-], indirect=["vsf_frequency_table_maker", "df_vsf_frequency_table"])
+
+@pytest.mark.parametrize(
+    ("vsf_frequency_table_maker", "df_vsf_frequency_table"),
+    [
+        pytest.param((10, 10), (10, 10), id="min_freq=10, norm_unit=10"),
+        pytest.param((10, 1), (10, 1), id="min_freq=10, norm_unit=1"),
+        pytest.param((10, None), (10, None), id="min_freq=10, norm_unit=None"),
+        pytest.param((1, 10), (1, 10), id="min_freq=1, norm_unit=10"),
+        pytest.param((1, 1), (1, 1), id="min_freq=1, norm_unit=1"),
+        pytest.param((1, None), (1, None), id="min_freq=1, norm_unit=None"),
+        pytest.param((2, 10), (2, 10), id="min_freq=2, norm_unit=10"),
+        pytest.param((2, 1), (2, 1), id="min_freq=2, norm_unit=1"),
+        pytest.param((2, None), (2, None), id="min_freq=2, norm_unit=None"),
+        pytest.param((None, 10), (None, 10), id="min_freq=None, norm_unit=10"),
+        pytest.param((None, 1), (None, 1), id="min_freq=None, norm_unit=1"),
+        pytest.param((None, None), (None, None), id="min_freq=None, norm_unit=None"),
+    ],
+    indirect=["vsf_frequency_table_maker", "df_vsf_frequency_table"],
+)
 def test_make_vsf_frequency_table(vsf_frequency_table_maker, df_vsf_frequency_table, verb_list, vsf_string_list):
     result = vsf_frequency_table_maker.make_vsf_frequency_table(verb_list, vsf_string_list)
 
@@ -461,6 +473,7 @@ def test_make_vsf_frequency_table(vsf_frequency_table_maker, df_vsf_frequency_ta
     # 値の検証
     assert (result == df_vsf_frequency_table).all().all()
 
+
 @pytest.mark.parametrize("vsf_frequency_table_maker", [((1000, 1_000_000))], indirect=["vsf_frequency_table_maker"])
 def test_preprocess_df_verb_vsf_non_alphabets(vsf_frequency_table_maker, df_verb_vsf, df_verb_vsf_w_non_alphabets):
     result = vsf_frequency_table_maker.preprocess_df_verb_vsf(df_verb_vsf_w_non_alphabets)
@@ -468,6 +481,7 @@ def test_preprocess_df_verb_vsf_non_alphabets(vsf_frequency_table_maker, df_verb
     print(result)
 
     pd.testing.assert_frame_equal(result, df_verb_vsf)
+
 
 @pytest.mark.parametrize("vsf_frequency_table_maker", [((1000, 1_000_000))], indirect=["vsf_frequency_table_maker"])
 def test_preprocess_df_verb_vsf_large_case(vsf_frequency_table_maker, df_verb_vsf, df_verb_vsf_w_large_case):
@@ -477,11 +491,10 @@ def test_preprocess_df_verb_vsf_large_case(vsf_frequency_table_maker, df_verb_vs
 
     pd.testing.assert_frame_equal(result, df_verb_vsf)
 
+
 @pytest.mark.parametrize("vsf_frequency_table_maker", [((1000, 1_000_000))], indirect=["vsf_frequency_table_maker"])
 def test_preprocess_df_verb_vsf_non_alphabet_large_case(
-        vsf_frequency_table_maker,
-        df_verb_vsf,
-        df_verb_vsf_w_non_alphabet_large_case
+    vsf_frequency_table_maker, df_verb_vsf, df_verb_vsf_w_non_alphabet_large_case
 ):
     result = vsf_frequency_table_maker.preprocess_df_verb_vsf(df_verb_vsf_w_non_alphabet_large_case)
 
