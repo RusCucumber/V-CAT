@@ -253,8 +253,25 @@ def save_button(freq_table, mo):
 
 
 @app.cell
+def token_table_save_button(token_table, mo):
+    _tt = token_table()
+    mo.stop(_tt is None)
+    try:
+        _csv = _tt.to_csv(index=False).encode("utf-8")
+        _btn = mo.download(
+            data=_csv,
+            filename="token_table.csv",
+            mimetype="text/csv",
+            label="Download Token Table CSV",
+        )
+    except Exception as e:
+        _btn = mo.callout(mo.md(f"Failed to save: {e}"), kind="danger")
+    _btn
+    return
+
+
+@app.cell
 def construction_selector(freq_table, mo):
-    # TODO: token_table も同時に保存
     _ft = freq_table()
     mo.stop(_ft is None)
     construction_selector = mo.ui.dropdown(
