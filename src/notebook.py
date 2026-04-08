@@ -97,7 +97,7 @@ def base_imports():
 
 
 @app.cell
-def max_length_slider(mo):
+def pipeline_setting_uis(mo):
     max_length_slider = mo.ui.slider(
         start=100_000,
         stop=1_000_000,
