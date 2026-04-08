@@ -90,9 +90,27 @@ def build_concordance_html(token_table_df, selected: str) -> str:
 
 
 @app.cell
-def imports():
+def base_imports():
     import marimo as mo
 
+    return (mo,)
+
+
+@app.cell
+def pipeline_setting_uis(mo):
+    max_length_slider = mo.ui.slider(
+        start=100_000,
+        stop=1_000_000,
+        step=100_000,
+        value=1_000_000,
+        label="Max Document Length (characters)",
+        show_value=True,
+    )
+    return (max_length_slider,)
+
+
+@app.cell
+def pipeline(mo, max_length_slider):
     from vsf_freq_counter.pipeline import (
         BasicMultiFileVSFProcessor,
         BasicVerbConstructionTokenTableBuilder,
@@ -102,14 +120,20 @@ def imports():
         VerbTypeTaggedVSFConstructor,
     )
 
+    # 重いコンポーネント（spaCy モデルロード）を引数なしで独立キャッシュ。
+    # max_length が変わっても再ロードされない。
     @mo.persistent_cache
-    def load_pipeline() -> BasicMultiFileVSFProcessor:
-        # TODO: 将来、TxtFileDocumentLoader の引数を変更可能にする。
-        document_loader = TxtFileDocumentLoader()
+    def load_vsf_constructor() -> VerbTypeTaggedVSFConstructor:
         # TODO: target_verb_list を将来ユーザが指定できるように変更。
         # 変更方法はユーザがテキスト入力で動詞リストを指定する方法と、
         # 予め定義されたリスト (e.g., .txt ファイル) から選択する方法を想定。
-        vsf_constructor = VerbTypeTaggedVSFConstructor()
+        return VerbTypeTaggedVSFConstructor()
+
+    # 軽量コンポーネントのみ max_length に依存して再生成。
+    @mo.persistent_cache
+    def load_pipeline(max_length: int) -> BasicMultiFileVSFProcessor:
+        document_loader = TxtFileDocumentLoader(max_length=max_length)
+        vsf_constructor = load_vsf_constructor()
         token_table_builder = BasicVerbConstructionTokenTableBuilder()
         # TODO: min_frequency=None として全ての頻度を取得する。将来はユーザが指定できるように変更。
         # さらに、normalization の単位もユーザが選択できるようにする (freq_table_summarizer にも同じ値を適用)。
@@ -123,8 +147,8 @@ def imports():
             freq_table_summarizer=freq_table_summarizer,
         )
 
-    processor = load_pipeline()
-    return mo, processor
+    processor = load_pipeline(max_length_slider.value)
+    return (processor,)
 
 
 @app.cell
@@ -149,8 +173,8 @@ def process_button(mo):
 
 
 @app.cell
-def input_layout(folder_input, mo, process_button):
-    mo.vstack([folder_input, process_button])
+def input_layout(folder_input, max_length_slider, mo, process_button):
+    mo.vstack([folder_input, max_length_slider, process_button])
     return
 
 
