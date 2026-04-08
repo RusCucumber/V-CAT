@@ -235,7 +235,7 @@ def freq_table_view(freq_table, mo):
 
 
 @app.cell
-def save_button(freq_table, mo):
+def freq_table_save_button(freq_table, mo):
     _ft = freq_table()
     mo.stop(_ft is None)
     try:
@@ -244,7 +244,7 @@ def save_button(freq_table, mo):
             data=_csv,
             filename="freq_table.csv",
             mimetype="text/csv",
-            label="Download CSV",
+            label="Download Frequency Table CSV",
         )
     except Exception as e:
         _btn = mo.callout(mo.md(f"Failed to save: {e}"), kind="danger")
