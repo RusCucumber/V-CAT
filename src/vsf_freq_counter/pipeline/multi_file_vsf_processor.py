@@ -133,6 +133,7 @@ class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
                 vsf_string = [item[0] for item in vsf_result_list]
                 vsf_tokens = [item[1] for item in vsf_result_list]
 
+                # TODO: token_df に txt_file 名の列を追加する
                 token_df = self._token_table_builder.build_verb_construction_token_table(
                     verb_list, vsf_string, vsf_tokens
                 )
