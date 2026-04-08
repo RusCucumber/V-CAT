@@ -87,6 +87,7 @@ def build_concordance_html(token_table_df, selected: str) -> str:
 
 
 # TODO: 将来 markdown で英語の説明文を追加
+# TODO: パラメータの説明も追加する (e.g., min frequency は何の頻度かあいまい)
 
 
 @app.cell
@@ -106,11 +107,25 @@ def pipeline_setting_uis(mo):
         label="Max Document Length (characters)",
         show_value=True,
     )
-    return (max_length_slider,)
+    min_frequency_input = mo.ui.number(
+        start=0,
+        stop=1_000_000,
+        step=1,
+        value=0,
+        label="Min Frequency (0 = no filter)",
+    )
+    normalization_unit_input = mo.ui.number(
+        start=1,
+        stop=10_000_000,
+        step=1,
+        value=1_000_000,
+        label="Normalization Unit",
+    )
+    return (max_length_slider, min_frequency_input, normalization_unit_input)
 
 
 @app.cell
-def pipeline(mo, max_length_slider):
+def pipeline(mo, max_length_slider, min_frequency_input, normalization_unit_input):
     from vsf_freq_counter.pipeline import (
         BasicMultiFileVSFProcessor,
         BasicVerbConstructionTokenTableBuilder,
@@ -129,16 +144,18 @@ def pipeline(mo, max_length_slider):
         # 予め定義されたリスト (e.g., .txt ファイル) から選択する方法を想定。
         return VerbTypeTaggedVSFConstructor()
 
-    # 軽量コンポーネントのみ max_length に依存して再生成。
+    # 軽量コンポーネントは max_length・min_frequency・normalization_unit に依存して再生成。
     @mo.persistent_cache
-    def load_pipeline(max_length: int) -> BasicMultiFileVSFProcessor:
+    def load_pipeline(
+        max_length: int, min_frequency: int | None, normalization_unit: int
+    ) -> BasicMultiFileVSFProcessor:
         document_loader = TxtFileDocumentLoader(max_length=max_length)
         vsf_constructor = load_vsf_constructor()
         token_table_builder = BasicVerbConstructionTokenTableBuilder()
-        # TODO: min_frequency=None として全ての頻度を取得する。将来はユーザが指定できるように変更。
-        # さらに、normalization の単位もユーザが選択できるようにする (freq_table_summarizer にも同じ値を適用)。
-        freq_table_maker = BasicVSFFrequencyTableMaker(min_frequency=None)
-        freq_table_summarizer = BasicVSFFrequencyTableSummarizer()
+        freq_table_maker = BasicVSFFrequencyTableMaker(
+            min_frequency=min_frequency, normalization_unit=normalization_unit
+        )
+        freq_table_summarizer = BasicVSFFrequencyTableSummarizer(normalization_unit=normalization_unit)
         return BasicMultiFileVSFProcessor(
             document_loader=document_loader,
             vsf_constructor=vsf_constructor,
@@ -147,7 +164,10 @@ def pipeline(mo, max_length_slider):
             freq_table_summarizer=freq_table_summarizer,
         )
 
-    processor = load_pipeline(max_length_slider.value)
+    # min_frequency が 0 のとき None（フィルタなし）として扱う。
+    _min_freq = None if min_frequency_input.value == 0 else int(min_frequency_input.value)
+    _norm_unit = int(normalization_unit_input.value)
+    processor = load_pipeline(max_length_slider.value, _min_freq, _norm_unit)
     return (processor,)
 
 
@@ -173,8 +193,8 @@ def process_button(mo):
 
 
 @app.cell
-def input_layout(folder_input, max_length_slider, mo, process_button):
-    mo.vstack([folder_input, max_length_slider, process_button])
+def input_layout(folder_input, max_length_slider, min_frequency_input, mo, normalization_unit_input, process_button):
+    mo.vstack([folder_input, max_length_slider, min_frequency_input, normalization_unit_input, process_button])
     return
 
 
