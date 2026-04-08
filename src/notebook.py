@@ -86,7 +86,7 @@ def build_concordance_html(token_table_df, selected: str) -> str:
     return "\n".join(parts)
 
 
-# NOTE: 将来 markdown で英語の説明文を追加
+# TODO: 将来 markdown で英語の説明文を追加
 
 
 @app.cell
@@ -104,14 +104,14 @@ def imports():
 
     @mo.persistent_cache
     def load_pipeline() -> BasicMultiFileVSFProcessor:
-        # NOTE: 将来、TxtFileDocumentLoader の引数を変更可能にする。
+        # TODO: 将来、TxtFileDocumentLoader の引数を変更可能にする。
         document_loader = TxtFileDocumentLoader()
-        # NOTE: target_verb_list を将来ユーザが指定できるように変更。
+        # TODO: target_verb_list を将来ユーザが指定できるように変更。
         # 変更方法はユーザがテキスト入力で動詞リストを指定する方法と、
         # 予め定義されたリスト (e.g., .txt ファイル) から選択する方法を想定。
         vsf_constructor = VerbTypeTaggedVSFConstructor()
         token_table_builder = BasicVerbConstructionTokenTableBuilder()
-        # NOTE: min_frequency=None として全ての頻度を取得する。将来はユーザが指定できるように変更。
+        # TODO: min_frequency=None として全ての頻度を取得する。将来はユーザが指定できるように変更。
         # さらに、normalization の単位もユーザが選択できるようにする (freq_table_summarizer にも同じ値を適用)。
         freq_table_maker = BasicVSFFrequencyTableMaker(min_frequency=None)
         freq_table_summarizer = BasicVSFFrequencyTableSummarizer()
@@ -129,7 +129,7 @@ def imports():
 
 @app.cell
 def folder_input(mo):
-    # NOTE: UX としてフォルダ選択がやりづらい。
+    # TODO: UX としてフォルダ選択がやりづらい。
     # フォルダアイコンをクリックすれば、そのフォルダの選択となる。
     # しかし、フォルダに入るだけで、フォルダ選択が完了していない事例があった。
     # また、ユーザとしてもどの .txt ファイルが処理対象になるか、わかる方が望ましいだろう。
@@ -254,6 +254,7 @@ def save_button(freq_table, mo):
 
 @app.cell
 def construction_selector(freq_table, mo):
+    # TODO: token_table も同時に保存
     _ft = freq_table()
     mo.stop(_ft is None)
     construction_selector = mo.ui.dropdown(
