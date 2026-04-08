@@ -87,6 +87,7 @@ def build_concordance_html(token_table_df, selected: str) -> str:
 
 
 # TODO: 将来 markdown で英語の説明文を追加
+# TODO: パラメータの説明も追加する (e.g., min frequency は何の頻度かあいまい)
 
 
 @app.cell
