@@ -3,6 +3,8 @@ import marimo
 __generated_with = "0.22.4"
 app = marimo.App()
 
+# TODO: UI の細かな修正 (E.g., 説明文の位置, コンポーネントのレイアウト etc.)
+
 
 @app.function
 def highlight_sentence(
@@ -96,11 +98,9 @@ def base_imports():
 @app.cell
 def _(mo):
     mo.md(r"""
-    # VSF Freq Counter
+    # Verb Construction Analyzer
 
-    **VSF Freq Counter** extracts and counts Verb Subcategorization Frames (VSFs) from English text corpora.
-    It uses a custom spaCy NLP model trained on learner English and Universal Dependencies (UD) tagsets
-    to identify verb constructions and their frequencies.
+    **Verb Construction Analyzer** extracts and counts `Verb Constructions` from English texts.
 
     ## Workflow
 
