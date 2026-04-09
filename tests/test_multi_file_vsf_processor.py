@@ -34,6 +34,7 @@ def test_multi_file_vsf_processor_abstract_properties():
     assert "freq_table_maker" in abstract_methods
     assert "freq_table_summarizer" in abstract_methods
     assert "process_folder" in abstract_methods
+    assert "process_files" in abstract_methods
 
 
 # ---------------------------------------------------------------------------
@@ -286,5 +287,194 @@ def test_process_folder_callback_none_does_not_raise(tmp_path):
 
     processor = _build_processor()
     result = processor.process_folder(tmp_path, progress_callback=None)
+
+    assert isinstance(result, tuple)
+
+
+# ---------------------------------------------------------------------------
+# process_files: 正常系テスト
+# ---------------------------------------------------------------------------
+
+
+def test_process_files_returns_tuple_of_dataframes(tmp_path):
+    """2件の .txt ファイルパスリストを処理し、tuple[pd.DataFrame, pd.DataFrame] を返すことを確認する"""
+    f1 = tmp_path / "file1.txt"
+    f2 = tmp_path / "file2.txt"
+    f1.write_text("I eat rice.")
+    f2.write_text("She drinks water.")
+
+    processor = _build_processor()
+    result = processor.process_files([f1, f2])
+
+    assert isinstance(result, tuple)
+    assert len(result) == 2
+    token_table, freq_table = result
+    assert isinstance(token_table, pd.DataFrame)
+    assert isinstance(freq_table, pd.DataFrame)
+
+
+def test_process_files_token_table_columns(tmp_path):
+    """token_table が設計どおりの columns を持つことを確認する"""
+    f1 = tmp_path / "file1.txt"
+    f1.write_text("I eat rice.")
+
+    processor = _build_processor()
+    token_table, _ = processor.process_files([f1])
+
+    expected_columns = [
+        "verb", "construction", "tokens", "token_ids",
+        "sentence", "sentence_tokens", "sentence_token_ids", "txt_file",
+    ]
+    assert list(token_table.columns) == expected_columns
+
+
+def test_process_files_token_table_has_txt_file_column_with_filename(tmp_path):
+    """token_table の txt_file 列に処理したファイル名が含まれることを確認する"""
+    f1 = tmp_path / "file1.txt"
+    f1.write_text("I eat rice.")
+
+    processor = _build_processor()
+    token_table, _ = processor.process_files([f1])
+
+    assert "txt_file" in token_table.columns
+    assert (token_table["txt_file"] == "file1.txt").all()
+
+
+def test_process_files_freq_table_index_names(tmp_path):
+    """freq_table の MultiIndex が設計どおりの names を持つことを確認する"""
+    f1 = tmp_path / "file1.txt"
+    f1.write_text("I eat rice.")
+
+    processor = _build_processor()
+    _, freq_table = processor.process_files([f1])
+
+    assert list(freq_table.index.names) == ["verb", "construction", "verb_construction"]
+
+
+def test_process_files_accepts_str_paths(tmp_path):
+    """str 型のパスを含むリストを渡しても正常に処理されることを確認する"""
+    f1 = tmp_path / "file1.txt"
+    f1.write_text("I eat rice.")
+
+    processor = _build_processor()
+    result = processor.process_files([str(f1)])
+
+    assert isinstance(result, tuple)
+
+
+# ---------------------------------------------------------------------------
+# process_files: エラー系テスト
+# ---------------------------------------------------------------------------
+
+
+def test_process_files_raises_value_error_for_empty_list():
+    """空リストを渡した場合に ValueError が発生することを確認する"""
+    processor = _build_processor()
+    with pytest.raises(ValueError):
+        processor.process_files([])
+
+
+def test_process_files_raises_file_not_found_for_nonexistent_file(tmp_path):
+    """存在しないファイルパスを渡した場合に FileNotFoundError が発生することを確認する"""
+    processor = _build_processor()
+    with pytest.raises(FileNotFoundError):
+        processor.process_files([tmp_path / "nonexistent.txt"])
+
+
+def test_process_files_raises_is_a_directory_error_for_directory_path(tmp_path):
+    """ディレクトリパスを渡した場合に IsADirectoryError が発生することを確認する"""
+    processor = _build_processor()
+    with pytest.raises(IsADirectoryError):
+        processor.process_files([tmp_path])
+
+
+def test_process_files_raises_value_error_for_non_txt_file(tmp_path):
+    """.txt 以外の拡張子のファイルを渡した場合に ValueError が発生することを確認する"""
+    log_file = tmp_path / "file.log"
+    log_file.write_text("I eat rice.")
+
+    processor = _build_processor()
+    with pytest.raises(ValueError):
+        processor.process_files([log_file])
+
+
+def test_process_files_raises_value_error_when_no_verbs_detected(tmp_path):
+    """すべてのモックが空の動詞リストを返す場合に ValueError が発生することを確認する"""
+    f1 = tmp_path / "file1.txt"
+    f1.write_text("I eat rice.")
+
+    document_loader = MagicMock()
+    document_loader.load_document.return_value = ["no verbs here"]
+
+    vsf_constructor = MagicMock()
+    vsf_constructor.construct.return_value = ([], [])
+
+    token_table_builder = MagicMock()
+    token_table_builder.build_verb_construction_token_table.return_value = pd.DataFrame()
+
+    freq_table_maker = MagicMock()
+    freq_table_maker.make_vsf_frequency_table.return_value = pd.DataFrame()
+
+    freq_table_summarizer = MagicMock()
+
+    processor = BasicMultiFileVSFProcessor(
+        document_loader=document_loader,
+        vsf_constructor=vsf_constructor,
+        token_table_builder=token_table_builder,
+        freq_table_maker=freq_table_maker,
+        freq_table_summarizer=freq_table_summarizer,
+    )
+
+    with pytest.raises(ValueError):
+        processor.process_files([f1])
+
+
+# ---------------------------------------------------------------------------
+# process_files: 進捗コールバックテスト
+# ---------------------------------------------------------------------------
+
+
+def test_process_files_callback_called_correct_number_of_times(tmp_path):
+    """2件のファイルを処理したときにコールバックがちょうど2回呼ばれることを確認する"""
+    f1 = tmp_path / "file1.txt"
+    f2 = tmp_path / "file2.txt"
+    f1.write_text("I eat rice.")
+    f2.write_text("She drinks water.")
+
+    processor = _build_processor()
+    callback = MagicMock()
+    processor.process_files([f1, f2], progress_callback=callback)
+
+    assert callback.call_count == 2
+
+
+def test_process_files_callback_called_with_correct_args(tmp_path):
+    """コールバックの引数が (1, 2, filename) と (2, 2, filename) の形式であることを確認する"""
+    f1 = tmp_path / "aaa.txt"
+    f2 = tmp_path / "bbb.txt"
+    f1.write_text("I eat rice.")
+    f2.write_text("She drinks water.")
+
+    processor = _build_processor()
+    callback = MagicMock()
+    processor.process_files([f1, f2], progress_callback=callback)
+
+    calls = callback.call_args_list
+    indices = [c.args[0] for c in calls]
+    totals = [c.args[1] for c in calls]
+    filenames = [c.args[2] for c in calls]
+
+    assert indices == [1, 2]
+    assert all(t == 2 for t in totals)
+    assert filenames == ["aaa.txt", "bbb.txt"]
+
+
+def test_process_files_callback_none_does_not_raise(tmp_path):
+    """progress_callback=None で実行しても正常終了することを確認する"""
+    f1 = tmp_path / "file1.txt"
+    f1.write_text("I eat rice.")
+
+    processor = _build_processor()
+    result = processor.process_files([f1], progress_callback=None)
 
     assert isinstance(result, tuple)
