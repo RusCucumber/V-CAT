@@ -127,9 +127,10 @@ def _(mo):
       in the frequency table. Set to `0` to include all constructions with no filtering.
       Note: this counts *verb+construction* token occurrences across all files, not
       normalized frequency.
-    - **Normalization Unit**: The divisor used when computing normalized (per-unit)
-      frequency. A value of `1,000,000` expresses frequency per million words (pmw),
-      which is the standard in corpus linguistics.
+    - **Normalization Unit**: The multiplier used when computing normalized frequency.
+      Frequency is normalized as `(count / total_verb_construction_tokens) × unit`,
+      so the result is expressed per *N* extracted verb-construction tokens, not per
+      corpus words. A value of `1,000,000` gives a per-million-tokens rate.
     """)
     return
 
