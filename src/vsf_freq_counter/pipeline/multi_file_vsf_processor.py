@@ -89,6 +89,52 @@ class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
     def freq_table_summarizer(self) -> VSFFrequencyTableSummarizer:
         return self._freq_table_summarizer
 
+    def _process_txt_files(
+        self,
+        txt_files: list[Path],
+        progress_callback: Callable[[int, int, str], None] | None,
+        empty_error_msg: str,
+    ) -> tuple[pd.DataFrame, pd.DataFrame]:
+        total_files = len(txt_files)
+        token_dfs: list[pd.DataFrame] = []
+        freq_dfs: list[pd.DataFrame] = []
+
+        for i, txt_path in enumerate(txt_files):
+            doc_list = self._document_loader.load_document(txt_path)
+
+            for doc in doc_list:
+                verb_list, vsf_result_list = self._vsf_constructor.construct(doc)
+
+                # 不変条件: Token ライフタイム保証のため、construct() の直後（同一イテレーション内）で
+                # vsf_result_list から文字列とトークンを抽出し、build_verb_construction_token_table() を呼ぶ。
+                # Token オブジェクトはこのイテレーション外では無効になる可能性がある。
+                vsf_string = [item[0] for item in vsf_result_list]
+                vsf_tokens = [item[1] for item in vsf_result_list]
+
+                token_df = self._token_table_builder.build_verb_construction_token_table(
+                    verb_list, vsf_string, vsf_tokens
+                )
+                token_df["txt_file"] = txt_path.name
+                token_dfs.append(token_df)
+
+                freq_df = self._freq_table_maker.make_vsf_frequency_table(verb_list, vsf_string)
+                freq_dfs.append(freq_df.reset_index())
+
+            if progress_callback is not None:
+                progress_callback(i + 1, total_files, txt_path.name)
+
+        if len(token_dfs) == 0:
+            raise ValueError(empty_error_msg)
+
+        token_table = pd.concat(token_dfs, ignore_index=True)
+
+        if token_table.empty:
+            raise ValueError(empty_error_msg)
+
+        freq_table = self._freq_table_summarizer.summarize_vsf_frequency_table(freq_dfs)
+
+        return token_table, freq_table
+
     def process_folder(
         self,
         folder_path: str | Path,
@@ -125,45 +171,11 @@ class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
         if not txt_files:
             raise FileNotFoundError(f"No .txt files found in: {folder}")
 
-        total_files = len(txt_files)
-        token_dfs: list[pd.DataFrame] = []
-        freq_dfs: list[pd.DataFrame] = []
-
-        for i, txt_path in enumerate(txt_files):
-            doc_list = self._document_loader.load_document(txt_path)
-
-            for doc in doc_list:
-                verb_list, vsf_result_list = self._vsf_constructor.construct(doc)
-
-                # 不変条件: Token ライフタイム保証のため、construct() の直後（同一イテレーション内）で
-                # vsf_result_list から文字列とトークンを抽出し、build_verb_construction_token_table() を呼ぶ。
-                # Token オブジェクトはこのイテレーション外では無効になる可能性がある。
-                vsf_string = [item[0] for item in vsf_result_list]
-                vsf_tokens = [item[1] for item in vsf_result_list]
-
-                token_df = self._token_table_builder.build_verb_construction_token_table(
-                    verb_list, vsf_string, vsf_tokens
-                )
-                token_df["txt_file"] = txt_path.name
-                token_dfs.append(token_df)
-
-                freq_df = self._freq_table_maker.make_vsf_frequency_table(verb_list, vsf_string)
-                freq_dfs.append(freq_df.reset_index())
-
-            if progress_callback is not None:
-                progress_callback(i + 1, total_files, txt_path.name)
-
-        if len(token_dfs) == 0:
-            raise ValueError(f"No verb constructions were detected in any file under: {folder}")
-
-        token_table = pd.concat(token_dfs, ignore_index=True)
-
-        if token_table.empty:
-            raise ValueError(f"No verb constructions were detected in any file under: {folder}")
-
-        freq_table = self._freq_table_summarizer.summarize_vsf_frequency_table(freq_dfs)
-
-        return token_table, freq_table
+        return self._process_txt_files(
+            txt_files,
+            progress_callback,
+            f"No verb constructions were detected in any file under: {folder}",
+        )
 
     def process_files(
         self,
@@ -186,6 +198,8 @@ class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
         Raises:
             ValueError: If file_paths is empty.
             FileNotFoundError: If any path in file_paths does not exist.
+            IsADirectoryError: If any path in file_paths is a directory.
+            ValueError: If any path in file_paths does not have a .txt suffix.
             ValueError: If no verb constructions are detected after processing.
         """
         if not file_paths:
@@ -195,43 +209,13 @@ class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
         for txt_path in txt_files:
             if not txt_path.exists():
                 raise FileNotFoundError(f"File not found: {txt_path}")
+            if not txt_path.is_file():
+                raise IsADirectoryError(f"Not a file: {txt_path}")
+            if txt_path.suffix != ".txt":
+                raise ValueError(f"Not a .txt file: {txt_path}")
 
-        total_files = len(txt_files)
-        token_dfs: list[pd.DataFrame] = []
-        freq_dfs: list[pd.DataFrame] = []
-
-        for i, txt_path in enumerate(txt_files):
-            doc_list = self._document_loader.load_document(txt_path)
-
-            for doc in doc_list:
-                verb_list, vsf_result_list = self._vsf_constructor.construct(doc)
-
-                # 不変条件: Token ライフタイム保証のため、construct() の直後（同一イテレーション内）で
-                # vsf_result_list から文字列とトークンを抽出し、build_verb_construction_token_table() を呼ぶ。
-                # Token オブジェクトはこのイテレーション外では無効になる可能性がある。
-                vsf_string = [item[0] for item in vsf_result_list]
-                vsf_tokens = [item[1] for item in vsf_result_list]
-
-                token_df = self._token_table_builder.build_verb_construction_token_table(
-                    verb_list, vsf_string, vsf_tokens
-                )
-                token_df["txt_file"] = txt_path.name
-                token_dfs.append(token_df)
-
-                freq_df = self._freq_table_maker.make_vsf_frequency_table(verb_list, vsf_string)
-                freq_dfs.append(freq_df.reset_index())
-
-            if progress_callback is not None:
-                progress_callback(i + 1, total_files, txt_path.name)
-
-        if len(token_dfs) == 0:
-            raise ValueError("No verb constructions were detected in any of the provided files")
-
-        token_table = pd.concat(token_dfs, ignore_index=True)
-
-        if token_table.empty:
-            raise ValueError("No verb constructions were detected in any of the provided files")
-
-        freq_table = self._freq_table_summarizer.summarize_vsf_frequency_table(freq_dfs)
-
-        return token_table, freq_table
+        return self._process_txt_files(
+            txt_files,
+            progress_callback,
+            "No verb constructions were detected in any of the provided files",
+        )

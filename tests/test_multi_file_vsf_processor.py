@@ -381,6 +381,23 @@ def test_process_files_raises_file_not_found_for_nonexistent_file(tmp_path):
         processor.process_files([tmp_path / "nonexistent.txt"])
 
 
+def test_process_files_raises_is_a_directory_error_for_directory_path(tmp_path):
+    """ディレクトリパスを渡した場合に IsADirectoryError が発生することを確認する"""
+    processor = _build_processor()
+    with pytest.raises(IsADirectoryError):
+        processor.process_files([tmp_path])
+
+
+def test_process_files_raises_value_error_for_non_txt_file(tmp_path):
+    """.txt 以外の拡張子のファイルを渡した場合に ValueError が発生することを確認する"""
+    log_file = tmp_path / "file.log"
+    log_file.write_text("I eat rice.")
+
+    processor = _build_processor()
+    with pytest.raises(ValueError):
+        processor.process_files([log_file])
+
+
 def test_process_files_raises_value_error_when_no_verbs_detected(tmp_path):
     """すべてのモックが空の動詞リストを返す場合に ValueError が発生することを確認する"""
     f1 = tmp_path / "file1.txt"
