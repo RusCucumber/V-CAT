@@ -123,14 +123,14 @@ def _(mo):
     - **Max Document Length**: Maximum number of characters per processing chunk.
       Each `.txt` file is split into chunks of up to this size by sentence boundaries. 
       Default: 1,000,000 characters.
-    - **Min Frequency**: Minimum raw occurrence count for a VSF construction to appear
+    - **Min Frequency**: Minimum raw occurrence count for a verb construction to appear
       in the frequency table. Set to `0` to include all constructions with no filtering.
-      Note: this counts *verb+construction* token occurrences across all files, not
-      normalized frequency.
+      Note: this counts *verb+construction* token occurrences across all files.
+      Default: 0.
     - **Normalization Unit**: The multiplier used when computing normalized frequency.
       Frequency is normalized as `(count / total_verb_construction_tokens) × unit`,
-      so the result is expressed per *N* extracted verb-construction tokens, not per
-      corpus words. A value of `1,000,000` gives a per-million-tokens rate.
+      and the result is expressed per *N* extracted verb-construction tokens.
+      Default: 1,000,000 units.
     """)
     return
 
