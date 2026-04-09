@@ -3,6 +3,8 @@ import marimo
 __generated_with = "0.22.4"
 app = marimo.App()
 
+# TODO: UI の細かな修正 (E.g., 説明文の位置, コンポーネントのレイアウト etc.)
+
 
 @app.function
 def highlight_sentence(
@@ -86,15 +88,51 @@ def build_concordance_html(token_table_df, selected: str) -> str:
     return "\n".join(parts)
 
 
-# TODO: 将来 markdown で英語の説明文を追加
-# TODO: パラメータの説明も追加する (e.g., min frequency は何の頻度かあいまい)
-
-
 @app.cell
 def base_imports():
     import marimo as mo
 
     return (mo,)
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    # Verb Construction Analyzer
+
+    **Verb Construction Analyzer** extracts and counts `Verb Constructions` from English texts.
+
+    ## Workflow
+
+    1. Configure analysis parameters below.
+    2. Select one or more `.txt` corpus files.
+    3. Click **Run Analysis** to process the files.
+    4. Explore the frequency table and download results.
+    5. Select a verb construction to view concordance lines.
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    ## Analysis Parameters
+
+    Configure the three parameters below before running the analysis.
+
+    - **Max Document Length**: Maximum number of characters per processing chunk.
+      Each `.txt` file is split into chunks of up to this size by sentence boundaries. 
+      Default: 1,000,000 characters.
+    - **Min Frequency**: Minimum raw occurrence count for a verb construction to appear
+      in the frequency table. Set to `0` to include all constructions with no filtering.
+      Note: this counts *verb+construction* token occurrences across all files.
+      Default: 0.
+    - **Normalization Unit**: The multiplier used when computing normalized frequency.
+      Frequency is normalized as `(count / total_verb_construction_tokens) × unit`,
+      and the result is expressed per *N* extracted verb-construction tokens.
+      Default: 1,000,000 units.
+    """)
+    return
 
 
 @app.cell
@@ -169,6 +207,17 @@ def pipeline(mo, max_length_slider, min_frequency_input, normalization_unit_inpu
     _norm_unit = int(normalization_unit_input.value)
     processor = load_pipeline(max_length_slider.value, _min_freq, _norm_unit)
     return (processor,)
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    ## Input Files & Run
+
+    Use the file browser to select one or more `.txt` corpus files, then press **Run Analysis**.
+    You can select files from multiple directories by navigating the browser.
+    """)
+    return
 
 
 @app.cell
@@ -263,6 +312,18 @@ def processing(
 
 
 @app.cell
+def _(mo):
+    mo.md(r"""
+    ## Results
+
+    The frequency table below shows each verb construction and its frequency statistics.
+    You can sort, filter, and explore the table interactively.
+    Use the download buttons to export results as CSV files.
+    """)
+    return
+
+
+@app.cell
 def freq_table_view(freq_table, mo):
     _ft = freq_table()
     mo.stop(_ft is None)
@@ -304,6 +365,17 @@ def token_table_save_button(token_table, mo):
     except Exception as e:
         _btn = mo.callout(mo.md(f"Failed to save: {e}"), kind="danger")
     _btn
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    ## Concordance View
+
+    Select a verb construction from the dropdown to view example sentences from the corpus.
+    Matching verb tokens are highlighted in each sentence.
+    """)
     return
 
 
