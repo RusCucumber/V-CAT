@@ -121,8 +121,8 @@ def _(mo):
     Configure the three parameters below before running the analysis.
 
     - **Max Document Length**: Maximum number of characters per processing chunk.
-      Each `.txt` file is split into chunks of up to this size (by sentence boundaries);
-      no content is truncated or skipped. Default: 1,000,000 characters.
+      Each `.txt` file is split into chunks of up to this size by sentence boundaries. 
+      Default: 1,000,000 characters.
     - **Min Frequency**: Minimum raw occurrence count for a VSF construction to appear
       in the frequency table. Set to `0` to include all constructions with no filtering.
       Note: this counts *verb+construction* token occurrences across all files, not
