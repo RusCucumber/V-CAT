@@ -172,18 +172,13 @@ def pipeline(mo, max_length_slider, min_frequency_input, normalization_unit_inpu
 
 
 @app.cell
-def folder_input(mo):
-    # TODO: UX としてフォルダ選択がやりづらい。
-    # フォルダアイコンをクリックすれば、そのフォルダの選択となる。
-    # しかし、フォルダに入るだけで、フォルダ選択が完了していない事例があった。
-    # また、ユーザとしてもどの .txt ファイルが処理対象になるか、わかる方が望ましいだろう。
-    # そのため、selection_mode="file", multiple=True, filetypes=[".txt"] として、
-    # ユーザが複数の .txt ファイルを選択できるように将来変更を加える。
-    folder_input = mo.ui.file_browser(
-        selection_mode="directory",
-        multiple=False,
+def file_input(mo):
+    file_input = mo.ui.file_browser(
+        selection_mode="file",
+        multiple=True,
+        filetypes=[".txt"],
     )
-    return (folder_input,)
+    return (file_input,)
 
 
 @app.cell
@@ -193,8 +188,8 @@ def process_button(mo):
 
 
 @app.cell
-def input_layout(folder_input, max_length_slider, min_frequency_input, mo, normalization_unit_input, process_button):
-    mo.vstack([folder_input, max_length_slider, min_frequency_input, normalization_unit_input, process_button])
+def input_layout(file_input, max_length_slider, min_frequency_input, mo, normalization_unit_input, process_button):
+    mo.vstack([file_input, max_length_slider, min_frequency_input, normalization_unit_input, process_button])
     return
 
 
@@ -216,7 +211,7 @@ def results_state(mo):
 @app.cell
 def processing(
     current_thread,
-    folder_input,
+    file_input,
     mo,
     process_button,
     processor,
@@ -224,8 +219,6 @@ def processing(
     set_freq_table,
     set_token_table,
 ):
-    from pathlib import Path
-
     mo.stop(not process_button.value)
 
     # 前回スレッドが存在する場合はキャンセル
@@ -233,15 +226,15 @@ def processing(
     if thread_obj is not None:
         thread_obj._exit_event.set()
 
-    folder_path = folder_input.path(0)
-    if folder_path is None:
-        mo.output.replace(mo.callout(mo.md("Select a folder"), kind="warn"))
+    file_paths = [file_input.path(i) for i in range(len(file_input.value))]
+    if not file_paths:
+        mo.output.replace(mo.callout(mo.md("Select one or more .txt files"), kind="warn"))
         mo.stop(True)
 
     def run_processing():
         set_token_table(None)
         set_freq_table(None)
-        total = len(list(Path(folder_path).glob("*.txt")))
+        total = len(file_paths)
         try:
             with mo.status.progress_bar(total=total) as bar:
 
@@ -250,7 +243,7 @@ def processing(
                         raise InterruptedError
                     bar.update(increment=1, title=filename)
 
-                result_token_table, result_freq_table = processor.process_folder(folder_path, progress_callback)
+                result_token_table, result_freq_table = processor.process_files(file_paths, progress_callback)
 
             if not thread.should_exit:
                 set_token_table(result_token_table)
@@ -258,7 +251,7 @@ def processing(
 
         except InterruptedError:
             pass
-        except (FileNotFoundError, NotADirectoryError, ValueError) as e:
+        except (FileNotFoundError, ValueError) as e:
             set_token_table(None)
             set_freq_table(None)
             mo.output.replace(mo.callout(mo.md(str(e)), kind="danger"))
