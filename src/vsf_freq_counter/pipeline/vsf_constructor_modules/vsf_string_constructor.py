@@ -609,7 +609,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         """
         - input: vsf_string (str) ... VSF string to substitute
         - output: str
-        Substitutes "comp" in the given VSF string for "xcomp", "ccomp", "ncomp" and returns the result.
+        Substitutes "comp" for "xcomp", "ccomp", "ncomp" in the given VSF string and returns the result.
         """
 
         substituted_vsf_string = vsf_string
