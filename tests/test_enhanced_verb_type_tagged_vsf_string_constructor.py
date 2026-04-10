@@ -86,3 +86,51 @@ def test_is_finite_clause(nlp, vsf_string_constructor):
     non_finite_clause_token = doc[1]
     non_finite_clause_token.dep_ = "advcl"
     assert not vsf_string_constructor.is_finite_clause(non_finite_clause_token)
+
+
+def test_classify_verb_form(nlp, vsf_string_constructor):
+    doc = Doc(vocab=nlp.vocab, words=["TEST", "TEST"], spaces=[True, False])
+
+    doc[0].head = doc[1]
+
+    # to-inf
+    doc[0].tag_ = "TO"
+
+    verb_token = doc[1]
+    verb_token.tag_ = "VB"
+
+    assert vsf_string_constructor.classify_verb_form(verb_token) == "to-inf"
+
+    doc[0].tag_ = ""
+
+    # bare infinitive
+    verb_token.tag_ = "VB"
+    assert vsf_string_constructor.classify_verb_form(verb_token) == "bare-inf"
+
+    # finite clause
+    verb_tags = ["VBD", "VBG", "VBN", "VBP", "VBZ"]
+    sub_like_deps = ["nsubj", "nsubj:pass", "nsubj:outer", "csubj", "csubj:pass", "csubj:outer", "expl"]
+    verb_token.dep_ = "ccomp"
+
+    for tag in verb_tags:
+        verb_token.tag_ = tag
+        for dep in sub_like_deps:
+            doc[0].dep_ = dep
+            assert vsf_string_constructor.classify_verb_form(verb_token) == "that"
+
+    doc[0].dep_ = ""
+    doc[1].dep_ = ""
+
+    # gerund
+    verb_token.tag_ = "VBG"
+    assert vsf_string_constructor.classify_verb_form(verb_token) == "-ing"
+
+    # past participle
+    verb_token.tag_ = "VBN"
+    assert vsf_string_constructor.classify_verb_form(verb_token) == "-ed"
+
+    # other verbs
+    other_verb_tags = ["VBD", "VBP", "VBZ"]
+    for tag in other_verb_tags:
+        verb_token.tag_ = tag
+        assert vsf_string_constructor.classify_verb_form(verb_token) == ""
