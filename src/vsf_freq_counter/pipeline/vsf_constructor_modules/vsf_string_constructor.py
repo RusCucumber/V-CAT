@@ -702,16 +702,23 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
                 continue
 
             # 名詞の xcomp, ccomp の処理
-            # (e.g., "I think that he is a teacher." の "teacher")
-            # (e.g., "I want to be a teacher." の "teacher")
-            if self.is_dep_ncomp(token):
+            # (e.g., "I consider him a teacher." の "teacher") → comp
+            # (e.g., "I think that he is a teacher." の "teacher") → comp[that]
+            # (e.g., "I want to be a teacher." の "teacher") → comp[to-inf]
+            # (e.g., "I enjoy being a teacher." の "teacher") → comp[-ing])
+            # (e.g., "I found the car been a teacher." の "teacher") → comp[-ed])
+            if self.is_dep_ncomp(token):  # TODO: is_complement_nominal に変更
                 vsf_label_list.append("ncomp")
                 vsf_tag_list.append("")
                 vsf_token_list.append(token)
                 continue
 
-            # TODO: 形容詞の xcomp, ccomp の処理
-            # (e.g., "I consider him smart." の "smart"; "I think that he is smart." の "smart")
+            # TODO: 形容詞の xcomp, ccomp の処理 (is_complement_adjective などの関数を追加する必要あり)
+            # (e.g., "I consider him smart." の "smart") → comp
+            # (e.g., "I think that he is smart." の "smart") → comp[that]
+            # (e.g., "I want to be smart." の "smart") → comp[to-inf]
+            # (e.g., "I enjoy being smart." の "smart") → comp[-ing])
+            # (e.g., "I found the car been expensive." の "expensive") → comp[-ed])
 
             # 動詞の xcomp, ccomp の処理
             if self.is_complement_verb(token):
