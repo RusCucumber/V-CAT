@@ -147,3 +147,27 @@ def test_classify_verb_form(nlp, vsf_string_constructor):
     for tag in other_verb_tags:
         verb_token.tag_ = tag
         assert vsf_string_constructor.classify_verb_form(verb_token) == ""
+
+
+def test_extract_preposition(nlp, vsf_string_constructor):
+    doc = Doc(vocab=nlp.vocab, words=["PREP", "TEST"], spaces=[True, False])
+
+    # 前置詞が存在する場合
+    head_token = doc[1]
+
+    prep_token = doc[0]
+    prep_token.dep_ = "case"
+    prep_token.head = head_token
+
+    assert vsf_string_constructor.extract_preposition(head_token) == "PREP"
+
+    doc = Doc(vocab=nlp.vocab, words=["NON_PREP", "TEST"], spaces=[True, False])
+
+    # 前置詞が存在しない場合
+    head_token = doc[1]
+
+    non_prep_token = doc[0]
+    non_prep_token.dep_ = "nsubj"
+    non_prep_token.head = head_token
+
+    assert vsf_string_constructor.extract_preposition(head_token) == ""

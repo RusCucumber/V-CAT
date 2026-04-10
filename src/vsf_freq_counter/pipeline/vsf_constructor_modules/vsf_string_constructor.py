@@ -589,6 +589,22 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         return ""
 
+    # 入力 token と係り受け関係にある前置詞を抽出
+    def extract_preposition(self, token: Token) -> str:
+        """
+        - input: token (Token) ... token to check
+        - output: str
+        Returns the preposition that has a case dependency relation with the given token.
+        If there are multiple prepositions, returns the most left one.
+        If there is no such preposition, returns an empty string.
+        """
+
+        for child in token.children:
+            if child.dep_ == "case":
+                return child.text
+
+        return ""
+
     def construct_vsf_string(
         self, verb: Token, verb_dependent_token_list: list[Token]
     ) -> tuple[str, list[Token]] | tuple[None, None]:
