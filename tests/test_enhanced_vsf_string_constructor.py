@@ -27,3 +27,16 @@ def test_is_dep_conj(nlp, vsf_string_constructor):
 
     assert vsf_string_constructor.is_dep_conj(conj_token)
     assert not vsf_string_constructor.is_dep_conj(non_conj_token)
+
+
+def test_is_dep_compound_prt(nlp, vsf_string_constructor):
+    doc = Doc(vocab=nlp.vocab, words=["TEST", "TEST"], spaces=[True, False])
+
+    compound_prt_token = doc[0]
+    compound_prt_token.dep_ = "compound:prt"
+
+    non_compound_prt_token = doc[1]
+    non_compound_prt_token.dep_ = "ROOT"
+
+    assert vsf_string_constructor.is_dep_compound_prt(compound_prt_token)
+    assert not vsf_string_constructor.is_dep_compound_prt(non_compound_prt_token)
