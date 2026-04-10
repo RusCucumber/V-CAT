@@ -189,3 +189,45 @@ def test_extract_preposition(nlp, vsf_string_constructor):
     non_prep_token.head = head_token
 
     assert vsf_string_constructor.extract_preposition(head_token) == ""
+
+
+def test_substitute_comp(vsf_string_constructor):
+    # case 1: vsf_string に xcomp のみが含まれる場合
+    vsf_string = "v-xcomp"
+    substituted_string = vsf_string_constructor.substitute_comp(vsf_string)
+    assert substituted_string == "v-comp"
+
+    # case 2: vsf_string に ccomp のみが含まれる場合
+    vsf_string = "v-ccomp"
+    substituted_string = vsf_string_constructor.substitute_comp(vsf_string)
+    assert substituted_string == "v-comp"
+
+    # case 3: vsf_string に ncomp が含まれる場合
+    vsf_string = "v-ncomp"
+    substituted_string = vsf_string_constructor.substitute_comp(vsf_string)
+    assert substituted_string == "v-comp"
+
+    # case 4: vsf_string に xcomp と ccomp の両方が含まれる場合
+    vsf_string = "v-xcomp-ccomp"
+    substituted_string = vsf_string_constructor.substitute_comp(vsf_string)
+    assert substituted_string == "v-comp-comp"
+
+    # case 5: vsf_string に xcomp と ncomp の両方が含まれる場合
+    vsf_string = "v-xcomp-ncomp"
+    substituted_string = vsf_string_constructor.substitute_comp(vsf_string)
+    assert substituted_string == "v-comp-comp"
+
+    # case 6: vsf_string に ccomp と ncomp の両方が含まれる場合
+    vsf_string = "v-ccomp-ncomp"
+    substituted_string = vsf_string_constructor.substitute_comp(vsf_string)
+    assert substituted_string == "v-comp-comp"
+
+    # case 7: vsf_string に xcomp、ccomp、ncomp のすべてが含まれる場合
+    vsf_string = "v-xcomp-ccomp-ncomp"
+    substituted_string = vsf_string_constructor.substitute_comp(vsf_string)
+    assert substituted_string == "v-comp-comp-comp"
+
+    # case 8: vsf_string に xcomp、ccomp、ncomp のいずれも含まれない場合
+    vsf_string = "v-advcl"
+    substituted_string = vsf_string_constructor.substitute_comp(vsf_string)
+    assert substituted_string == "v-advcl"
