@@ -55,3 +55,34 @@ def test_is_adverbial(nlp, vsf_string_constructor):
     non_adv_token = doc[1]
     non_adv_token.dep_ = "ROOT"
     assert not vsf_string_constructor.is_adverbial(non_adv_token)
+
+
+def test_is_finite_clause(nlp, vsf_string_constructor):
+    doc = Doc(vocab=nlp.vocab, words=["TEST", "TEST"], spaces=[True, False])
+
+    # 正常系
+
+    sub_like_deps = ["nsubj", "nsubj:pass", "nsubj:outer", "csubj", "csubj:pass", "csubj:outer", "expl"]
+    sub_like_token = doc[0]
+    sub_like_token.head = doc[1]
+
+    finite_clause_token = doc[1]
+    finite_clause_token.dep_ = "ccomp"
+
+    for dep in sub_like_deps:
+        sub_like_token.dep_ = dep
+        assert vsf_string_constructor.is_finite_clause(finite_clause_token)
+
+    # 異常系
+
+    non_sub_like_deps = ["ROOT", "advcl", "advmod"]
+    non_sub_like_token = doc[0]
+    non_sub_like_token.head = doc[1]
+
+    for dep in non_sub_like_deps:
+        non_sub_like_token.dep_ = dep
+        assert not vsf_string_constructor.is_finite_clause(finite_clause_token)
+
+    non_finite_clause_token = doc[1]
+    non_finite_clause_token.dep_ = "advcl"
+    assert not vsf_string_constructor.is_finite_clause(non_finite_clause_token)
