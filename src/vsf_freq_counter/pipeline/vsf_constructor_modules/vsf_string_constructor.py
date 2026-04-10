@@ -675,6 +675,13 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
                 vsf_token_list.append(token)
                 continue
 
+            # obl の処理
+            if self.is_dep_obl(token):
+                # TODO: 前置詞を抽出し、tag_list へ保存する処理を後で追加
+                vsf_label_list.append("obl")
+                vsf_token_list.append(token)
+                continue
+
             # 「vsf構築対象の動詞」の隣接トークンへの処理
             if self.is_auxiliary_token(token):
                 continue
