@@ -678,6 +678,8 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
             # 「vsf構築対象の動詞」の隣接トークンへの処理
             if self.is_auxiliary_token(token):
                 continue
+            if self.is_dep_conj(token):
+                continue
             if self.is_adverbial(token):
                 continue
             if self.is_dep_ncomp(token):

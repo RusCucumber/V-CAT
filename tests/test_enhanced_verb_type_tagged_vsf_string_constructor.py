@@ -2,6 +2,9 @@ import pytest
 import spacy
 from spacy.tokens import Doc
 
+from vsf_freq_counter.pipeline.vsf_constructor_modules.verb_dependent_token_identifier import (
+    RightwardVerbDependentTokenIdentifier,
+)
 from vsf_freq_counter.pipeline.vsf_constructor_modules.vsf_string_constructor import VerbTypeTaggedVSFStringConstuctor
 
 
@@ -14,6 +17,11 @@ def nlp():
 @pytest.fixture(scope="module")
 def vsf_string_constructor():
     return VerbTypeTaggedVSFStringConstuctor()
+
+
+@pytest.fixture(scope="module")
+def verb_dependent_token_identifier():
+    return RightwardVerbDependentTokenIdentifier()
 
 
 def test_is_dep_conj(nlp, vsf_string_constructor):
@@ -262,3 +270,13 @@ def test_get_vsf_string(vsf_string_constructor):
     vsf_tags = ["tag0", "tag1", "tag2", "tag3", "tag4"]
     vsf_string = vsf_string_constructor.get_vsf_string(vsf_label, vsf_tags)
     assert vsf_string == "v[tag0]-comp[tag1]-comp[tag2]-comp[tag3]-advcl[tag4]"
+
+
+def test_integration_of_vsf_string_construction(nlp, vsf_string_constructor, verb_dependent_token_identifier):
+    # case 1: conj が出力に含まれないことを確認
+    doc = nlp("I eat and sleep.")
+    verb_token = doc[1]  # "eat"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "conj" not in vsf_string
+    assert vsf_string == "v"
