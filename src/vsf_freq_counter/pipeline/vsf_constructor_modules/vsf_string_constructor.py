@@ -677,8 +677,14 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
                 vsf_token_list.append(token)
                 continue
 
-            # obl の処理
-            if self.is_dep_obl(token):
+            # 「vsf構築対象の動詞」の隣接トークンへの処理
+
+            if self.is_auxiliary_token(token):  # 助動詞を除外
+                continue
+            if self.is_dep_conj(token):  # 等位接続詞を除外
+                continue
+
+            if self.is_dep_obl(token):  # obl の処理
                 prep_tag = self.extract_preposition(token)
 
                 vsf_label_list.append("obl")
@@ -686,31 +692,39 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
                 vsf_token_list.append(token)
                 continue
 
-            # compound:prt の処理
-            if self.is_dep_compound_prt(token):
+            if self.is_adverbial(token):  # 副詞節を除外 (obl は例外)
+                continue
+
+            if self.is_dep_compound_prt(token):  # compound:prt の処理
                 vsf_label_list.append("compound:prt")
                 vsf_tag_list.append(token.text)
                 vsf_token_list.append(token)
                 continue
 
-            # 「vsf構築対象の動詞」の隣接トークンへの処理
-            if self.is_auxiliary_token(token):
-                continue
-            if self.is_dep_conj(token):
-                continue
-            if self.is_adverbial(token):
-                continue
+            # 名詞の xcomp, ccomp の処理
+            # (e.g., "I think that he is a teacher." の "teacher")
+            # (e.g., "I want to be a teacher." の "teacher")
             if self.is_dep_ncomp(token):
                 vsf_label_list.append("ncomp")
                 vsf_tag_list.append("")
                 vsf_token_list.append(token)
                 continue
 
-            vsf_label_list.append(token.dep_)
-            vsf_tag_list.append("")  # TODO: あとで補語動詞のタグを入れる
-            vsf_token_list.append(token)
+            # TODO: 形容詞の xcomp, ccomp の処理
+            # (e.g., "I consider him smart." の "smart"; "I think that he is smart." の "smart")
+
+            # 動詞の xcomp, ccomp の処理
             if self.is_complement_verb(token):
                 complement_verb_tag = self.classify_verb_form(token)
+                vsf_label_list.append("comp")
+                vsf_tag_list.append(complement_verb_tag)
+                vsf_token_list.append(token)
+                continue
+
+            # その他のトークンの処理
+            vsf_label_list.append(token.dep_)
+            vsf_tag_list.append("")
+            vsf_token_list.append(token)
 
         vsf_string = self.get_vsf_string(vsf_label_list, vsf_tag_list)
 
