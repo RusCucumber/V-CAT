@@ -557,7 +557,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
     def classify_verb_form(self, verb: Token) -> str:
         """
         - input: verb (Token) ... verb token
-        - output: "to-inf", "-ing", "-ed", ""
+        - output: "to-inf", "bare-inf", "that", "-ing", "-ed", ""
         Classifies the verb inflection as to-infinitive, gerund, past participle, or other.
         """
         if self.is_to_infinitive(verb):
