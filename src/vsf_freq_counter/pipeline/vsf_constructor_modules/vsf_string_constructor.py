@@ -620,6 +620,32 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         return substituted_vsf_string
 
+    def get_vsf_string(self, vsf_label_list: list[str], tag_list: list[str]) -> str:
+        """
+        - input:
+            vsf_label_list (list[str]) ... list of VSF labels
+            tag_list (list[str]) ... list of tags
+        - output: str
+        Constructs the VSF string by combining the given vsf_label_list and tag_list.
+        Specifically, the following steps are performed:
+        1. For each index i,
+            a. if tag_list[i] is not an empty string, combine vsf_label_list[i] and tag_list[i] as "label[tag]".
+            b. If tag_list[i] is an empty string, use vsf_label_list[i] as is.
+        2. Join the resulting list of strings with hyphens.
+        3. Substitute "comp" for "xcomp", "ccomp", "ncomp" in the resulting string.
+        """
+
+        validate_all_lengths_same(vsf_label_list, tag_list)
+        vsf_string_list = []
+        for vsf_label, tag in zip(vsf_label_list, tag_list):
+            if tag != "":
+                vsf_string_list.append(f"{vsf_label}[{tag}]")
+            else:
+                vsf_string_list.append(vsf_label)
+        vsf_string = "-".join(vsf_string_list)
+        vsf_string = self.substitute_comp(vsf_string)
+        return vsf_string
+
     def construct_vsf_string(
         self, verb: Token, verb_dependent_token_list: list[Token]
     ) -> tuple[str, list[Token]] | tuple[None, None]:
