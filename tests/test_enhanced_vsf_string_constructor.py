@@ -40,3 +40,18 @@ def test_is_dep_compound_prt(nlp, vsf_string_constructor):
 
     assert vsf_string_constructor.is_dep_compound_prt(compound_prt_token)
     assert not vsf_string_constructor.is_dep_compound_prt(non_compound_prt_token)
+
+
+def test_is_adverbial(nlp, vsf_string_constructor):
+    doc = Doc(vocab=nlp.vocab, words=["TEST", "TEST"], spaces=[True, False])
+
+    adv_token = doc[0]
+
+    adv_deps = ["advcl", "advcl:relcl", "advmod", "obl", "obl:agent", "obl:tmod"]
+    for dep in adv_deps:
+        adv_token.dep_ = dep
+        assert vsf_string_constructor.is_adverbial(adv_token)
+
+    non_adv_token = doc[1]
+    non_adv_token.dep_ = "ROOT"
+    assert not vsf_string_constructor.is_adverbial(non_adv_token)
