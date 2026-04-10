@@ -563,14 +563,17 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         if self.is_to_infinitive(verb):
             return "to-inf"
 
+        if self.is_bare_infinitive(verb):
+            return "bare-inf"
+
+        if self.is_finite_clause(verb):
+            return "that"
+
         if self.is_gerund(verb):
             return "-ing"
 
         if self.is_past_participle(verb):
             return "-ed"
-
-        if self.is_bare_infinitive(verb):
-            return "bare-inf"
 
         return ""
 
