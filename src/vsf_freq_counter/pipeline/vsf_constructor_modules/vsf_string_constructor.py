@@ -419,6 +419,18 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
 
+    def is_dep_obl(self, token: Token) -> bool:
+        """
+        - input: token (Token) ... token to check
+        - output: bool
+        Returns True if the dependency label of the given token is obl.
+        """
+
+        target_dep = ["obl"]
+        target_pos = [token.tag_]
+
+        return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
+
     # ncomp の判定
     def is_dep_ncomp(self, token: Token) -> bool:
         """

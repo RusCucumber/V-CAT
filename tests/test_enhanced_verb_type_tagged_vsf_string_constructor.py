@@ -57,6 +57,19 @@ def test_is_adverbial(nlp, vsf_string_constructor):
     assert not vsf_string_constructor.is_adverbial(non_adv_token)
 
 
+def test_is_dep_obl(nlp, vsf_string_constructor):
+    doc = Doc(vocab=nlp.vocab, words=["TEST", "TEST"], spaces=[True, False])
+
+    obl_token = doc[0]
+    obl_token.dep_ = "obl"
+
+    non_obl_token = doc[1]
+    non_obl_token.dep_ = "ROOT"
+
+    assert vsf_string_constructor.is_dep_obl(obl_token)
+    assert not vsf_string_constructor.is_dep_obl(non_obl_token)
+
+
 def test_is_finite_clause(nlp, vsf_string_constructor):
     doc = Doc(vocab=nlp.vocab, words=["TEST", "TEST"], spaces=[True, False])
 
