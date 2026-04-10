@@ -464,6 +464,19 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
 
+    # conj の判定
+    def is_dep_conj(self, token: Token) -> bool:
+        """
+        - input: token (Token) ... token to check
+        - output: bool
+        Returns True if the dependency label of the given token is conj.
+        """
+
+        target_dep = ["conj"]
+        target_pos = [token.tag_]
+
+        return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
+
     # 補語が動詞かの判定
     def is_complement_verb(self, token: Token) -> bool:
         """
