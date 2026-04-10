@@ -527,6 +527,32 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         return False
 
+    def is_finite_clause(self, verb: Token) -> bool:
+        """
+        - input: verb (Token) ... verb token
+        - output: bool
+        Returns True if the verb is a finite clause.
+        Specifically, the following conditions are checked:
+        1. The dependency label of the given verb is ccomp.
+        2. The given verb has a dependent token whose dependency label is:
+            - nsubj,
+            - nsubj:pass,
+            - nsubj:outer,
+            - csubj,
+            - csubj:pass,
+            - csubj:outer,
+            - or expl.
+        """
+
+        if verb.dep_ != "ccomp":
+            return False
+
+        for child in verb.children:
+            if child.dep_ in ["nsubj", "nsubj:pass", "nsubj:outer", "csubj", "csubj:pass", "csubj:outer", "expl"]:
+                return True
+
+        return False
+
     # 動詞の活用判定
     def classify_verb_form(self, verb: Token) -> str:
         """
