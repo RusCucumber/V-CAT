@@ -405,50 +405,19 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         """
         - input: token (Token) ... token to check
         - output: bool
-        Determines whether the following 2 conditions are satisfied:
-        1. The token has an adverbial dependency relation with a verb.
-        2. The token's head has a dependency relation equivalent to a subject (i.e., a closed adverbial clause).
-
-        Adverbial dependency relations considered:
-        - advcl (adverbial clause)
-        - advcl:relcl
-            (
-                adverbial clause by relative pronoun;
-                advcl:relcl(explain, idea) in "I tried to explain myself, which was a bad idea"
-            ).
-        - advmod (adverb)
-        - obl (adverbial noun; obl(arrive, Friday) in "I will arrive there on Friday")
-        - obl:agent (agent in passive constructions)
-        - obl:tmod (adverbial noun of time)
-
-        Subject-like dependency relations (checked only when the dependency is advcl):
-        - nsubj
-        - nsubj:pass
-        - nsubj:outer
-        - csubj
-        - csubj:pass
-        - csubj:outer
-        - expl
+        Returns True if the dependency label of the given token is adverbial.
+        See the target dependency labels below for details.
+            - advcl
+            - advcl:relcl
+            - advmod
+            - obl
+            - obl:agent
+            - obl:tmod
         """
         target_dep = ["advcl", "advcl:relcl", "advmod", "obl", "obl:agent", "obl:tmod"]
         target_pos = [token.tag_]
 
-        # token が動詞と副詞的な依存関係を持つか判定
-        ## 動詞と副詞的な依存関係を持たない場合，False を返す
-        if not self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos):
-            return False
-
-        # token の head が主語またはそれと同等の関係性を持つか判定
-        ## token の依存関係が advcl でない場合，True を返す
-        if token.dep_ != "advcl":
-            return True
-
-        target_subj_like_dep = ["nsubj", "nsubj:pass", "nsubj:outer", "csubj", "csubj:pass", "csubj:outer", "expl"]
-        for child_token in token.children:
-            if child_token.dep_ in target_subj_like_dep:
-                return True
-
-        return False
+        return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
 
     # ncomp の判定
     def is_dep_ncomp(self, token: Token) -> bool:
