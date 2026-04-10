@@ -150,9 +150,9 @@ def test_classify_verb_form(nlp, vsf_string_constructor):
 
 
 def test_extract_preposition(nlp, vsf_string_constructor):
+    # 前置詞が存在する場合
     doc = Doc(vocab=nlp.vocab, words=["PREP", "TEST"], spaces=[True, False])
 
-    # 前置詞が存在する場合
     head_token = doc[1]
 
     prep_token = doc[0]
@@ -161,9 +161,27 @@ def test_extract_preposition(nlp, vsf_string_constructor):
 
     assert vsf_string_constructor.extract_preposition(head_token) == "PREP"
 
-    doc = Doc(vocab=nlp.vocab, words=["NON_PREP", "TEST"], spaces=[True, False])
+    # 前置詞が複数存在する場合
+    doc = Doc(vocab=nlp.vocab, words=["PREP1", "PREP2", "TEST"], spaces=[True, True, False])
+
+    head_token = doc[2]
+
+    prep_token1 = doc[0]
+    prep_token1.dep_ = "case"
+    prep_token1.head = head_token
+
+    prep_token2 = doc[1]
+    prep_token2.dep_ = "case"
+    prep_token2.head = head_token
+
+    extracted_prep = vsf_string_constructor.extract_preposition(head_token)
+
+    assert extracted_prep == "PREP1"
+    assert extracted_prep != "PREP2"
 
     # 前置詞が存在しない場合
+    doc = Doc(vocab=nlp.vocab, words=["NON_PREP", "TEST"], spaces=[True, False])
+
     head_token = doc[1]
 
     non_prep_token = doc[0]
