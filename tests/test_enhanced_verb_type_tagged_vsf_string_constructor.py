@@ -231,3 +231,34 @@ def test_substitute_comp(vsf_string_constructor):
     vsf_string = "v-advcl"
     substituted_string = vsf_string_constructor.substitute_comp(vsf_string)
     assert substituted_string == "v-advcl"
+
+
+def test_get_vsf_string(vsf_string_constructor):
+    # get_vsf_string は以下の引数を受け取り、以下の処理をする
+    # 引数:
+    #   - vsf_label (list[str]): VSFのラベルのリスト
+    #   - vsf_tags (list[str]): VSFの補助タグのリスト
+    # 処理:
+    #   1. vsf_tags[i] が空文字かどうかを確認する
+    #   2. 空文字でない場合、vsf_label[i] と vsf_tags[i] を組み合わせる ("label[tag]")
+    #   3. 空文字の場合、vsf_label[i] をそのまま使用する
+    #   4. 結果をハイフンで結合
+    #   5. xcomp, ccomp, ncomp を comp に置換する
+    #   6. 最終的な文字列を返す
+
+    vsf_label = ["v", "xcomp", "ccomp", "ncomp", "advcl"]
+
+    # case 1: vsf_tags がすべて空文字の場合
+    vsf_tags = ["", "", "", "", ""]
+    vsf_string = vsf_string_constructor.get_vsf_string(vsf_label, vsf_tags)
+    assert vsf_string == "v-comp-comp-comp-advcl"
+
+    # case 2: vsf_tags の一部が空文字でない場合
+    vsf_tags = ["", "tag1", "", "tag2", ""]
+    vsf_string = vsf_string_constructor.get_vsf_string(vsf_label, vsf_tags)
+    assert vsf_string == "v-comp[tag1]-comp-comp[tag2]-advcl"
+
+    # case 3: vsf_tags がすべて空文字でない場合
+    vsf_tags = ["tag0", "tag1", "tag2", "tag3", "tag4"]
+    vsf_string = vsf_string_constructor.get_vsf_string(vsf_label, vsf_tags)
+    assert vsf_string == "v[tag0]-comp[tag1]-comp[tag2]-comp[tag3]-advcl[tag4]"
