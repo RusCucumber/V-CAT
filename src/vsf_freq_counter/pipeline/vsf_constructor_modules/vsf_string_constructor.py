@@ -605,6 +605,21 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         return ""
 
+    def substitute_comp(self, vsf_string: str) -> str:
+        """
+        - input: vsf_string (str) ... VSF string to substitute
+        - output: str
+        Substitutes "comp" in the given VSF string for "xcomp", "ccomp", "ncomp" and returns the result.
+        """
+
+        substituted_vsf_string = vsf_string
+
+        comp_labels = ["xcomp", "ccomp", "ncomp"]
+        for comp_label in comp_labels:
+            substituted_vsf_string = substituted_vsf_string.replace(comp_label, "comp")
+
+        return substituted_vsf_string
+
     def construct_vsf_string(
         self, verb: Token, verb_dependent_token_list: list[Token]
     ) -> tuple[str, list[Token]] | tuple[None, None]:
