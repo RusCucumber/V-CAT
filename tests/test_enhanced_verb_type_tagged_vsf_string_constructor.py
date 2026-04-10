@@ -147,3 +147,45 @@ def test_classify_verb_form(nlp, vsf_string_constructor):
     for tag in other_verb_tags:
         verb_token.tag_ = tag
         assert vsf_string_constructor.classify_verb_form(verb_token) == ""
+
+
+def test_extract_preposition(nlp, vsf_string_constructor):
+    # 前置詞が存在する場合
+    doc = Doc(vocab=nlp.vocab, words=["PREP", "TEST"], spaces=[True, False])
+
+    head_token = doc[1]
+
+    prep_token = doc[0]
+    prep_token.dep_ = "case"
+    prep_token.head = head_token
+
+    assert vsf_string_constructor.extract_preposition(head_token) == "PREP"
+
+    # 前置詞が複数存在する場合
+    doc = Doc(vocab=nlp.vocab, words=["PREP1", "PREP2", "TEST"], spaces=[True, True, False])
+
+    head_token = doc[2]
+
+    prep_token1 = doc[0]
+    prep_token1.dep_ = "case"
+    prep_token1.head = head_token
+
+    prep_token2 = doc[1]
+    prep_token2.dep_ = "case"
+    prep_token2.head = head_token
+
+    extracted_prep = vsf_string_constructor.extract_preposition(head_token)
+
+    assert extracted_prep == "PREP1"
+    assert extracted_prep != "PREP2"
+
+    # 前置詞が存在しない場合
+    doc = Doc(vocab=nlp.vocab, words=["NON_PREP", "TEST"], spaces=[True, False])
+
+    head_token = doc[1]
+
+    non_prep_token = doc[0]
+    non_prep_token.dep_ = "nsubj"
+    non_prep_token.head = head_token
+
+    assert vsf_string_constructor.extract_preposition(head_token) == ""
