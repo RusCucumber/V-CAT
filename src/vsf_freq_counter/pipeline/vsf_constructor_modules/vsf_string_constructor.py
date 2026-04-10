@@ -665,6 +665,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
             return (None, None)
 
         vsf_label_list = []
+        vsf_tag_list = []
         vsf_token_list: list[Token] = []
         complement_verb_tag = ""
         for token in verb_dependent_token_list:
@@ -672,13 +673,23 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
             if token == verb:
                 vsf_label = self.classify_verb_or_copula(verb)
                 vsf_label_list.append(vsf_label)
+                vsf_tag_list.append("")
                 vsf_token_list.append(token)
                 continue
 
             # obl の処理
             if self.is_dep_obl(token):
-                # TODO: 前置詞を抽出し、tag_list へ保存する処理を後で追加
+                prep_tag = self.extract_preposition(token)
+
                 vsf_label_list.append("obl")
+                vsf_tag_list.append(prep_tag)
+                vsf_token_list.append(token)
+                continue
+
+            # compound:prt の処理
+            if self.is_dep_compound_prt(token):
+                vsf_label_list.append("compound:prt")
+                vsf_tag_list.append(token.text)
                 vsf_token_list.append(token)
                 continue
 
@@ -691,17 +702,17 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
                 continue
             if self.is_dep_ncomp(token):
                 vsf_label_list.append("ncomp")
+                vsf_tag_list.append("")
                 vsf_token_list.append(token)
                 continue
 
             vsf_label_list.append(token.dep_)
+            vsf_tag_list.append("")  # TODO: あとで補語動詞のタグを入れる
             vsf_token_list.append(token)
             if self.is_complement_verb(token):
                 complement_verb_tag = self.classify_verb_form(token)
 
-        vsf_string = "-".join(vsf_label_list)
-        if complement_verb_tag != "":
-            vsf_string += f"[{complement_verb_tag}]"
+        vsf_string = self.get_vsf_string(vsf_label_list, vsf_tag_list)
 
         return (vsf_string, vsf_token_list)
 

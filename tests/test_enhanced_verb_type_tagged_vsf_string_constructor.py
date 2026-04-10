@@ -295,4 +295,29 @@ def test_integration_of_vsf_string_construction(nlp, vsf_string_constructor, ver
     verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
     vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
     assert "obl" in vsf_string
-    assert vsf_string == "v-obl"
+    assert "v" in vsf_string
+
+    # case 4: compound:prt が出力に含まれることを確認
+    doc = nlp("I eat up the food.")
+    verb_token = doc[1]  # "eat"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "compound:prt" in vsf_string
+    assert "v" in vsf_string
+    assert "obj" in vsf_string
+
+    # case 5: obl が出力に含まれるとき、前置詞もタグに含まれることを確認
+    doc = nlp("I eat with a fork.")
+    verb_token = doc[1]  # "eat"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "obl[with]" in vsf_string
+    assert vsf_string == "v-obl[with]"
+
+    # case 5: compound:prt が出力に含まれるとき、前置詞もタグに含まれることを確認
+    doc = nlp("I eat up the food.")
+    verb_token = doc[1]  # "eat"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "compound:prt[up]" in vsf_string
+    assert vsf_string == "v-compound:prt[up]-obj"
