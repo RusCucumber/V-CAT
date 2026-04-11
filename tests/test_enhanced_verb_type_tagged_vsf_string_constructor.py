@@ -240,6 +240,11 @@ def test_substitute_comp(vsf_string_constructor):
     substituted_string = vsf_string_constructor.substitute_comp(vsf_string)
     assert substituted_string == "v-advcl"
 
+    # case 9: vsf_string に adjcomp が含まれる場合
+    vsf_string = "v-adjcomp"
+    substituted_string = vsf_string_constructor.substitute_comp(vsf_string)
+    assert substituted_string == "v-comp"
+
 
 def test_get_vsf_string(vsf_string_constructor):
     # get_vsf_string は以下の引数を受け取り、以下の処理をする
@@ -251,25 +256,25 @@ def test_get_vsf_string(vsf_string_constructor):
     #   2. 空文字でない場合、vsf_label[i] と vsf_tags[i] を組み合わせる ("label[tag]")
     #   3. 空文字の場合、vsf_label[i] をそのまま使用する
     #   4. 結果をハイフンで結合
-    #   5. xcomp, ccomp, ncomp を comp に置換する
+    #   5. xcomp, ccomp, ncomp, adjcomp を comp に置換する
     #   6. 最終的な文字列を返す
 
-    vsf_label = ["v", "xcomp", "ccomp", "ncomp", "advcl"]
+    vsf_label = ["v", "xcomp", "ccomp", "ncomp", "adjcomp", "advcl"]
 
     # case 1: vsf_tags がすべて空文字の場合
-    vsf_tags = ["", "", "", "", ""]
+    vsf_tags = ["", "", "", "", "", ""]
     vsf_string = vsf_string_constructor.get_vsf_string(vsf_label, vsf_tags)
-    assert vsf_string == "v-comp-comp-comp-advcl"
+    assert vsf_string == "v-comp-comp-comp-comp-advcl"
 
     # case 2: vsf_tags の一部が空文字でない場合
-    vsf_tags = ["", "tag1", "", "tag2", ""]
+    vsf_tags = ["", "tag1", "", "tag2", "", ""]
     vsf_string = vsf_string_constructor.get_vsf_string(vsf_label, vsf_tags)
-    assert vsf_string == "v-comp[tag1]-comp-comp[tag2]-advcl"
+    assert vsf_string == "v-comp[tag1]-comp-comp[tag2]-comp-advcl"
 
     # case 3: vsf_tags がすべて空文字でない場合
-    vsf_tags = ["tag0", "tag1", "tag2", "tag3", "tag4"]
+    vsf_tags = ["tag0", "tag1", "tag2", "tag3", "tag4", "tag5"]
     vsf_string = vsf_string_constructor.get_vsf_string(vsf_label, vsf_tags)
-    assert vsf_string == "v[tag0]-comp[tag1]-comp[tag2]-comp[tag3]-advcl[tag4]"
+    assert vsf_string == "v[tag0]-comp[tag1]-comp[tag2]-comp[tag3]-comp[tag4]-advcl[tag5]"
 
 
 def test_integration_of_vsf_string_construction(nlp, vsf_string_constructor, verb_dependent_token_identifier):
@@ -393,7 +398,7 @@ def test_integration_of_vsf_string_construction(nlp, vsf_string_constructor, ver
     verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
     vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
     assert "comp[that]" in vsf_string
-    assert vsf_string == "v-obj-comp[that]"
+    assert vsf_string == "v-comp[that]"
 
 
 def test_is_complement_noun(nlp, vsf_string_constructor):
