@@ -2,6 +2,9 @@ import pytest
 import spacy
 from spacy.tokens import Doc
 
+from vsf_freq_counter.pipeline.vsf_constructor_modules.verb_dependent_token_identifier import (
+    RightwardVerbDependentTokenIdentifier,
+)
 from vsf_freq_counter.pipeline.vsf_constructor_modules.vsf_string_constructor import VerbTypeTaggedVSFStringConstuctor
 
 
@@ -14,6 +17,11 @@ def nlp():
 @pytest.fixture(scope="module")
 def vsf_string_constructor():
     return VerbTypeTaggedVSFStringConstuctor()
+
+
+@pytest.fixture(scope="module")
+def verb_dependent_token_identifier():
+    return RightwardVerbDependentTokenIdentifier()
 
 
 def test_is_dep_conj(nlp, vsf_string_constructor):
@@ -232,6 +240,11 @@ def test_substitute_comp(vsf_string_constructor):
     substituted_string = vsf_string_constructor.substitute_comp(vsf_string)
     assert substituted_string == "v-advcl"
 
+    # case 9: vsf_string に adjcomp が含まれる場合
+    vsf_string = "v-adjcomp"
+    substituted_string = vsf_string_constructor.substitute_comp(vsf_string)
+    assert substituted_string == "v-comp"
+
 
 def test_get_vsf_string(vsf_string_constructor):
     # get_vsf_string は以下の引数を受け取り、以下の処理をする
@@ -243,25 +256,149 @@ def test_get_vsf_string(vsf_string_constructor):
     #   2. 空文字でない場合、vsf_label[i] と vsf_tags[i] を組み合わせる ("label[tag]")
     #   3. 空文字の場合、vsf_label[i] をそのまま使用する
     #   4. 結果をハイフンで結合
-    #   5. xcomp, ccomp, ncomp を comp に置換する
+    #   5. xcomp, ccomp, ncomp, adjcomp を comp に置換する
     #   6. 最終的な文字列を返す
 
-    vsf_label = ["v", "xcomp", "ccomp", "ncomp", "advcl"]
+    vsf_label = ["v", "xcomp", "ccomp", "ncomp", "adjcomp", "advcl"]
 
     # case 1: vsf_tags がすべて空文字の場合
-    vsf_tags = ["", "", "", "", ""]
+    vsf_tags = ["", "", "", "", "", ""]
     vsf_string = vsf_string_constructor.get_vsf_string(vsf_label, vsf_tags)
-    assert vsf_string == "v-comp-comp-comp-advcl"
+    assert vsf_string == "v-comp-comp-comp-comp-advcl"
 
     # case 2: vsf_tags の一部が空文字でない場合
-    vsf_tags = ["", "tag1", "", "tag2", ""]
+    vsf_tags = ["", "tag1", "", "tag2", "", ""]
     vsf_string = vsf_string_constructor.get_vsf_string(vsf_label, vsf_tags)
-    assert vsf_string == "v-comp[tag1]-comp-comp[tag2]-advcl"
+    assert vsf_string == "v-comp[tag1]-comp-comp[tag2]-comp-advcl"
 
     # case 3: vsf_tags がすべて空文字でない場合
-    vsf_tags = ["tag0", "tag1", "tag2", "tag3", "tag4"]
+    vsf_tags = ["tag0", "tag1", "tag2", "tag3", "tag4", "tag5"]
     vsf_string = vsf_string_constructor.get_vsf_string(vsf_label, vsf_tags)
-    assert vsf_string == "v[tag0]-comp[tag1]-comp[tag2]-comp[tag3]-advcl[tag4]"
+    assert vsf_string == "v[tag0]-comp[tag1]-comp[tag2]-comp[tag3]-comp[tag4]-advcl[tag5]"
+
+
+def test_integration_of_vsf_string_construction(nlp, vsf_string_constructor, verb_dependent_token_identifier):
+    # case 1: conj が出力に含まれないことを確認
+    doc = nlp("I eat and sleep.")
+    verb_token = doc[1]  # "eat"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "conj" not in vsf_string
+    assert vsf_string == "v"
+
+    # case 2: 副詞が出力に含まれないことを確認; 今回は advcl で検証
+    doc = nlp("I eat when I am hungry.")
+    verb_token = doc[1]  # "eat"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "advcl" not in vsf_string
+    assert vsf_string == "v"
+
+    # case 3: obl が出力に含まれることを確認
+    doc = nlp("I eat with a fork.")
+    verb_token = doc[1]  # "eat"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "obl" in vsf_string
+    assert "v" in vsf_string
+
+    # case 4: compound:prt が出力に含まれることを確認
+    doc = nlp("I eat up the food.")
+    verb_token = doc[1]  # "eat"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "compound:prt" in vsf_string
+    assert "v" in vsf_string
+    assert "obj" in vsf_string
+
+    # case 5: obl が出力に含まれるとき、前置詞もタグに含まれることを確認
+    doc = nlp("I eat with a fork.")
+    verb_token = doc[1]  # "eat"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "obl[with]" in vsf_string
+    assert vsf_string == "v-obl[with]"
+
+    # case 6: compound:prt が出力に含まれるとき、前置詞もタグに含まれることを確認
+    doc = nlp("I eat up the food.")
+    verb_token = doc[1]  # "eat"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "compound:prt[up]" in vsf_string
+    assert vsf_string == "v-compound:prt[up]-obj"
+
+    # case 7: comp の出力を確認 (i.e., 形容詞を補語に取る動詞)
+    doc = nlp("I find the movie interesting.")
+    verb_token = doc[1]  # "find"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "comp" in vsf_string
+    assert vsf_string == "v-obj-comp"
+
+    # case 8: comp[to-inf] の出力を確認 (i.e., to不定詞を補語に取る動詞)
+    doc = nlp("I want to eat.")
+    verb_token = doc[1]  # "want"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "comp[to-inf]" in vsf_string
+    assert vsf_string == "v-comp[to-inf]"
+
+    # case 9: comp[-ing] の出力を確認 (i.e., 動名詞を補語に取る動詞)
+    doc = nlp("I enjoy eating.")
+    verb_token = doc[1]  # "enjoy"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "comp[-ing]" in vsf_string
+    assert vsf_string == "v-comp[-ing]"
+
+    # case 10: comp[-ed] の出力を確認 (i.e., 過去分詞を補語に取る動詞)
+    doc = nlp("I found the car damaged.")
+    verb_token = doc[1]  # "found"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "comp[-ed]" in vsf_string
+    assert vsf_string == "v-obj-comp[-ed]"
+
+    # case 11: comp[bare-inf] の出力を確認 (i.e., bare infinitive を補語に取る動詞)
+    doc = nlp("I made him eat.")
+    verb_token = doc[1]  # "made"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "comp[bare-inf]" in vsf_string
+    assert vsf_string == "v-obj-comp[bare-inf]"
+
+    # case 12: comp[that] の出力を確認 (i.e., finite clause を補語に取る動詞)
+    doc = nlp("I think that he eats.")
+    verb_token = doc[1]  # "think"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "comp[that]" in vsf_string
+    assert vsf_string == "v-comp[that]"
+
+    # case 14: that が存在しないが、comp[that] が出力に含まれることを確認
+    doc = nlp("I think he eats.")
+    verb_token = doc[1]  # "think"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "comp[that]" in vsf_string
+    assert vsf_string == "v-comp[that]"
+
+    # case 15: that節に copula が存在する場合の comp[that] の出力を確認 (名詞の場合)
+    # NOTE: copula がある場合、主動詞は copula の補語と係り受け関係になるため、is_complement_verb が False を返す
+    doc = nlp("I think that he is a student.")
+    verb_token = doc[1]  # "think"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "comp[that]" in vsf_string
+    assert vsf_string == "v-comp[that]"
+
+    # case 16: that節に copula が存在する場合の comp[that] の出力を確認 (形容詞の場合)
+    doc = nlp("I find that he is interesting.")
+    verb_token = doc[1]  # "find"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "comp[that]" in vsf_string
+    assert vsf_string == "v-comp[that]"
 
 
 def test_is_complement_noun(nlp, vsf_string_constructor):
