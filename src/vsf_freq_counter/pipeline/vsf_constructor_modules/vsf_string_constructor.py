@@ -432,7 +432,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
 
     # ncomp の判定
-    def is_dep_ncomp(self, token: Token) -> bool:
+    def is_complement_noun(self, token: Token) -> bool:
         """
         - input: token (Token) ... token to check
         - output: bool
@@ -680,7 +680,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
                 continue
             if self.is_adverbial(token):
                 continue
-            if self.is_dep_ncomp(token):
+            if self.is_complement_noun(token):
                 vsf_label_list.append("ncomp")
                 vsf_token_list.append(token)
                 continue

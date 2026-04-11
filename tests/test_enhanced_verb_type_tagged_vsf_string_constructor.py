@@ -262,3 +262,27 @@ def test_get_vsf_string(vsf_string_constructor):
     vsf_tags = ["tag0", "tag1", "tag2", "tag3", "tag4"]
     vsf_string = vsf_string_constructor.get_vsf_string(vsf_label, vsf_tags)
     assert vsf_string == "v[tag0]-comp[tag1]-comp[tag2]-comp[tag3]-advcl[tag4]"
+
+
+def test_is_complement_noun(nlp, vsf_string_constructor):
+    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[False])
+
+    # 正常系
+    target_dep = ["xcomp", "ccomp"]
+    target_pos = ["NN", "NNP", "NNPS", "NNS", "PRP", "PRP$", "CD", "DT"]
+
+    for dep in target_dep:
+        for pos in target_pos:
+            token = doc[0]
+            token.dep_ = dep
+            token.tag_ = pos
+            assert vsf_string_constructor.is_complement_noun(token)
+
+    # 異常系; 今回は obj となる形容詞を想定
+    non_target_deps = "obj"
+    non_target_pos = "JJ"
+
+    token = doc[0]
+    token.dep_ = non_target_deps
+    token.tag_ = non_target_pos
+    assert not vsf_string_constructor.is_complement_noun(token)
