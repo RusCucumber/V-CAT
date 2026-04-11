@@ -432,7 +432,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
 
     # ncomp の判定
-    def is_dep_ncomp(self, token: Token) -> bool:
+    def is_complement_noun(self, token: Token) -> bool:
         """
         - input: token (Token) ... token to check
         - output: bool
@@ -442,6 +442,20 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         target_dep = ["xcomp", "ccomp"]
         target_pos = ["NN", "NNP", "NNPS", "NNS", "PRP", "PRP$", "CD", "DT"]
+
+        return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
+
+    # adjcomp の判定
+    def is_complement_adjective(self, token: Token) -> bool:
+        """
+        - input: token (Token) ... token to check
+        - output: bool
+        Returns True only if the dependency label of the given token is xcomp or ccomp
+        and the token's part of speech is an adjective.
+        """
+
+        target_dep = ["xcomp", "ccomp"]
+        target_pos = ["JJ", "JJR", "JJS"]
 
         return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
 
@@ -495,10 +509,11 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         if verb.tag_ != "VB":
             return False
 
-        # TODO: copular verb の場合は verb.lefts に to が含まれない
-        #       verb の head にアクセスし，その head の lefts に "TO" が含まれるか
-        #       検証する必要あり！
-        for left_token in verb.lefts:
+        left_tokens = list(verb.lefts)
+        if verb.dep_ == "cop":
+            left_tokens = list(verb.head.lefts)
+
+        for left_token in left_tokens:
             if left_token.tag_ == "TO":
                 return True
 
@@ -588,6 +603,36 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
             return "-ed"
 
         return ""
+
+    # 名詞・形容詞が補語の場合の copula の活用判定
+    def classify_nominal_adjectival_form(self, token: Token) -> str:
+        """
+        - input: token (Token) ... token to check
+        - output: "that", "to-inf", "bare-inf", "-ing", "-ed", ""
+        Classifies the copula complement form as finite clause, to-infinitive, bare infinitive, gerund,
+        past participle, or other.
+        """
+
+        # 1. token と係り受け関係にある copula を抽出
+        copula_token = None
+        for child in token.children:
+            if child.dep_ == "cop":
+                copula_token = child
+                break
+
+        # 2. copula が存在しない場合は空文字を返す
+        if copula_token is None:
+            return ""
+
+        # 4. copula の活用を判定
+        copula_form = self.classify_verb_form(copula_token)
+
+        if copula_form == "":
+            # copula の dep_ は cop であるため、is_finite_clause が False となる
+            # is_gerund や is_past_participle も False となるため、copula_form は "" となる
+            return "that"
+
+        return copula_form
 
     # 入力 token と係り受け関係にある前置詞を抽出
     def extract_preposition(self, token: Token) -> str:
@@ -683,12 +728,8 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
                 continue
             if self.is_dep_conj(token):  # 等位接続詞を除外
                 continue
-
-            if self.is_dep_obl(token):  # obl の処理
-                prep_tag = self.extract_preposition(token)
-
-                vsf_label_list.append("obl")
-                vsf_tag_list.append(prep_tag)
+            if self.is_complement_noun(token):
+                vsf_label_list.append("ncomp")
                 vsf_token_list.append(token)
                 continue
 
