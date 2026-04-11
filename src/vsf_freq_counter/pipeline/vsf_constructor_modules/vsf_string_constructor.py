@@ -608,8 +608,9 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
     def classify_nominal_adjectival_form(self, token: Token) -> str:
         """
         - input: token (Token) ... token to check
-        - output: "that", "bare-inf", "-ing", "-ed", ""
-        Classifies the copula complement form as finite clause, bare infinitive, gerund, past participle, or other.
+        - output: "that", "to-inf", "bare-inf", "-ing", "-ed", ""
+        Classifies the copula complement form as finite clause, to-infinitive, bare infinitive, gerund,
+        past participle, or other.
         """
 
         # 1. token と係り受け関係にある copula を抽出
