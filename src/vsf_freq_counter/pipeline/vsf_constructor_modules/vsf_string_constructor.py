@@ -445,6 +445,20 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
 
+    # adjcomp の判定
+    def is_complement_adjective(self, token: Token) -> bool:
+        """
+        - input: token (Token) ... token to check
+        - output: bool
+        Returns True only if the dependency label of the given token is xcomp or ccomp
+        and the token's part of speech is an adjective.
+        """
+
+        target_dep = ["xcomp", "ccomp"]
+        target_pos = ["JJ", "JJR", "JJS"]
+
+        return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
+
     # conj の判定
     def is_dep_conj(self, token: Token) -> bool:
         """
