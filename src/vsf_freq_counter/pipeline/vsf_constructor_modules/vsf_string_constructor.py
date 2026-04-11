@@ -509,10 +509,11 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         if verb.tag_ != "VB":
             return False
 
-        # TODO: copular verb の場合は verb.lefts に to が含まれない
-        #       verb の head にアクセスし，その head の lefts に "TO" が含まれるか
-        #       検証する必要あり！
-        for left_token in verb.lefts:
+        left_tokens = list(verb.lefts)
+        if verb.dep_ == "cop":
+            left_tokens = list(verb.head.lefts)
+
+        for left_token in left_tokens:
             if left_token.tag_ == "TO":
                 return True
 
@@ -602,6 +603,36 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
             return "-ed"
 
         return ""
+
+    # 名詞・形容詞が補語の場合の copula の活用判定
+    def classify_nominal_adjectival_form(self, token: Token) -> str:
+        """
+        - input: token (Token) ... token to check
+        - output: "that", "to-inf", "bare-inf", "-ing", "-ed", ""
+        Classifies the copula complement form as finite clause, to-infinitive, bare infinitive, gerund,
+        past participle, or other.
+        """
+
+        # 1. token と係り受け関係にある copula を抽出
+        copula_token = None
+        for child in token.children:
+            if child.dep_ == "cop":
+                copula_token = child
+                break
+
+        # 2. copula が存在しない場合は空文字を返す
+        if copula_token is None:
+            return ""
+
+        # 4. copula の活用を判定
+        copula_form = self.classify_verb_form(copula_token)
+
+        if copula_form == "":
+            # copula の dep_ は cop であるため、is_finite_clause が False となる
+            # is_gerund や is_past_participle も False となるため、copula_form は "" となる
+            return "that"
+
+        return copula_form
 
     # 入力 token と係り受け関係にある前置詞を抽出
     def extract_preposition(self, token: Token) -> str:

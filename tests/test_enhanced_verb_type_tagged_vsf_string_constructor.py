@@ -310,3 +310,102 @@ def test_is_complement_adjective(nlp, vsf_string_constructor):
     token.dep_ = non_target_deps
     token.tag_ = non_target_pos
     assert not vsf_string_constructor.is_complement_adjective(token)
+
+
+def test_is_to_infinitive_verb_case(nlp, vsf_string_constructor):
+    doc = Doc(vocab=nlp.vocab, words=["TO", "VERB"], spaces=[True, False])
+
+    doc[0].tag_ = "TO"
+    doc[0].dep_ = "mark"
+    doc[0].head = doc[1]
+
+    doc[1].tag_ = "VB"
+    doc[1].dep_ = "ROOT"
+
+    assert vsf_string_constructor.is_to_infinitive(doc[1])
+
+
+def test_is_to_infinitive_cop_case(nlp, vsf_string_constructor):
+    doc = Doc(vocab=nlp.vocab, words=["TO", "BE", "NOUN"], spaces=[True, True, False])
+
+    doc[0].tag_ = "TO"
+    doc[0].dep_ = "mark"
+    doc[0].head = doc[2]
+
+    doc[1].tag_ = "VB"
+    doc[1].dep_ = "cop"
+    doc[1].lemma_ = "be"
+    doc[1].head = doc[2]
+
+    doc[2].tag_ = "NN"
+    doc[2].dep_ = "ROOT"
+
+    assert vsf_string_constructor.is_to_infinitive(doc[1])
+
+
+def test_classify_nominal_adjectival_form(nlp, vsf_string_constructor):
+    # case 1: 補語が名詞/形容詞かつ出力が空 (e.g., I consider him a friend.)
+    exp_tag = ""
+
+    doc = nlp("I consider him a friend.")
+    comp_token = doc[4]  # "friend"
+    assert vsf_string_constructor.classify_nominal_adjectival_form(comp_token) == exp_tag
+
+    doc = nlp("I consider him happy.")
+    comp_token = doc[3]  # "happy"
+    assert vsf_string_constructor.classify_nominal_adjectival_form(comp_token) == exp_tag
+
+    # case 2: 補語が名詞/形容詞かつ出力が to-inf  (e.g., I want to be a teacher.)
+    exp_tag = "to-inf"
+
+    doc = nlp("I want to be a teacher.")
+    comp_token = doc[5]  # "teacher"
+    assert vsf_string_constructor.classify_nominal_adjectival_form(comp_token) == exp_tag
+
+    doc = nlp("I want to be happy.")
+    comp_token = doc[4]  # "happy"
+    assert vsf_string_constructor.classify_nominal_adjectival_form(comp_token) == exp_tag
+
+    # case 3: 補語が名詞/形容詞かつ出力が -ing (e.g., I enjoy being a student.)
+    exp_tag = "-ing"
+
+    doc = nlp("I enjoy being a student.")
+    comp_token = doc[4]  # "student"
+    assert vsf_string_constructor.classify_nominal_adjectival_form(comp_token) == exp_tag
+
+    doc = nlp("I enjoy being happy.")
+    comp_token = doc[3]  # "happy"
+    assert vsf_string_constructor.classify_nominal_adjectival_form(comp_token) == exp_tag
+
+    # case 4: 補語が名詞/形容詞かつ出力が -ed (e.g., I found the car been a teacher.)
+    exp_tag = "-ed"
+
+    doc = nlp("I found the car been a teacher.")
+    comp_token = doc[6]  # "teacher"
+    assert vsf_string_constructor.classify_nominal_adjectival_form(comp_token) == exp_tag
+
+    doc = nlp("I found the car been happy.")
+    comp_token = doc[5]  # "happy"
+    assert vsf_string_constructor.classify_nominal_adjectival_form(comp_token) == exp_tag
+
+    # case 5: 補語が名詞/形容詞かつ出力が bare-inf (e.g., let him be a teacher.)
+    exp_tag = "bare-inf"
+
+    doc = nlp("Let him be a teacher.")
+    comp_token = doc[4]  # "teacher"
+    assert vsf_string_constructor.classify_nominal_adjectival_form(comp_token) == exp_tag
+
+    doc = nlp("Let him be happy.")
+    comp_token = doc[3]  # "happy"
+    assert vsf_string_constructor.classify_nominal_adjectival_form(comp_token) == exp_tag
+
+    # case 6: 補語が名詞/形容詞かつ出力が that (e.g., I know that he is a doctor.)
+    exp_tag = "that"
+
+    doc = nlp("I know that he is a doctor.")
+    comp_token = doc[6]  # "doctor"
+    assert vsf_string_constructor.classify_nominal_adjectival_form(comp_token) == exp_tag
+
+    doc = nlp("I know that he is happy.")
+    comp_token = doc[5]  # "happy"
+    assert vsf_string_constructor.classify_nominal_adjectival_form(comp_token) == exp_tag
