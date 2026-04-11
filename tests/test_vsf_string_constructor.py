@@ -161,13 +161,13 @@ def test_does_token_satisfy_dependency_and_pos_condition(
 
 @pytest.mark.parametrize("dep_", ["xcomp", "ccomp"])
 @pytest.mark.parametrize("tag_", ["NN", "NNP", "NNPS", "NNS", "PRP", "PRP$", "CD", "DT"])
-def test_is_dep_ncomp_true_case(nlp, vsf_string_constructor, dep_, tag_):
+def test_is_complement_noun_true_case(nlp, vsf_string_constructor, dep_, tag_):
     doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[True])
     token = doc[0]
     token.dep_ = dep_
     token.tag_ = tag_
 
-    result = vsf_string_constructor.is_dep_ncomp(token)
+    result = vsf_string_constructor.is_complement_noun(token)
     assert result
 
 
@@ -257,13 +257,13 @@ def test_is_dep_ncomp_true_case(nlp, vsf_string_constructor, dep_, tag_):
         "WRB",
     ],
 )
-def test_is_dep_ncomp_false_case(nlp, vsf_string_constructor, dep_, tag_):
+def test_is_complement_noun_false_case(nlp, vsf_string_constructor, dep_, tag_):
     doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[True])
     token = doc[0]
     token.dep_ = dep_
     token.tag_ = tag_
 
-    result = vsf_string_constructor.is_dep_ncomp(token)
+    result = vsf_string_constructor.is_complement_noun(token)
     assert not result
 
 
@@ -888,13 +888,13 @@ def test_is_bare_infinitive_false_case(nlp, vsf_string_constructor, tag_):
         pytest.param(True, True, False, True, "to-inf", id="to-inf_case"),
         pytest.param(True, True, True, False, "to-inf", id="to-inf_case"),
         pytest.param(True, True, True, True, "to-inf", id="to-inf_case"),
+        pytest.param(False, False, False, True, "bare-inf", id="bare-inf_case"),
+        pytest.param(False, True, False, True, "bare-inf", id="bare-inf_case"),
+        pytest.param(False, True, True, True, "bare-inf", id="bare-inf_case"),
+        pytest.param(False, False, True, True, "bare-inf", id="bare-inf_case"),
         pytest.param(False, True, False, False, "-ing", id="-ing_case"),
-        pytest.param(False, True, False, True, "-ing", id="-ing_case"),
         pytest.param(False, True, True, False, "-ing", id="-ing_case"),
-        pytest.param(False, True, True, True, "-ing", id="-ing_case"),
         pytest.param(False, False, True, False, "-ed", id="-ed_case"),
-        pytest.param(False, False, True, True, "-ed", id="-ed_case"),
-        pytest.param(False, False, False, True, "bare-inf", id="-bare-inf_case"),
         pytest.param(False, False, False, False, "", id="past_or_present_case"),
     ],
 )
@@ -959,7 +959,7 @@ def test_verb_type_tagged_construct_vsf_string_returns_tuple_str_token_list_when
     mocker.patch.object(VerbTypeTaggedVSFStringConstuctor, "classify_verb_or_copula", return_value="v")
     mocker.patch.object(VerbTypeTaggedVSFStringConstuctor, "is_auxiliary_token", return_value=False)
     mocker.patch.object(VerbTypeTaggedVSFStringConstuctor, "is_adverbial", return_value=False)
-    mocker.patch.object(VerbTypeTaggedVSFStringConstuctor, "is_dep_ncomp", return_value=False)
+    mocker.patch.object(VerbTypeTaggedVSFStringConstuctor, "is_complement_noun", return_value=False)
     mocker.patch.object(VerbTypeTaggedVSFStringConstuctor, "is_complement_verb", return_value=False)
     mocker.patch.object(VerbTypeTaggedVSFStringConstuctor, "classify_verb_form", return_value="")
 
