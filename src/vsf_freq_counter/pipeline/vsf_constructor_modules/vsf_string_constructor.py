@@ -700,6 +700,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
                 vsf_string_list.append(vsf_label)
         vsf_string = "-".join(vsf_string_list)
         vsf_string = self.substitute_comp(vsf_string)
+        vsf_string = self.substitute_iobj(vsf_string)
         return vsf_string
 
     def construct_vsf_string(
