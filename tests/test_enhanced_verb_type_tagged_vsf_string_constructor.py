@@ -246,6 +246,23 @@ def test_substitute_comp(vsf_string_constructor):
     assert substituted_string == "v-comp"
 
 
+def test_substitute_iobj(vsf_string_constructor):
+    # case 1: vsf_string に iojb のみが含まれる場合
+    vsf_string = "v-iobj"
+    substitute_string = vsf_string_constructor.substitute_iobj(vsf_string)
+    assert substitute_string == "v-obj"
+
+    # case 2: vsf_string に iobj と comp が含まる場合
+    vsf_string = "v-iobj-comp"
+    substitute_string = vsf_string_constructor.substitute_iobj(vsf_string)
+    assert substitute_string == "v-obj-comp"
+
+    # case 3: vsf_string に obj が含まれない場合
+    vsf_string = "v-obj-comp"
+    substitute_string = vsf_string_constructor.substitute_iobj(vsf_string)
+    assert substitute_string == "v-obj-comp"
+
+
 def test_get_vsf_string(vsf_string_constructor):
     # get_vsf_string は以下の引数を受け取り、以下の処理をする
     # 引数:

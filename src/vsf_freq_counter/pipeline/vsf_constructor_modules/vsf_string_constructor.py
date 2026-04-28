@@ -665,6 +665,17 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         return substituted_vsf_string
 
+    def substitute_iobj(self, vsf_string: str) -> str:
+        """
+        - input: vsf_string (str) ... VSF string to substitute
+        - output: str
+        Substitutes "iobj" for "obj" in the given VSF string and returns the result.
+        """
+
+        substituted_vsf_string = vsf_string.replace("iobj", "obj")
+
+        return substituted_vsf_string
+
     def get_vsf_string(self, vsf_label_list: list[str], tag_list: list[str]) -> str:
         """
         - input:
