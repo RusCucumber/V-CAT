@@ -669,7 +669,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         """
         - input: vsf_string (str) ... VSF string to substitute
         - output: str
-        Substitutes "iobj" for "obj" in the given VSF string and returns the result.
+        Substitutes "obj" for "iobj" in the given VSF string and returns the result.
         """
 
         substituted_vsf_string = vsf_string.replace("iobj", "obj")
