@@ -28,9 +28,29 @@ SplitName = Literal["val", "eval"]
 _OLLAMA_CHAT_PATH = "/api/chat"
 
 # Columns required in --data-path (LLM input)
-_INPUT_COLS = {"verb", "construction", "tokens", "sentence"}
+_INPUT_COLS = {
+    "verb",
+    "construction",
+    "tokens",
+    "token_ids",
+    "sentence",
+    "sentence_tokens",
+    "sentence_token_ids",
+    "txt_file",
+}
 # Columns required in --ground-truth-path
-_GT_COLS = {"verb", "construction", "tokens", "sentence", "is_correct", "is_fixed"}
+_GT_COLS = {
+    "verb",
+    "construction",
+    "tokens",
+    "token_ids",
+    "sentence",
+    "sentence_tokens",
+    "sentence_token_ids",
+    "txt_file",
+    "is_correct",
+    "is_fixed",
+}
 
 # Columns sent to the LLM as CSV (annotation_system_prompt.md format)
 _LLM_INPUT_COLS = [
@@ -152,31 +172,11 @@ def load_system_prompt(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def _normalize_duplicate_col(df: pd.DataFrame) -> pd.DataFrame:
-    """Rename duplicate 'construction' column (col index 7, actually txt_file) if present."""
-    cols = list(df.columns)
-    seen: dict[str, int] = {}
-    renamed: list[str] = []
-    for col in cols:
-        if col in seen:
-            seen[col] += 1
-            renamed.append(f"{col}.{seen[col]}")
-        else:
-            seen[col] = 0
-            renamed.append(col)
-    df = df.copy()
-    df.columns = renamed
-    if "construction.1" in df.columns:
-        df = df.rename(columns={"construction.1": "txt_file"})
-    return df
-
-
 def load_input_dataset(data_path: Path) -> pd.DataFrame:
-    """Load input CSV for LLM inference. Ground truth labels are not required."""
+    """Load input CSV for LLM inference."""
     if not data_path.exists():
         raise FileNotFoundError(f"Input dataset not found: {data_path}")
     df = pd.read_csv(data_path, header=0)
-    df = _normalize_duplicate_col(df)
     missing = _INPUT_COLS - set(df.columns)
     if missing:
         raise ValueError(f"Input dataset missing required columns: {missing}")
@@ -184,11 +184,10 @@ def load_input_dataset(data_path: Path) -> pd.DataFrame:
 
 
 def load_ground_truth(gt_path: Path) -> pd.DataFrame:
-    """Load ground truth CSV with is_correct and is_fixed labels."""
+    """Load ground truth CSV with manually corrected constructions and is_correct/is_fixed labels."""
     if not gt_path.exists():
         raise FileNotFoundError(f"Ground truth dataset not found: {gt_path}")
     df = pd.read_csv(gt_path, header=0)
-    df = _normalize_duplicate_col(df)
     missing = _GT_COLS - set(df.columns)
     if missing:
         raise ValueError(f"Ground truth dataset missing required columns: {missing}")
@@ -277,19 +276,11 @@ def _df_to_csv_str(df: pd.DataFrame, cols: list[str]) -> str:
 def _build_few_shot_block(train_input_df: pd.DataFrame, train_gt_df: pd.DataFrame) -> str:
     """Build few-shot CSV examples block for the user message.
 
-    Shows input rows (without labels) and corresponding output rows (with
-    is_correct / is_fixed from ground truth). Construction/tokens/token_ids
-    are left unchanged because corrected values are not in the ground truth.
+    Input CSV: original (possibly erroneous) extractions from --data-path.
+    Output CSV: manually corrected constructions + is_correct/is_fixed from --ground-truth-path.
     """
-    # Build output df: start from input cols, add is_correct/is_fixed from gt
-    output_df = train_input_df.copy()
-    output_df["is_correct"] = train_gt_df["is_correct"].values
-    output_df["is_fixed"] = train_gt_df["is_fixed"].values
-
-    output_cols = _LLM_INPUT_COLS + ["is_correct", "is_fixed"]
     input_csv = _df_to_csv_str(train_input_df, _LLM_INPUT_COLS)
-    output_csv = _df_to_csv_str(output_df, output_cols)
-
+    output_csv = _df_to_csv_str(train_gt_df, _LLM_INPUT_COLS + ["is_correct", "is_fixed"])
     return f"Input:\n{input_csv}\nOutput:\n{output_csv}"
 
 
