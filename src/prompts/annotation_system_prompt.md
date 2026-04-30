@@ -9,7 +9,7 @@ and their arguments, specifically regarding which functions (i.e., null argument
 prepositions involved.
 - In this task, there are mainly 10 types of verb constructions (see the table below).
 - Verb construction tags consist of two parts: the lemma of a verb and syntactic structures. Connect them with an underscore (e.g., I **give** her a book. -> `give_v-obj-obj`).
-    - The syntactic structure can be `v` and null, one, or at most two arguments. It cannot take three or more arguments. (e.g., She **smiled**. -> `smile_v`; You **ate** sushi. -> `eat_v-obj`; He **made** me a teacher. -> `give_v-obj-comp`).
+    - The syntactic structure can be `v` and null, one, or at most two arguments. It cannot take three or more arguments. (e.g., She **smiled**. -> `smile_v`; You **ate** sushi. -> `eat_v-obj`; He **made** me a teacher. -> `make_v-obj-comp`).
     - If the target verb is `be` verb, use `vcop` instead of `v` (e.g., I **am** a student. -> `be_vcop-comp`).
 - Some tags can take auxiliary tags to express detailed information of verb arguments.
     - *Complement verb forms*:
@@ -50,7 +50,7 @@ The following are the **only** valid auxiliary tags. Do not invent or use any ta
 | --- | --- | --- | --- | --- |
 | - | v | - | - | - |
 | obj | v-obj | v-obj-obj | v-obj-obl | v-obj-comp |
-| obl | v-obl | - | v-obl-obl | v-bol-comp |
+| obl | v-obl | - | v-obl-obl | v-obl-comp |
 | comp | v-comp | - | v-comp-obl | - |
 
 ## Task: Verb Construction Cleaning
