@@ -27,33 +27,8 @@ SplitName = Literal["val", "eval"]
 
 _OLLAMA_CHAT_PATH = "/api/chat"
 
-# Columns required in --data-path (LLM input)
-_INPUT_COLS = {
-    "verb",
-    "construction",
-    "tokens",
-    "token_ids",
-    "sentence",
-    "sentence_tokens",
-    "sentence_token_ids",
-    "txt_file",
-}
-# Columns required in --ground-truth-path
-_GT_COLS = {
-    "verb",
-    "construction",
-    "tokens",
-    "token_ids",
-    "sentence",
-    "sentence_tokens",
-    "sentence_token_ids",
-    "txt_file",
-    "is_correct",
-    "is_fixed",
-}
-
-# Columns sent to the LLM as CSV (annotation_system_prompt.md format)
-_LLM_INPUT_COLS = [
+# Columns in --data-path (LLM input); order is preserved for CSV rendering.
+_INPUT_COLS = [
     "verb",
     "construction",
     "tokens",
@@ -63,6 +38,8 @@ _LLM_INPUT_COLS = [
     "sentence_token_ids",
     "txt_file",
 ]
+# Columns required in --ground-truth-path
+_GT_COLS = {*_INPUT_COLS, "is_correct", "is_fixed"}
 
 
 @dataclass
@@ -177,7 +154,7 @@ def load_input_dataset(data_path: Path) -> pd.DataFrame:
     if not data_path.exists():
         raise FileNotFoundError(f"Input dataset not found: {data_path}")
     df = pd.read_csv(data_path, header=0)
-    missing = _INPUT_COLS - set(df.columns)
+    missing = set(_INPUT_COLS) - set(df.columns)
     if missing:
         raise ValueError(f"Input dataset missing required columns: {missing}")
     return df
@@ -279,8 +256,8 @@ def _build_few_shot_block(train_input_df: pd.DataFrame, train_gt_df: pd.DataFram
     Input CSV: original (possibly erroneous) extractions from --data-path.
     Output CSV: manually corrected constructions + is_correct/is_fixed from --ground-truth-path.
     """
-    input_csv = _df_to_csv_str(train_input_df, _LLM_INPUT_COLS)
-    output_csv = _df_to_csv_str(train_gt_df, _LLM_INPUT_COLS + ["is_correct", "is_fixed"])
+    input_csv = _df_to_csv_str(train_input_df, _INPUT_COLS)
+    output_csv = _df_to_csv_str(train_gt_df, _INPUT_COLS + ["is_correct", "is_fixed"])
     return f"Input:\n{input_csv}\nOutput:\n{output_csv}"
 
 
@@ -296,7 +273,7 @@ def build_batch_messages(
       system: annotation_system_prompt.md content
       user:   [optional few-shot block] + batch CSV to clean
     """
-    batch_csv = _df_to_csv_str(batch_input_df, _LLM_INPUT_COLS)
+    batch_csv = _df_to_csv_str(batch_input_df, _INPUT_COLS)
     user_parts: list[str] = []
 
     if len(train_input_df) > 0:
