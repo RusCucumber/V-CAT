@@ -27,7 +27,7 @@ def main() -> None:
 
     constructor = VerbTypeTaggedVSFConstructor(target_verb_list=target_verbs)
     processor = BasicMultiFileVSFProcessor(
-        document_loader=COCATxtFileDocumentLoader(),
+        document_loader=COCATxtFileDocumentLoader(max_length=50_000),
         vsf_constructor=constructor,
         token_table_builder=BasicVerbConstructionTokenTableBuilder(),
         freq_table_maker=BasicVSFFrequencyTableMaker(),
