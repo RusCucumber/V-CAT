@@ -252,7 +252,7 @@ def test_substitute_iobj(vsf_string_constructor):
     substituted_string = vsf_string_constructor.substitute_iobj(vsf_string)
     assert substituted_string == "v-obj"
 
-    # case 2: vsf_string に iobj と comp が含まる場合
+    # case 2: vsf_string に iobj と comp が含まれる場合
     vsf_string = "v-iobj-comp"
     substituted_string = vsf_string_constructor.substitute_iobj(vsf_string)
     assert substituted_string == "v-obj-comp"
