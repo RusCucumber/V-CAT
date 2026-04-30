@@ -665,6 +665,17 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         return substituted_vsf_string
 
+    def substitute_iobj(self, vsf_string: str) -> str:
+        """
+        - input: vsf_string (str) ... VSF string to substitute
+        - output: str
+        Substitutes "obj" for "iobj" in the given VSF string and returns the result.
+        """
+
+        substituted_vsf_string = vsf_string.replace("iobj", "obj")
+
+        return substituted_vsf_string
+
     def get_vsf_string(self, vsf_label_list: list[str], tag_list: list[str]) -> str:
         """
         - input:
@@ -678,6 +689,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
             b. If tag_list[i] is an empty string, use vsf_label_list[i] as is.
         2. Join the resulting list of strings with hyphens.
         3. Substitute "comp" for "xcomp", "ccomp", "ncomp", "adjcomp" in the resulting string.
+        4. Substitute "obj" for "iobj" in the resulting string.
         """
 
         validate_all_lengths_same(vsf_label_list, tag_list)
@@ -689,6 +701,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
                 vsf_string_list.append(vsf_label)
         vsf_string = "-".join(vsf_string_list)
         vsf_string = self.substitute_comp(vsf_string)
+        vsf_string = self.substitute_iobj(vsf_string)
         return vsf_string
 
     def construct_vsf_string(
