@@ -243,6 +243,7 @@ def call_llm_batch(
             model=config.model,
             messages=messages,  # type: ignore[arg-type]
             temperature=0,
+            extra_body={"think": False},
         )
         raw = response.choices[0].message.content or ""
         parsed = _parse_csv_output(raw, n_expected)
