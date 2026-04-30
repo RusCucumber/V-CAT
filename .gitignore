@@ -25,3 +25,6 @@ __marimo__/
 
 # build artifacts from pyinstaller
 dist/
+
+# env files
+*.env
