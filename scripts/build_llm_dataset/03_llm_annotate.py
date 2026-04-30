@@ -16,9 +16,10 @@ INPUT_FILE = REPO_ROOT / "data" / "processed" / "llm_training" / "sampled_token_
 OUTPUT_FILE = REPO_ROOT / "data" / "processed" / "llm_training" / "llm_annotated.csv"
 CHECKPOINT_DIR = OUTPUT_FILE.parent / "checkpoints"
 SYSTEM_PROMPT_FILE = REPO_ROOT / "src" / "prompts" / "annotation_system_prompt.md"
-MODEL = "claude-sonnet-4-6"
+MODEL = "claude-haiku-4-5"
 BATCH_SIZE = 20
 MAX_RETRIES = 3
+OUTPUT_TPM_LIMIT = 10_000  # haiku: 10k output tokens/min rate limit
 
 INPUT_COLS = [
     "verb",
@@ -92,22 +93,28 @@ def annotate_batch(
             if missing:
                 raise ValueError(f"Missing columns in response: {missing}")
 
-            _append_raw_record(raw_out_path, {
-                "attempt": attempt + 1,
-                "success": True,
-                "response": response.model_dump(),
-                "error": None,
-            })
+            _append_raw_record(
+                raw_out_path,
+                {
+                    "attempt": attempt + 1,
+                    "success": True,
+                    "response": response.model_dump(),
+                    "error": None,
+                },
+            )
             return result[OUTPUT_COLS]
 
         except Exception as e:
             print(f"  Attempt {attempt + 1}/{MAX_RETRIES} failed: {e}")
-            _append_raw_record(raw_out_path, {
-                "attempt": attempt + 1,
-                "success": False,
-                "response": response.model_dump() if response is not None else None,
-                "error": str(e),
-            })
+            _append_raw_record(
+                raw_out_path,
+                {
+                    "attempt": attempt + 1,
+                    "success": False,
+                    "response": response.model_dump() if response is not None else None,
+                    "error": str(e),
+                },
+            )
             if attempt < MAX_RETRIES - 1:
                 time.sleep(2**attempt)
 
@@ -146,6 +153,7 @@ def main() -> None:
         print(f"Batch {batch_idx}/{total_batches} ({len(batch_df)} rows)...", end=" ", flush=True)
 
         raw_out_path = CHECKPOINT_DIR / f"batch_{batch_idx:04d}_raw.json"
+        batch_start = time.monotonic()
         outcome = annotate_batch(client, system_prompt, batch_df, raw_out_path)
         if outcome is not None:
             result = outcome
@@ -156,6 +164,12 @@ def main() -> None:
         else:
             failed_batches.append(batch_idx)
             print("FAILED (skipped)")
+
+        if batch_idx < total_batches:
+            wait = max(0.0, 60.0 - (time.monotonic() - batch_start))
+            if wait > 0:
+                print(f"  Rate limit ({OUTPUT_TPM_LIMIT} output tokens/min): waiting {wait:.1f}s...")
+                time.sleep(wait)
 
     if not results:
         print("No results to save.")
