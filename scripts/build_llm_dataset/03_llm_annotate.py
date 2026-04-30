@@ -1,6 +1,7 @@
 """Step 3: Annotate sampled token table with is_correct / is_fixed using Claude API."""
 
 import io
+import json
 import time
 from pathlib import Path
 
@@ -52,15 +53,26 @@ def _extract_csv_from_response(content: str) -> str:
     return content.strip()
 
 
+def _append_raw_record(path: Path, record: dict) -> None:
+    if path.exists():
+        records: list = json.loads(path.read_text())
+    else:
+        records = []
+    records.append(record)
+    path.write_text(json.dumps(records, indent=2, ensure_ascii=False))
+
+
 def annotate_batch(
     client: anthropic.Anthropic,
     system_prompt: str,
     batch_df: pd.DataFrame,
-) -> tuple[pd.DataFrame, str] | None:
+    raw_out_path: Path,
+) -> pd.DataFrame | None:
     csv_input = batch_df[INPUT_COLS].to_csv(index=False)
     user_msg = _build_user_message(csv_input)
 
     for attempt in range(MAX_RETRIES):
+        response = None
         try:
             response = client.messages.create(
                 model=MODEL,
@@ -80,10 +92,22 @@ def annotate_batch(
             if missing:
                 raise ValueError(f"Missing columns in response: {missing}")
 
-            return result[OUTPUT_COLS], raw_text
+            _append_raw_record(raw_out_path, {
+                "attempt": attempt + 1,
+                "success": True,
+                "response": response.model_dump(),
+                "error": None,
+            })
+            return result[OUTPUT_COLS]
 
         except Exception as e:
             print(f"  Attempt {attempt + 1}/{MAX_RETRIES} failed: {e}")
+            _append_raw_record(raw_out_path, {
+                "attempt": attempt + 1,
+                "success": False,
+                "response": response.model_dump() if response is not None else None,
+                "error": str(e),
+            })
             if attempt < MAX_RETRIES - 1:
                 time.sleep(2**attempt)
 
@@ -121,12 +145,12 @@ def main() -> None:
         batch_df = df.iloc[i : i + BATCH_SIZE]
         print(f"Batch {batch_idx}/{total_batches} ({len(batch_df)} rows)...", end=" ", flush=True)
 
-        outcome = annotate_batch(client, system_prompt, batch_df)
+        raw_out_path = CHECKPOINT_DIR / f"batch_{batch_idx:04d}_raw.json"
+        outcome = annotate_batch(client, system_prompt, batch_df, raw_out_path)
         if outcome is not None:
-            result, raw_text = outcome
+            result = outcome
             checkpoint_path = CHECKPOINT_DIR / f"batch_{batch_idx:04d}.csv"
             result.to_csv(checkpoint_path, index=False)
-            (CHECKPOINT_DIR / f"batch_{batch_idx:04d}_raw.txt").write_text(raw_text)
             results.append(result)
             print("OK")
         else:
