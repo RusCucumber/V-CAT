@@ -1,4 +1,5 @@
 """Step 2: Random sample k rows per verb from the full token table."""
+
 from pathlib import Path
 
 import pandas as pd
@@ -15,8 +16,9 @@ def main() -> None:
     print(f"Loaded {len(df)} rows, {df['verb'].nunique()} verbs")
 
     sampled = (
-        df.groupby("verb", group_keys=False)
-        .apply(lambda g: g.sample(min(K, len(g)), random_state=RANDOM_SEED))
+        df.groupby("verb", group_keys=True)
+        .apply(lambda g: g.sample(min(K, len(g)), random_state=RANDOM_SEED), include_groups=False)
+        .reset_index("verb")
         .reset_index(drop=True)
     )
 
