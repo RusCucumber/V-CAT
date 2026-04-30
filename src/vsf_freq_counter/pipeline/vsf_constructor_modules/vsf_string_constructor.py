@@ -689,6 +689,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
             b. If tag_list[i] is an empty string, use vsf_label_list[i] as is.
         2. Join the resulting list of strings with hyphens.
         3. Substitute "comp" for "xcomp", "ccomp", "ncomp", "adjcomp" in the resulting string.
+        4. Substitute "obj" for "iobj" in the resulting string.
         """
 
         validate_all_lengths_same(vsf_label_list, tag_list)
