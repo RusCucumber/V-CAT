@@ -246,6 +246,23 @@ def test_substitute_comp(vsf_string_constructor):
     assert substituted_string == "v-comp"
 
 
+def test_substitute_iobj(vsf_string_constructor):
+    # case 1: vsf_string に iobj のみが含まれる場合
+    vsf_string = "v-iobj"
+    substituted_string = vsf_string_constructor.substitute_iobj(vsf_string)
+    assert substituted_string == "v-obj"
+
+    # case 2: vsf_string に iobj と comp が含まれる場合
+    vsf_string = "v-iobj-comp"
+    substituted_string = vsf_string_constructor.substitute_iobj(vsf_string)
+    assert substituted_string == "v-obj-comp"
+
+    # case 3: vsf_string に iobj が含まれない場合
+    vsf_string = "v-obj-comp"
+    substituted_string = vsf_string_constructor.substitute_iobj(vsf_string)
+    assert substituted_string == "v-obj-comp"
+
+
 def test_get_vsf_string(vsf_string_constructor):
     # get_vsf_string は以下の引数を受け取り、以下の処理をする
     # 引数:
@@ -257,24 +274,25 @@ def test_get_vsf_string(vsf_string_constructor):
     #   3. 空文字の場合、vsf_label[i] をそのまま使用する
     #   4. 結果をハイフンで結合
     #   5. xcomp, ccomp, ncomp, adjcomp を comp に置換する
-    #   6. 最終的な文字列を返す
+    #   6. iobj を obj に置換する
+    #   7. 最終的な文字列を返す
 
-    vsf_label = ["v", "xcomp", "ccomp", "ncomp", "adjcomp", "advcl"]
+    vsf_label = ["v", "xcomp", "ccomp", "ncomp", "adjcomp", "advcl", "iobj"]
 
     # case 1: vsf_tags がすべて空文字の場合
-    vsf_tags = ["", "", "", "", "", ""]
+    vsf_tags = ["", "", "", "", "", "", ""]
     vsf_string = vsf_string_constructor.get_vsf_string(vsf_label, vsf_tags)
-    assert vsf_string == "v-comp-comp-comp-comp-advcl"
+    assert vsf_string == "v-comp-comp-comp-comp-advcl-obj"
 
     # case 2: vsf_tags の一部が空文字でない場合
-    vsf_tags = ["", "tag1", "", "tag2", "", ""]
+    vsf_tags = ["", "tag1", "", "tag2", "", "", ""]
     vsf_string = vsf_string_constructor.get_vsf_string(vsf_label, vsf_tags)
-    assert vsf_string == "v-comp[tag1]-comp-comp[tag2]-comp-advcl"
+    assert vsf_string == "v-comp[tag1]-comp-comp[tag2]-comp-advcl-obj"
 
     # case 3: vsf_tags がすべて空文字でない場合
-    vsf_tags = ["tag0", "tag1", "tag2", "tag3", "tag4", "tag5"]
+    vsf_tags = ["tag0", "tag1", "tag2", "tag3", "tag4", "tag5", ""]
     vsf_string = vsf_string_constructor.get_vsf_string(vsf_label, vsf_tags)
-    assert vsf_string == "v[tag0]-comp[tag1]-comp[tag2]-comp[tag3]-comp[tag4]-advcl[tag5]"
+    assert vsf_string == "v[tag0]-comp[tag1]-comp[tag2]-comp[tag3]-comp[tag4]-advcl[tag5]-obj"
 
 
 def test_integration_of_vsf_string_construction(nlp, vsf_string_constructor, verb_dependent_token_identifier):
