@@ -1,6 +1,6 @@
 """LLM evaluation script for VSF extraction cleaning quality assessment.
 
-Evaluates how well an LLM cleans verb subcategorization frame (VSF)
+Evaluates how well an ollama model cleans verb subcategorization frame (VSF)
 extraction errors using batch CSV processing.
 
 Usage:
@@ -18,9 +18,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-import openai
+import httpx
 import pandas as pd
 from sklearn.metrics import accuracy_score, precision_recall_fscore_support
+
+_OLLAMA_CHAT_PATH = "/api/chat"
 
 # Columns in --data-path (LLM input); order is preserved for CSV rendering.
 _INPUT_COLS = [
@@ -46,8 +48,7 @@ class EvalConfig:
     positive_class: int
     batch_size: int
     model: str
-    api_base: str | None
-    api_key: str | None
+    ollama_url: str
     max_retries: int
     output_filename: str | None
 
@@ -101,19 +102,7 @@ def parse_args() -> EvalConfig:
     parser.add_argument("--positive-class", type=int, choices=[0, 1], default=1)
     parser.add_argument("--batch-size", type=int, default=5, help="Rows per LLM call.")
     parser.add_argument("--model", type=str, default="qwen3.5:9b")
-    parser.add_argument(
-        "--api-base",
-        type=str,
-        default=None,
-        help="Base URL for local/custom LLM servers (e.g., http://localhost:11434/v1 for ollama). "
-        "Not needed for OpenAI. Reads OPENAI_BASE_URL env var if unset.",
-    )
-    parser.add_argument(
-        "--api-key",
-        type=str,
-        default=None,
-        help="API key. Reads OPENAI_API_KEY env var if unset. Use any non-empty string for ollama.",
-    )
+    parser.add_argument("--ollama-url", type=str, default="http://localhost:11434")
     parser.add_argument("--max-retries", type=int, default=2)
     parser.add_argument("--output-filename", type=str, default=None)
     args = parser.parse_args()
@@ -125,8 +114,7 @@ def parse_args() -> EvalConfig:
         positive_class=args.positive_class,
         batch_size=args.batch_size,
         model=args.model,
-        api_base=args.api_base,
-        api_key=args.api_key,
+        ollama_url=args.ollama_url,
         max_retries=args.max_retries,
         output_filename=args.output_filename,
     )
@@ -221,31 +209,33 @@ def _parse_csv_output(raw: str, n_expected: int) -> pd.DataFrame | None:
     return _try_parse(raw)
 
 
-def call_llm_batch(
+def call_ollama_batch(
     messages: list[dict[str, str]],
     n_expected: int,
     config: EvalConfig,
 ) -> tuple[str, pd.DataFrame | None, bool]:
-    """Call LLM via openai-compatible API for a batch and parse the CSV response.
+    """Call ollama REST API for a batch and parse the CSV response.
 
     Returns:
         (raw_output, parsed_df, is_parse_error)
         parsed_df is None when all retries are exhausted.
     """
-    client = openai.OpenAI(
-        base_url=config.api_base,
-        api_key=config.api_key,
-        timeout=300.0,
-    )
+    payload = {
+        "model": config.model,
+        "messages": messages,
+        "think": False,
+        "stream": False,
+        "options": {"temperature": 0},
+    }
     raw = ""
     for attempt in range(config.max_retries + 1):
-        response = client.chat.completions.create(
-            model=config.model,
-            messages=messages,  # type: ignore[arg-type]
-            temperature=0,
-            extra_body={"think": False},
+        resp = httpx.post(
+            f"{config.ollama_url}{_OLLAMA_CHAT_PATH}",
+            json=payload,
+            timeout=300.0,
         )
-        raw = response.choices[0].message.content or ""
+        resp.raise_for_status()
+        raw = resp.json().get("message", {}).get("content", "")
         parsed = _parse_csv_output(raw, n_expected)
         if parsed is not None:
             return raw, parsed, False
@@ -281,7 +271,7 @@ def run_inference(
         print(f"[batch {batch_idx + 1}/{n_batches}] rows {start + 1}–{end} / {total}")
 
         messages = build_batch_messages(batch_input, system_prompt)
-        raw, parsed_df, is_err = call_llm_batch(messages, n, config)
+        raw, parsed_df, is_err = call_ollama_batch(messages, n, config)
 
         for i in range(n):
             row_input = batch_input.iloc[i]
@@ -451,7 +441,7 @@ def save_results(
                 "is_fixed": metrics["is_fixed"],
                 "row_exact_match": metrics["row_exact_match"],
                 "model": config.model,
-                "api_base": config.api_base or "default",
+                "ollama_url": config.ollama_url,
                 "positive_class": config.positive_class,
                 "batch_size": config.batch_size,
             },
@@ -476,8 +466,7 @@ def main() -> None:
     print(f"Loaded {len(input_df)} rows.  is_correct distribution: {gt_df['is_correct'].value_counts().to_dict()}")
 
     print(f"\nRunning inference on {len(input_df)} rows...")
-    api_base_info = f"  |  API base: {config.api_base}" if config.api_base else ""
-    print(f"Model: {config.model}{api_base_info}  |  Batch size: {config.batch_size}\n")
+    print(f"Model: {config.model}  |  Batch size: {config.batch_size}\n")
 
     records = run_inference(input_df, gt_df, system_prompt, config)
     metrics = compute_metrics(records, config.positive_class)
