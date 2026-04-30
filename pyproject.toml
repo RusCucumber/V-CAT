@@ -13,6 +13,8 @@ dependencies = [
     "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.5.0/en_core_web_sm-3.5.0-py3-none-any.whl",
     "en-core-web-trf @ https://github.com/explosion/spacy-models/releases/download/en_core_web_trf-3.5.0/en_core_web_trf-3.5.0-py3-none-any.whl",
     "marimo>=0.22.4",
+    "ollama>=0.3.3",
+    "scikit-learn>=1.8.0",
 ]
 readme = "README.md"
 requires-python = ">= 3.11"
