@@ -1,7 +1,7 @@
 """LLM evaluation script for VSF extraction cleaning quality assessment.
 
 Evaluates how well an ollama model cleans verb subcategorization frame (VSF)
-extraction errors using few-shot prompting and batch CSV processing.
+extraction errors using batch CSV processing.
 
 Usage:
     uv run python scripts/val_eval_dataset_for_llm_cleaning/evaluate_llm.py [OPTIONS]
@@ -17,13 +17,10 @@ import sys
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
 
 import httpx
 import pandas as pd
 from sklearn.metrics import accuracy_score, precision_recall_fscore_support
-
-SplitName = Literal["val", "eval"]
 
 _OLLAMA_CHAT_PATH = "/api/chat"
 
@@ -48,23 +45,12 @@ class EvalConfig:
     ground_truth_path: Path
     system_prompt_path: Path
     output_dir: Path
-    split_target: SplitName
-    train_n_per_class: int
-    val_n_per_class: int
     positive_class: int
     batch_size: int
     model: str
     ollama_url: str
-    seed: int
     max_retries: int
     output_filename: str | None
-
-
-@dataclass
-class SplitDatasets:
-    train: pd.DataFrame
-    val: pd.DataFrame
-    eval: pd.DataFrame
 
 
 @dataclass
@@ -73,7 +59,6 @@ class PredictionRecord:
     construction: str
     tokens_raw: str
     sentence: str
-    split: SplitName
     is_correct_true: int
     is_fixed_true: int
     is_correct_pred: int | None
@@ -94,14 +79,14 @@ def parse_args() -> EvalConfig:
     parser.add_argument(
         "--data-path",
         type=Path,
-        default=Path("data/processed/initial_prompt_output.csv"),
+        required=True,
         help="Input CSV for LLM inference (verb construction extractions).",
     )
     parser.add_argument(
         "--ground-truth-path",
         type=Path,
         required=True,
-        help="CSV with is_correct and is_fixed ground truth labels.",
+        help="CSV with manually corrected constructions and is_correct/is_fixed labels.",
     )
     parser.add_argument(
         "--system-prompt-path",
@@ -114,14 +99,10 @@ def parse_args() -> EvalConfig:
         type=Path,
         default=Path("data/processed/val_eval_results/"),
     )
-    parser.add_argument("--split-target", choices=["val", "eval"], default="val")
-    parser.add_argument("--train-n-per-class", type=int, default=5)
-    parser.add_argument("--val-n-per-class", type=int, default=200)
     parser.add_argument("--positive-class", type=int, choices=[0, 1], default=1)
     parser.add_argument("--batch-size", type=int, default=5, help="Rows per LLM call.")
     parser.add_argument("--model", type=str, default="qwen3.5:9b")
     parser.add_argument("--ollama-url", type=str, default="http://localhost:11434")
-    parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--max-retries", type=int, default=2)
     parser.add_argument("--output-filename", type=str, default=None)
     args = parser.parse_args()
@@ -130,14 +111,10 @@ def parse_args() -> EvalConfig:
         ground_truth_path=args.ground_truth_path,
         system_prompt_path=args.system_prompt_path,
         output_dir=args.output_dir,
-        split_target=args.split_target,
-        train_n_per_class=args.train_n_per_class,
-        val_n_per_class=args.val_n_per_class,
         positive_class=args.positive_class,
         batch_size=args.batch_size,
         model=args.model,
         ollama_url=args.ollama_url,
-        seed=args.seed,
         max_retries=args.max_retries,
         output_filename=args.output_filename,
     )
@@ -173,130 +150,32 @@ def load_ground_truth(gt_path: Path) -> pd.DataFrame:
     return df
 
 
-def stratified_split(
-    input_df: pd.DataFrame,
-    gt_df: pd.DataFrame,
-    config: EvalConfig,
-) -> tuple[SplitDatasets, SplitDatasets]:
-    """Split both dataframes using gt_df's is_correct for stratification.
-
-    Both dataframes are aligned by row index. The same shuffle/split indices
-    are applied to both.
-
-    Returns:
-        Tuple of (input_splits, gt_splits).
-
-    Raises:
-        ValueError: If input_df and gt_df have different lengths.
-    """
-    if len(input_df) != len(gt_df):
-        raise ValueError(
-            f"Row count mismatch: --data-path has {len(input_df)} rows, --ground-truth-path has {len(gt_df)} rows."
-        )
-
-    def _warn_clip(available: int, requested: int, split_name: str, cls: int) -> int:
-        if available < requested:
-            print(
-                f"[WARN] {split_name}: requested {requested}/class for is_correct={cls}, "
-                f"only {available} available. Using {available}.",
-                file=sys.stderr,
-            )
-        return min(available, requested)
-
-    # Shuffle both together using a shared index permutation from gt_df
-    shuffled_gt = gt_df.sample(frac=1, random_state=config.seed)
-    shuffled_idx = shuffled_gt.index
-    shuffled_input = input_df.loc[shuffled_idx].reset_index(drop=True)
-    shuffled_gt = shuffled_gt.reset_index(drop=True)
-
-    c0_mask = shuffled_gt["is_correct"] == 0
-    c1_mask = shuffled_gt["is_correct"] == 1
-
-    gt_c0 = shuffled_gt[c0_mask].reset_index(drop=True)
-    gt_c1 = shuffled_gt[c1_mask].reset_index(drop=True)
-    in_c0 = shuffled_input[c0_mask.values].reset_index(drop=True)
-    in_c1 = shuffled_input[c1_mask.values].reset_index(drop=True)
-
-    train_n0 = _warn_clip(len(gt_c0), config.train_n_per_class, "train", 0)
-    train_n1 = _warn_clip(len(gt_c1), config.train_n_per_class, "train", 1)
-
-    rem_gt_c0 = gt_c0.iloc[train_n0:].reset_index(drop=True)
-    rem_gt_c1 = gt_c1.iloc[train_n1:].reset_index(drop=True)
-    rem_in_c0 = in_c0.iloc[train_n0:].reset_index(drop=True)
-    rem_in_c1 = in_c1.iloc[train_n1:].reset_index(drop=True)
-
-    val_n0 = _warn_clip(len(rem_gt_c0), config.val_n_per_class, "val", 0)
-    val_n1 = _warn_clip(len(rem_gt_c1), config.val_n_per_class, "val", 1)
-
-    def _concat(*dfs: pd.DataFrame) -> pd.DataFrame:
-        return pd.concat(list(dfs)).reset_index(drop=True)
-
-    input_splits = SplitDatasets(
-        train=_concat(in_c0.iloc[:train_n0], in_c1.iloc[:train_n1]),
-        val=_concat(rem_in_c0.iloc[:val_n0], rem_in_c1.iloc[:val_n1]),
-        eval=_concat(rem_in_c0.iloc[val_n0:], rem_in_c1.iloc[val_n1:]),
-    )
-    gt_splits = SplitDatasets(
-        train=_concat(gt_c0.iloc[:train_n0], gt_c1.iloc[:train_n1]),
-        val=_concat(rem_gt_c0.iloc[:val_n0], rem_gt_c1.iloc[:val_n1]),
-        eval=_concat(rem_gt_c0.iloc[val_n0:], rem_gt_c1.iloc[val_n1:]),
-    )
-    return input_splits, gt_splits
-
-
 def _df_to_csv_str(df: pd.DataFrame, cols: list[str]) -> str:
     """Render DataFrame rows as CSV string with only the given columns (if present)."""
     available = [c for c in cols if c in df.columns]
     return df[available].to_csv(index=False)
 
 
-def _build_few_shot_block(train_input_df: pd.DataFrame, train_gt_df: pd.DataFrame) -> str:
-    """Build few-shot CSV examples block for the user message.
-
-    Input CSV: original (possibly erroneous) extractions from --data-path.
-    Output CSV: manually corrected constructions + is_correct/is_fixed from --ground-truth-path.
-    """
-    input_csv = _df_to_csv_str(train_input_df, _INPUT_COLS)
-    output_csv = _df_to_csv_str(train_gt_df, _INPUT_COLS + ["is_correct", "is_fixed"])
-    return f"Input:\n{input_csv}\nOutput:\n{output_csv}"
-
-
-def build_batch_messages(
-    train_input_df: pd.DataFrame,
-    train_gt_df: pd.DataFrame,
-    batch_input_df: pd.DataFrame,
-    system_prompt: str,
-) -> list[dict[str, str]]:
+def build_batch_messages(batch_input_df: pd.DataFrame, system_prompt: str) -> list[dict[str, str]]:
     """Build ollama messages for a batch of rows.
 
     Structure:
       system: annotation_system_prompt.md content
-      user:   [optional few-shot block] + batch CSV to clean
+      user:   batch CSV to clean
     """
     batch_csv = _df_to_csv_str(batch_input_df, _INPUT_COLS)
-    user_parts: list[str] = []
-
-    if len(train_input_df) > 0:
-        few_shot = _build_few_shot_block(train_input_df, train_gt_df)
-        user_parts.append(few_shot)
-        user_parts.append("---")
-
-    user_parts.append(f"Now clean the following:\n\n{batch_csv}")
-    user_content = "\n\n".join(user_parts)
-
     return [
         {"role": "system", "content": system_prompt},
-        {"role": "user", "content": user_content},
+        {"role": "user", "content": f"Clean the following:\n\n{batch_csv}"},
     ]
 
 
 def _parse_csv_output(raw: str, n_expected: int) -> pd.DataFrame | None:
     """Parse CSV from LLM response and return a DataFrame with exactly n_expected rows.
 
-    Tries three strategies in order:
+    Tries two strategies in order:
     1. Extract content from a ```csv ... ``` code block.
     2. Parse the raw string directly as CSV.
-    3. Return None (all strategies failed or row count mismatch).
 
     Args:
         raw: Raw LLM response string.
@@ -309,8 +188,7 @@ def _parse_csv_output(raw: str, n_expected: int) -> pd.DataFrame | None:
     def _try_parse(text: str) -> pd.DataFrame | None:
         try:
             df = pd.read_csv(io.StringIO(text.strip()))
-            required = {"is_correct", "is_fixed"}
-            if not required.issubset(df.columns):
+            if not {"is_correct", "is_fixed"}.issubset(df.columns):
                 return None
             if len(df) != n_expected:
                 return None
@@ -368,29 +246,31 @@ def call_ollama_batch(
 
 
 def run_inference(
-    target_input_df: pd.DataFrame,
-    target_gt_df: pd.DataFrame,
-    train_input_df: pd.DataFrame,
-    train_gt_df: pd.DataFrame,
-    split_name: SplitName,
+    input_df: pd.DataFrame,
+    gt_df: pd.DataFrame,
     system_prompt: str,
     config: EvalConfig,
 ) -> list[PredictionRecord]:
-    """Run batch LLM inference over target rows, comparing output against ground truth."""
+    """Run batch LLM inference over all rows, comparing output against ground truth."""
+    if len(input_df) != len(gt_df):
+        raise ValueError(
+            f"Row count mismatch: --data-path has {len(input_df)} rows, --ground-truth-path has {len(gt_df)} rows."
+        )
+
     records: list[PredictionRecord] = []
-    total = len(target_input_df)
+    total = len(input_df)
     n_batches = (total + config.batch_size - 1) // config.batch_size
 
     for batch_idx in range(n_batches):
         start = batch_idx * config.batch_size
         end = min(start + config.batch_size, total)
-        batch_input = target_input_df.iloc[start:end].reset_index(drop=True)
-        batch_gt = target_gt_df.iloc[start:end].reset_index(drop=True)
+        batch_input = input_df.iloc[start:end].reset_index(drop=True)
+        batch_gt = gt_df.iloc[start:end].reset_index(drop=True)
         n = len(batch_input)
 
         print(f"[batch {batch_idx + 1}/{n_batches}] rows {start + 1}–{end} / {total}")
 
-        messages = build_batch_messages(train_input_df, train_gt_df, batch_input, system_prompt)
+        messages = build_batch_messages(batch_input, system_prompt)
         raw, parsed_df, is_err = call_ollama_batch(messages, n, config)
 
         for i in range(n):
@@ -406,7 +286,6 @@ def run_inference(
                         construction=str(row_input["construction"]),
                         tokens_raw=str(row_input["tokens"]),
                         sentence=str(row_input["sentence"]),
-                        split=split_name,
                         is_correct_true=is_correct_true,
                         is_fixed_true=is_fixed_true,
                         is_correct_pred=None,
@@ -426,14 +305,12 @@ def run_inference(
                 llm_construction = str(row_pred["construction"]) if "construction" in row_pred.index else None
                 is_correct_match = is_correct_pred == is_correct_true
                 is_fixed_match = is_fixed_pred == is_fixed_true
-                row_exact_match = is_correct_match and is_fixed_match
                 records.append(
                     PredictionRecord(
                         verb=str(row_input["verb"]),
                         construction=str(row_input["construction"]),
                         tokens_raw=str(row_input["tokens"]),
                         sentence=str(row_input["sentence"]),
-                        split=split_name,
                         is_correct_true=is_correct_true,
                         is_fixed_true=is_fixed_true,
                         is_correct_pred=is_correct_pred,
@@ -443,7 +320,7 @@ def run_inference(
                         llm_raw_output=raw,
                         is_correct_match=is_correct_match,
                         is_fixed_match=is_fixed_match,
-                        row_exact_match=row_exact_match,
+                        row_exact_match=is_correct_match and is_fixed_match,
                     )
                 )
     return records
@@ -500,7 +377,7 @@ def compute_metrics(records: list[PredictionRecord], positive_class: int) -> Met
     }
 
 
-def print_metrics(metrics: MetricsDict, positive_class: int, split_name: str) -> None:
+def print_metrics(metrics: MetricsDict, positive_class: int) -> None:
     sep = "-" * 55
 
     def _row(label: str, d: dict[str, float]) -> None:
@@ -510,7 +387,7 @@ def print_metrics(metrics: MetricsDict, positive_class: int, split_name: str) ->
         )
 
     print(sep)
-    print(f"Evaluation Results — split: {split_name}  |  positive_class={positive_class}")
+    print(f"Evaluation Results  |  positive_class={positive_class}")
     print(sep)
     print(f"  Total rows:    {metrics['n_total']}")
     print(f"  Evaluated:     {metrics['n_evaluated']}")
@@ -529,7 +406,7 @@ def save_results(
 ) -> Path:
     config.output_dir.mkdir(parents=True, exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-    stem = config.output_filename or f"{ts}_{config.split_target}"
+    stem = config.output_filename or ts
 
     results_path = config.output_dir / f"{stem}_results.csv"
     metrics_path = config.output_dir / f"{stem}_metrics.json"
@@ -541,7 +418,6 @@ def save_results(
                 "construction": r.construction,
                 "tokens": r.tokens_raw,
                 "sentence": r.sentence,
-                "split": r.split,
                 "is_correct_true": r.is_correct_true,
                 "is_fixed_true": r.is_fixed_true,
                 "is_correct_pred": r.is_correct_pred,
@@ -566,11 +442,8 @@ def save_results(
                 "row_exact_match": metrics["row_exact_match"],
                 "model": config.model,
                 "ollama_url": config.ollama_url,
-                "split_target": config.split_target,
                 "positive_class": config.positive_class,
-                "seed": config.seed,
                 "batch_size": config.batch_size,
-                "train_n_per_class": config.train_n_per_class,
             },
             indent=2,
         )
@@ -592,32 +465,12 @@ def main() -> None:
     gt_df = load_ground_truth(config.ground_truth_path)
     print(f"Loaded {len(input_df)} rows.  is_correct distribution: {gt_df['is_correct'].value_counts().to_dict()}")
 
-    print("Splitting dataset...")
-    input_splits, gt_splits = stratified_split(input_df, gt_df, config)
-    print(f"  train: {len(input_splits.train)} rows")
-    print(f"  val:   {len(input_splits.val)} rows")
-    print(f"  eval:  {len(input_splits.eval)} rows")
+    print(f"\nRunning inference on {len(input_df)} rows...")
+    print(f"Model: {config.model}  |  Batch size: {config.batch_size}\n")
 
-    if config.split_target == "val":
-        target_input, target_gt = input_splits.val, gt_splits.val
-    else:
-        target_input, target_gt = input_splits.eval, gt_splits.eval
-    split_name: SplitName = config.split_target  # type: ignore[assignment]
-
-    print(f"\nRunning inference on '{config.split_target}' split ({len(target_input)} rows)...")
-    print(f"Model: {config.model}  |  Batch size: {config.batch_size}  |  Few-shot rows: {len(input_splits.train)}\n")
-
-    records = run_inference(
-        target_input,
-        target_gt,
-        input_splits.train,
-        gt_splits.train,
-        split_name,
-        system_prompt,
-        config,
-    )
+    records = run_inference(input_df, gt_df, system_prompt, config)
     metrics = compute_metrics(records, config.positive_class)
-    print_metrics(metrics, config.positive_class, config.split_target)
+    print_metrics(metrics, config.positive_class)
     save_results(records, metrics, config)
 
 
