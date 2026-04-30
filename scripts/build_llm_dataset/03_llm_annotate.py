@@ -1,10 +1,14 @@
 """Step 3: Annotate sampled token table with is_correct / is_fixed using Claude API."""
+
 import io
 import time
 from pathlib import Path
 
 import anthropic
 import pandas as pd
+from dotenv import load_dotenv
+
+load_dotenv()
 
 REPO_ROOT = Path(__file__).parent.parent.parent
 INPUT_FILE = REPO_ROOT / "data" / "processed" / "llm_training" / "sampled_token_table.csv"
@@ -15,15 +19,21 @@ MODEL = "claude-sonnet-4-6"
 BATCH_SIZE = 20
 MAX_RETRIES = 3
 
-INPUT_COLS = ["verb", "construction", "tokens", "token_ids", "sentence",
-              "sentence_tokens", "sentence_token_ids", "txt_file"]
+INPUT_COLS = [
+    "verb",
+    "construction",
+    "tokens",
+    "token_ids",
+    "sentence",
+    "sentence_tokens",
+    "sentence_token_ids",
+    "txt_file",
+]
 OUTPUT_COLS = INPUT_COLS + ["is_correct", "is_fixed"]
 
 _USER_MSG_PREFIX = "Here is the input csv format text:\n```{csv}\n"
 _USER_MSG_SUFFIX = (
-    "\n```\n\nRun the task step-by-step and generate the output:\n```{csv}\n"
-    + ",".join(OUTPUT_COLS)
-    + "\n\n```"
+    "\n```\n\nRun the task step-by-step and generate the output:\n```{csv}\n" + ",".join(OUTPUT_COLS) + "\n\n```"
 )
 
 
@@ -46,7 +56,7 @@ def annotate_batch(
     client: anthropic.Anthropic,
     system_prompt: str,
     batch_df: pd.DataFrame,
-) -> pd.DataFrame | None:
+) -> tuple[pd.DataFrame, str] | None:
     csv_input = batch_df[INPUT_COLS].to_csv(index=False)
     user_msg = _build_user_message(csv_input)
 
@@ -55,17 +65,22 @@ def annotate_batch(
             response = client.messages.create(
                 model=MODEL,
                 max_tokens=8192,
+                temperature=0,
                 system=[{"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}],
                 messages=[{"role": "user", "content": user_msg}],
             )
-            csv_str = _extract_csv_from_response(response.content[0].text)
+            first = response.content[0]
+            if not isinstance(first, anthropic.types.TextBlock):
+                raise ValueError(f"Unexpected response block type: {type(first)}")
+            raw_text = first.text
+            csv_str = _extract_csv_from_response(raw_text)
             result = pd.read_csv(io.StringIO(csv_str))
 
             missing = set(OUTPUT_COLS) - set(result.columns)
             if missing:
                 raise ValueError(f"Missing columns in response: {missing}")
 
-            return result[OUTPUT_COLS]
+            return result[OUTPUT_COLS], raw_text
 
         except Exception as e:
             print(f"  Attempt {attempt + 1}/{MAX_RETRIES} failed: {e}")
@@ -106,10 +121,12 @@ def main() -> None:
         batch_df = df.iloc[i : i + BATCH_SIZE]
         print(f"Batch {batch_idx}/{total_batches} ({len(batch_df)} rows)...", end=" ", flush=True)
 
-        result = annotate_batch(client, system_prompt, batch_df)
-        if result is not None:
+        outcome = annotate_batch(client, system_prompt, batch_df)
+        if outcome is not None:
+            result, raw_text = outcome
             checkpoint_path = CHECKPOINT_DIR / f"batch_{batch_idx:04d}.csv"
             result.to_csv(checkpoint_path, index=False)
+            (CHECKPOINT_DIR / f"batch_{batch_idx:04d}_raw.txt").write_text(raw_text)
             results.append(result)
             print("OK")
         else:
