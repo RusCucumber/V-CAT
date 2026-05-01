@@ -49,11 +49,13 @@ def main() -> None:
     )
 
     unmatched = merged["construction"].isna().sum()
-    assert unmatched == 0, f"{unmatched} rows could not be matched to sampled_token_table.csv"
-    assert len(merged) == expected_rows, (
-        f"Duplicate matches: expected {expected_rows} rows, got {len(merged)}. "
-        "A balanced row hit a duplicate (verb, txt_file, sentence_token_ids) group in orig."
-    )
+    if unmatched != 0:
+        raise ValueError(f"{unmatched} rows could not be matched to sampled_token_table.csv")
+    if len(merged) != expected_rows:
+        raise ValueError(
+            f"Duplicate matches: expected {expected_rows} rows, got {len(merged)}. "
+            "A balanced row hit a duplicate (verb, txt_file, sentence_token_ids) group in orig."
+        )
 
     merged[_OUTPUT_COLS].to_csv(OUTPUT_FILE, index=False)
 
