@@ -19,7 +19,9 @@ SYSTEM_PROMPT_FILE = REPO_ROOT / "src" / "prompts" / "annotation_system_prompt.m
 MODEL = "claude-haiku-4-5"
 BATCH_SIZE = 20
 MAX_RETRIES = 3
+MAX_TOKENS = 10_000
 OUTPUT_TPM_LIMIT = 10_000  # haiku: 10k output tokens/min rate limit
+IGNORE_BATCH_IDX: list[int] = [7, 114]  # ignore due to max token limit exceeded
 
 INPUT_COLS = [
     "verb",
@@ -77,7 +79,7 @@ def annotate_batch(
         try:
             response = client.messages.create(
                 model=MODEL,
-                max_tokens=8192,
+                max_tokens=MAX_TOKENS,
                 temperature=0,
                 system=[{"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}],
                 messages=[{"role": "user", "content": user_msg}],
@@ -147,6 +149,10 @@ def main() -> None:
 
         if batch_idx in done_batches:
             print(f"Batch {batch_idx}/{total_batches} ... SKIP")
+            continue
+
+        if batch_idx in IGNORE_BATCH_IDX:
+            print(f"Batch {batch_idx}/{total_batches} ... IGNORE")
             continue
 
         batch_df = df.iloc[i : i + BATCH_SIZE]
