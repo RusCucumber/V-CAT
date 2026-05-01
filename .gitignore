@@ -28,3 +28,7 @@ dist/
 
 # env files
 *.env
+
+# logs
+logs/
+*.log
