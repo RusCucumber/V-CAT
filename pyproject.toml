@@ -13,6 +13,8 @@ dependencies = [
     "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.5.0/en_core_web_sm-3.5.0-py3-none-any.whl",
     "en-core-web-trf @ https://github.com/explosion/spacy-models/releases/download/en_core_web_trf-3.5.0/en_core_web_trf-3.5.0-py3-none-any.whl",
     "marimo>=0.22.4",
+    "anthropic>=0.52.0",
+    "httpx>=0.28.1",
     "ollama>=0.3.3",
     "scikit-learn>=1.8.0",
 ]
@@ -35,6 +37,7 @@ dev = [
     "spacy-huggingface-hub>=0.0.10",
     "pypdf>=6.9.2",
     "pyinstaller>=6.19.0",
+    "python-dotenv>=1.2.2",
 ]
 
 [tool.hatch.metadata]

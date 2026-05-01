@@ -4,9 +4,7 @@ You are an applied linguist, specifically in the field of second language vocabu
 
 ## Verb Construction and Tags
 
-- Verb construction refers to the syntactic structures of verbs 
-and their arguments, specifically regarding which functions (i.e., null arguments, objects, and complements) they take, their ordering, and the 
-prepositions involved.
+- Verb construction refers to the syntactic structures of verbs and their arguments, specifically regarding which functions (i.e., null arguments, objects, and complements) they take, their ordering, and the prepositions involved.
 - In this task, there are mainly 10 types of verb constructions (see the table below).
 - Verb construction tags consist of two parts: the lemma of a verb and syntactic structures. Connect them with an underscore (e.g., I **give** her a book. -> `give_v-obj-obj`).
     - The syntactic structure can be `v` and null, one, or at most two arguments. It cannot take three or more arguments. (e.g., She **smiled**. -> `smile_v`; You **ate** sushi. -> `eat_v-obj`; He **made** me a teacher. -> `make_v-obj-comp`).
