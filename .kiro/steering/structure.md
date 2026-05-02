@@ -41,6 +41,19 @@
 **Purpose**: PyInstaller バンドル環境・開発環境の両方で`notebook.py`を検出して起動するエントリーポイント。`sys.frozen`属性でビルド済みバイナリか否かを判定し、`sys._MEIPASS`（バンドル環境）または`__file__`の親ディレクトリ（開発環境）をベースパスとして使用する  
 **Pattern**: `_resolve_base_dir()` → `_resolve_notebook_path()` → `_launch_marimo()` の3段階で起動処理を分離
 
+### Prompts
+**Location**: `src/prompts/`  
+**Purpose**: LLMへのシステムプロンプトをMarkdownファイルとして管理  
+**Example**: `annotation_system_prompt.md`（VSF構文タグ自動アノテーション用）
+
+### Data Quality Scripts
+**Location**: `scripts/`  
+**Purpose**: VSF抽出品質保証のためのスタンドアローンスクリプト群。メインパッケージ（`vsf_freq_counter`）とは独立して動作する  
+**Pattern**: 番号付きパイプライン（`01_`, `02_`, ...）で順次実行する設計  
+**Sub-directories**:
+- `scripts/build_llm_dataset/` — データ収集から学習データ作成まで（01〜07）。Claude APIを使ってtoken_tableに`is_correct`/`is_fixed`ラベルを付与
+- `scripts/val_eval_dataset_for_llm_cleaning/` — OllamaローカルモデルをCSVバッチで評価し、accuracy/F1をタイムスタンプ付きで`data/processed/val_eval_results/`に保存
+
 ### Tests
 **Location**: `tests/`  
 **Purpose**: pytest単体テスト。各モジュールに対応するテストファイル  
@@ -48,7 +61,10 @@
 
 ### Data
 **Location**: `data/`  
-**Purpose**: `raw/`（元データ）、`processed/`（加工済み）、`external/`（外部データ）の3層構造
+**Purpose**: `raw/`（元データ）、`processed/`（加工済み）、`external/`（外部データ）の3層構造  
+**Notable sub-dirs**:
+- `data/processed/llm_training/` — LLMデータパイプラインの中間成果物（チェックポイント含む）
+- `data/processed/val_eval_results/` — LLM評価結果（`{timestamp}_metrics.json` + `{timestamp}_results.csv`形式）
 
 ## Naming Conventions
 

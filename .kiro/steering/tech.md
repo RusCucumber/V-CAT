@@ -2,7 +2,7 @@
 
 ## Architecture
 
-NLPパイプラインを中心としたレイヤードアーキテクチャ。文書ロード → 構文解析 → VSF構築 → 頻度集計の順で処理が流れる。デスクトップGUIはFletによりPythonコードのまま実装される。
+NLPパイプラインを中心としたレイヤードアーキテクチャ。文書ロード → 構文解析 → VSF構築 → 頻度集計の順で処理が流れる。デスクトップGUIはmarimoノートブックとして実装される。加えて、抽出データの品質保証を目的としたLLMベースのデータ品質パイプラインが`scripts/`に独立して存在する（Anthropic API でアノテーション → Ollama でローカル評価）。
 
 ## Core Technologies
 
@@ -18,6 +18,10 @@ NLPパイプラインを中心としたレイヤードアーキテクチャ。�
 - **spaCy**: 構文解析・依存関係解析（`spacy.prefer_gpu()`でGPU対応）
 - **pandas**: VSF頻度テーブルの生成・操作
 - **marimo**: インタラクティブノートブックGUI
+- **anthropic >= 0.52.0**: Claude API（`claude-haiku-4-5`）によるVSF抽出ラベルの自動アノテーション
+- **httpx**: OllamaローカルAPIへのHTTPアクセス（`/api/chat`エンドポイント）
+- **scikit-learn**: LLM評価スクリプトでのaccuracy・precision/recall/F1算出
+- **python-dotenv**: `.env`ファイルによるAPIキー管理
 
 ## Development Standards
 
@@ -64,6 +68,7 @@ uv run marimo run src/notebook.py
 - **lemmatizer分離**: カスタムモデルにlemmatizer未実装のため、`en_core_web_sm`からパイプ追加
 - **GPU優先**: `spacy.prefer_gpu()`によりGPU利用可能時に自動切替
 - **marimoノートブック**: Flet/Nuitkaを廃止しmarimoへ移行。`src/notebook.py`がGUIエントリーポイントとして機能
+- **二段階LLMアノテーション**: Claude APIでグランドトゥルース生成 → Ollamaローカルモデルで同タスクを評価。外部APIとローカル推論を役割分担
 
 ---
 _Document standards and patterns, not every dependency_
