@@ -33,17 +33,19 @@
 - **Context**: 要件3のルールベース検出でconstruction列をパースして構文要素を抽出する必要がある
 - **Sources Consulted**: `src/prompts/annotation_system_prompt.md`, `data/processed/llm_training/val_input.csv`
 - **Findings**:
-  - construction の形式: `{verb}_{syntactic_structure}` (e.g., `give_v-obj-obl[of]`)
-  - syntactic_structure の要素は `-` で区切られるが、`[bare-inf]`・`[to-inf]` は内部に `-` を含む
+  - construction 列は syntactic structure のみを格納する（`{verb}_` prefix は含まない）。verb は別列 `verb` に存在する
+  - 実際の値例: `v-comp[to-inf]`, `v-obj-obl[w]`, `v-obl[after]`（`annotation_system_prompt.md` の `{verb}_{syntactic_structure}` 表記とは異なる）
+  - syntactic structure の要素は `-` で区切られるが、`[bare-inf]`・`[to-inf]` は内部に `-` を含む
   - `compound:prt` はコロンを含む単一要素
   - aux タグは `[...]` で囲まれる
   - 例: `v-compound:prt[up]`, `v-obj-comp[bare-inf]`, `v-obl[to]-obl[for]`
-- **Implications**: 単純な `-` split では不十分。ブラケット深度をトラッキングして `-` のみで分割する必要がある
+- **Implications**: construction 列の値をそのままパース対象とする（`_` split は不要）。単純な `-` split では不十分。ブラケット深度をトラッキングして `-` のみで分割する必要がある
 
 **選択したパーサーアルゴリズム**:
 ```
-1. construction を最初の '_' で分割し、verb と syntax_part を取得
-2. syntax_part をブラケット深度トラッキングで '-' 分割
+1. construction 列の値（syntactic structure のみ）をそのままパース対象とする
+   （verb は別列のため '_' 分割は不要）
+2. construction 値をブラケット深度トラッキングで '-' 分割
    - '[' → depth++ 、']' → depth--
    - depth == 0 のときの '-' のみを区切りとして使用
 3. 各要素から '[...]' を取り除いて base_element を抽出

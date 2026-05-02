@@ -29,7 +29,7 @@
 | 2.1–2.4 | indexed カラム生成・LLM プロンプト利用・復元 | VerbConstructionCorrector | `_build_indexed_columns()`, `_restore_columns()` | Preprocessing → Postprocessing |
 | 3.1–3.5 | ホワイトリスト・引数カウント・補助タグ検証 | RuleBasedDetector | `detect()` | Rule detection step |
 | 4.1–4.9 | LLM is_correct 判定・バッチ処理・リトライ | LLMErrorDetector | `detect()` | LLM detection step |
-| 5.1–5.8 | LLM construction/tokens/token_ids 訂正・バッチ処理 | LLMErrorCorrector | `correct()` | LLM correction step |
+| 5.1–5.8 | LLM construction/indexed_token 更新・バッチ処理（tokens/token_ids 復元はオーケストレーター） | LLMErrorCorrector | `correct()` | LLM correction step |
 | 6.1–6.5 | オーケストレーター配置・逐次実行・CLI 引数・進捗出力 | VerbConstructionCorrector（全体） | `correct()`, `main()` | 全フロー |
 
 ---
@@ -150,7 +150,7 @@ flowchart TD
     O --> P{CSV パース成功?}
     P -- No, リトライ --> O
     P -- No, max_retries 超過 --> Q[元の値を保持 is_fixed=0]
-    P -- Yes --> R[construction / tokens / token_ids 更新 is_fixed=1]
+    P -- Yes --> R[construction / indexed_token 更新 is_fixed=1]
     Q --> T[後処理: 内部列を削除して出力 CSV 保存]
     R --> T
     S --> T
@@ -167,7 +167,7 @@ flowchart TD
 | VerbConstructionCorrector | Pipeline / Orchestrator | 3 モジュールの逐次実行と CSV I/O を管理 | 1, 2, 6 | RuleBasedDetector (P0), LLMErrorDetector (P0), LLMErrorCorrector (P0), pandas (P0) | Service, Batch |
 | RuleBasedDetector | Detection | ホワイトリスト・引数カウント・補助タグ形式によるローカル検出 | 3 | — | Service |
 | LLMErrorDetector | Detection | Ollama Qwen3.5:9b への is_correct 二値判定クエリ | 4 | httpx (P0), Ollama API (P0) | Service, Batch |
-| LLMErrorCorrector | Correction | Ollama Qwen3.5:9b への construction/tokens/token_ids 訂正クエリ | 5 | httpx (P0), Ollama API (P0) | Service, Batch |
+| LLMErrorCorrector | Correction | Ollama Qwen3.5:9b への construction/indexed_token 更新クエリ（tokens/token_ids 復元はオーケストレーターの _restore_columns() が担う） | 5 | httpx (P0), Ollama API (P0) | Service, Batch |
 
 ---
 
@@ -240,8 +240,7 @@ class VerbConstructionCorrector(metaclass=ABCMeta):
 **Implementation Notes**
 
 - `_build_indexed_columns(df)`: `str_safe_literal_list_eval` / `int_safe_literal_list_eval` で各行の tokens/token_ids を解析し `dict(zip(token_ids, tokens))` で indexed 辞書を生成
-- `_restore_columns(df)`: 訂正後の `indexed_token` から `list(d.values())` を `tokens`、`list(d.keys())` を `token_ids` として復元
-- Risks: `indexed_token` が Python 辞書形式文字列として LLM から返る際にパースエラーが起きうる。`ast.literal_eval` でパースし失敗時は `is_fixed=0` として元の値を保持する
+- `_restore_columns(df)`: `indexed_token` 列（LEC により更新済み、または前処理時のまま）から `list(d.values())` を `tokens`、`list(d.keys())` を `token_ids` として復元する。`tokens`/`token_ids` の更新はこのメソッドのみが行う唯一の箇所であり、LEC は `tokens`/`token_ids` を直接変更しない
 
 ---
 
@@ -256,7 +255,7 @@ class VerbConstructionCorrector(metaclass=ABCMeta):
 
 **Responsibilities & Constraints**
 
-- construction 文字列を `{verb}_{syntax}` の形式でパースし、syntax 部を要素単位に分割する（詳細は データモデル / construction パーサー）
+- construction 列の値（syntactic structure のみ。例: `v-obj-comp[bare-inf]`）をブラケット深度トラッキングにより要素単位に分割する（詳細は データモデル / construction パーサー）
 - base_element が `{v, vcop, obj, comp, obl, compound:prt}` 以外の場合は `_is_rule_error=True`（3.1）
 - `compound:prt` を除いた動詞引数要素（`obj`, `obl`, `comp`）の数が 3 以上の場合は `_is_rule_error=True`（3.2）
 - `comp` に `{bare-inf, -ing, -ed, to-inf, that}` 以外の補助タグが付く場合は `_is_rule_error=True`（3.5）
@@ -363,7 +362,7 @@ class LLMErrorDetector(metaclass=ABCMeta):
 
 | フィールド | 詳細 |
 |----------|------|
-| Intent | `is_correct=0` 行を Ollama Qwen3.5:9b にバッチ問い合わせし、`construction`/`tokens`/`token_ids` を訂正する |
+| Intent | `is_correct=0` 行を Ollama Qwen3.5:9b にバッチ問い合わせし、`construction` および `indexed_token` を更新する（`tokens`/`token_ids` への列復元はオーケストレーターの `_restore_columns()` が担う） |
 | Requirements | 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8 |
 
 **Responsibilities & Constraints**
@@ -371,8 +370,8 @@ class LLMErrorDetector(metaclass=ABCMeta):
 - `is_correct=1` の行は LLM を呼ばず `is_fixed=0` を設定してスキップする（5.3）
 - `is_correct=0` の行を BATCH_SIZE 行ごとにバッチ処理し、訂正後に `is_fixed=1` を設定する（5.1, 5.2）
 - LLM へのプロンプトは `indexed_token`, `indexed_sentence_token`, `construction`, `sentence`, `verb` を含む（2.3）
-- LLM の訂正レスポンスは `construction, indexed_token` の 2 列 CSV 形式（設計決定: research.md 参照）
-- `indexed_token` を `list(d.values())` → `tokens`、`list(d.keys())` → `token_ids` に変換して元の列形式を復元する（2.4）
+- LLM の訂正レスポンスは `row_id, construction, indexed_token` の 3 列 CSV 形式（設計決定: research.md 参照）
+- LLM から受け取った `indexed_token` 文字列を `dict[int, str]` に変換し DataFrame の `indexed_token` 列に格納する。`tokens`/`token_ids` への列復元はこのモジュールでは行わない（2.4 はオーケストレーターが担当）
 - LLM パラメータはエラー検出モジュールと同一（5.6, 5.7）
 - CSV パース失敗時: リトライ後に元の値を保持し `is_fixed=0`（5.8）
 
@@ -398,7 +397,8 @@ class LLMErrorCorrector(metaclass=ABCMeta):
             'indexed_sentence_token', 'sentence', 'verb' 列が存在すること
         Postconditions:
             'is_fixed' 列が追加される
-            is_correct=0 行の construction / tokens / token_ids が更新される（成功時）
+            is_correct=0 行の construction / indexed_token が更新される（成功時）
+            tokens / token_ids への復元はオーケストレーターの _restore_columns() が唯一の担当
             is_correct=1 行は unchanged のまま is_fixed=0 が設定される
         """
         ...
@@ -410,18 +410,20 @@ class LLMErrorCorrector(metaclass=ABCMeta):
 ##### Batch / Job Contract
 
 - **Trigger**: VerbConstructionCorrector から `correct(df)` が呼ばれたとき
-- **Input**: `is_correct=0` 行の DataFrame スライス（BATCH_SIZE 行）
-- **Output**: `construction, indexed_token` の 2 列 CSV
+- **Input**: `is_correct=0` 行の DataFrame スライス（BATCH_SIZE 行）。各行に 0-based の `row_id`（0, 1, ..., N-1）を付与してプロンプトに含める
+- **Output**: `row_id, construction, indexed_token` の 3 列 CSV
+  - `row_id`: バッチ内 0-based 連番（0, 1, ..., N-1）。行対応の検証に使用する
   - `construction`: 訂正済み構文タグ文字列
   - `indexed_token`: `{token_id: token, ...}` 形式の Python 辞書表現（例: `{1: 'see', 2: 'him', 3: 'break'}`）
+- **Row Mapping**: LLM は受信した行を `row_id` 付きで返す。実装側は `row_id` をキーにソートして positional mapping を行い、元の DataFrame インデックスと対応付ける。`row_id` が連番でない・欠損・重複している場合はパース失敗として扱う
 - **Idempotency**: LLM は確率的。同一入力に対して同一出力は保証しない
-- **Recovery**: CSV パース失敗時は最大 `max_retries` 回リトライ。超過時はバッチ全行の元の値を保持し `is_fixed=0` とする
+- **Recovery**: CSV パース失敗または `row_id` 不整合時は最大 `max_retries` 回リトライ。超過時はバッチ全行の元の値を保持し `is_fixed=0` とする
 
 **Implementation Notes**
 
 - `OllamaCorrectionConfig` データクラス（url, model, temperature, top_p, top_k, min_p, presence_penalty, repetition_penalty, max_retries, timeout, batch_size, system_prompt_path）を受け取る具体クラス `OllamaLLMErrorCorrector` として実装
-- `_parse_correction_csv(raw: str, n_expected: int) -> pd.DataFrame | None`: `_parse_csv_output` パターン（evaluate_llm.py 参照）を踏襲。必須列 `{"construction", "indexed_token"}` と行数を検証する
-- `indexed_token` の復元: `ast.literal_eval(row["indexed_token"])` で `dict[int, str]` に変換。失敗時はその行を `is_fixed=0` フォールバックとする
+- `_parse_correction_csv(raw: str, n_expected: int) -> pd.DataFrame | None`: `_parse_csv_output` パターン（evaluate_llm.py 参照）を踏襲。必須列 `{"row_id", "construction", "indexed_token"}` と行数を検証する。さらに `row_id` が `list(range(n_expected))` と一致するか確認し、不一致の場合は `None` を返す。一致時は `row_id` でソートしてから DataFrame を返すことで、LLM が行を並べ替えて返した場合にも正しい positional mapping を保証する
+- `indexed_token` の dict パース: LLM が返した文字列を `ast.literal_eval(row["indexed_token"])` で `dict[int, str]` に変換し DataFrame の `indexed_token` 列に格納する。これは LEC の責務であり、`tokens`/`token_ids` への列復元は行わない。変換失敗時はその行を `is_fixed=0` フォールバックとする
 - Risks: LLM が indexed_token を Python 辞書でなく JSON 形式（`{"1": "see"}`）で返した場合、キーが文字列になる。`{int(k): v for k, v in d.items()}` で正規化する
 
 ---
@@ -459,7 +461,9 @@ VERB_ARG_ELEMENTS  = {"obj", "comp", "obl"}  # 引数カウント対象（compou
 COMP_AUX_TAGS      = {"bare-inf", "-ing", "-ed", "to-inf", "that"}
 ```
 
-**分割アルゴリズム**: ブラケット深度トラッキング（詳細は research.md）
+**入力形式**: construction 列は syntactic structure のみを格納する（`{verb}_` prefix は含まない）。verb は別列 `verb` に存在する。
+
+**分割アルゴリズム**: ブラケット深度トラッキング（詳細は research.md）。construction 列の値を直接パース対象とする。
 
 ```
 入力: "v-obj-comp[bare-inf]"
@@ -495,10 +499,12 @@ COMP_AUX_TAGS      = {"bare-inf", "-ing", "-ed", "to-inf", "that"}
 **訂正モジュール（LLMErrorCorrector）**:
 
 ```csv
-construction,indexed_token
-v-obj-comp[bare-inf],"{1: 'see', 2: 'him', 3: 'break'}"
+row_id,construction,indexed_token
+0,v-obj-comp[bare-inf],"{1: 'see', 2: 'him', 3: 'break'}"
+1,v-obl[to],"{1: 'talk', 2: 'to'}"
 ```
 
+- `row_id`: バッチ内 0-based 連番（0, 1, ..., N-1）。行対応の検証・並べ替えに使用する
 - `construction`: 訂正済み構文タグ文字列
 - `indexed_token`: Python 辞書リテラル形式（`ast.literal_eval` でパース可能）
 
@@ -519,6 +525,7 @@ v-obj-comp[bare-inf],"{1: 'see', 2: 'him', 3: 'break'}"
 | 入力 CSV の列不足 | 必須列が存在しない | `ValueError` で処理中断（1.5） |
 | LLM 検出パース失敗（全リトライ消費） | JSON 形式が不正、長さ/値域エラー | バッチ全行を `is_correct=0`（保守的） |
 | LLM 訂正パース失敗（全リトライ消費） | CSV 形式が不正、列不足、行数不一致 | バッチ全行を `is_fixed=0`（元の値保持） |
+| `row_id` 不整合 | 連番でない・欠損・重複・範囲外（0〜N-1 以外） | パース失敗として扱いリトライ。超過時はバッチ全行を `is_fixed=0` |
 | `indexed_token` の `ast.literal_eval` 失敗 | LLM が JSON 形式で返した場合など | キーを `int()` キャスト後に再試行、失敗時は行単位で `is_fixed=0` |
 | Ollama 接続エラー | httpx 例外 | 例外をそのまま上位に伝播（`raise_for_status()` 使用） |
 
@@ -527,12 +534,12 @@ v-obj-comp[bare-inf],"{1: 'see', 2: 'him', 3: 'break'}"
 各ステップで標準出力に進捗情報を出力する（6.5）:
 
 ```
-[1/3] ルールベース検出: 150 行中 12 行をエラーとして検出
-[2/3] LLM エラー検出: バッチ 1/28 処理中...
-[2/3] LLM エラー検出: 138 行中 45 行を is_correct=0 と判定
-[3/3] LLM エラー訂正: バッチ 1/12 処理中...
-[3/3] LLM エラー訂正: 57 行を訂正。訂正スキップ: 0 行（パースエラー）
-完了: output.csv に 150 行を保存
+[1/3] Rule-based detection: 12 errors detected out of 150 rows
+[2/3] LLM error detection: processing batch 1/28...
+[2/3] LLM error detection: 45 out of 138 rows marked as is_correct=0
+[3/3] LLM error correction: processing batch 1/12...
+[3/3] LLM error correction: 57 rows corrected. Skipped: 0 rows (parse error)
+Done: 150 rows saved to output.csv
 ```
 
 ---
