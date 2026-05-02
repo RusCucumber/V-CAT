@@ -65,6 +65,9 @@ class WhitelistRuleBasedDetector(RuleBasedDetector):
             if i == 0 and base not in VERB_TYPE_ELEMENTS:
                 return True
 
+            if aux_tag is not None and base not in {"comp", "obl", "compound:prt"}:
+                return True
+
             if base == "comp" and aux_tag is not None and aux_tag not in COMP_AUX_TAGS:
                 return True
 
