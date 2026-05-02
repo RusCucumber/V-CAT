@@ -93,7 +93,7 @@ class OllamaCorrectionConfig:
     max_retries: int = 2
     timeout: float = 300.0
     batch_size: int = 5
-    system_prompt_path: Path = field(default_factory=lambda: Path("src/prompts/annotation_system_prompt.md"))
+    system_prompt_path: Path = field(default_factory=lambda: Path("src/prompts/error_correction_system_prompt.md"))
 
 
 class LLMErrorCorrector(metaclass=ABCMeta):
