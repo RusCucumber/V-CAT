@@ -1,0 +1,207 @@
+from __future__ import annotations
+
+import ast
+import io
+import json
+import re
+import sys
+from abc import ABCMeta, abstractmethod
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import httpx
+import pandas as pd
+
+_OLLAMA_CHAT_PATH = "/api/chat"
+_REQUIRED_CSV_COLUMNS = {"row_id", "construction", "indexed_token"}
+
+
+def _parse_correction_csv(raw: str, n_expected: int) -> pd.DataFrame | None:
+    """LLM が返す row_id, construction, indexed_token の 3 列 CSV を解析・検証する。
+
+    必須列・行数・row_id 連番（0〜N-1）を検証し、row_id でソートした DataFrame を返す。
+    検証失敗時は None を返す。
+    """
+
+    def _try_parse(text: str) -> pd.DataFrame | None:
+        try:
+            df = pd.read_csv(io.StringIO(text.strip()))
+        except Exception:
+            return None
+
+        if not _REQUIRED_CSV_COLUMNS.issubset(df.columns):
+            return None
+        if len(df) != n_expected:
+            return None
+
+        try:
+            row_ids = [int(v) for v in df["row_id"]]
+        except (ValueError, TypeError):
+            return None
+
+        if sorted(row_ids) != list(range(n_expected)):
+            return None
+
+        df = df.sort_values("row_id").reset_index(drop=True)
+        return df
+
+    m = re.search(r"```(?:csv)?\s*\n(.*?)```", raw, re.DOTALL)
+    if m:
+        result = _try_parse(m.group(1))
+        if result is not None:
+            return result
+
+    return _try_parse(raw)
+
+
+def _convert_indexed_token_str(raw_str: str) -> dict[int, str] | None:
+    """indexed_token 文字列を dict[int, str] に変換する。
+
+    JSON キー文字列（{"1": "see"}）も int キーに正規化する。
+    変換失敗時は None を返す。
+    """
+    try:
+        d = ast.literal_eval(raw_str)
+    except Exception:
+        return None
+
+    if not isinstance(d, dict):
+        return None
+
+    if not d:
+        return {}
+
+    if all(isinstance(k, int) for k in d.keys()):
+        return d
+
+    try:
+        return {int(k): v for k, v in d.items()}
+    except (ValueError, TypeError):
+        return None
+
+
+@dataclass
+class OllamaCorrectionConfig:
+    url: str = "http://localhost:11434"
+    model: str = "qwen3.5:9b"
+    temperature: float = 0.7
+    top_p: float = 0.8
+    top_k: int = 20
+    min_p: float = 0.0
+    presence_penalty: float = 1.5
+    repetition_penalty: float = 1.0
+    max_retries: int = 2
+    timeout: float = 300.0
+    batch_size: int = 5
+    system_prompt_path: Path = field(default_factory=lambda: Path("src/prompts/error_correction_system_prompt.md"))
+
+
+class LLMErrorCorrector(metaclass=ABCMeta):
+    @abstractmethod
+    def correct(self, df: pd.DataFrame) -> pd.DataFrame:
+        """is_correct=0 の行を訂正し 'is_fixed' 列（int: 0 or 1）を追加した DataFrame を返す。"""
+        ...
+
+    def __call__(self, df: pd.DataFrame) -> pd.DataFrame:
+        return self.correct(df)
+
+
+class OllamaLLMErrorCorrector(LLMErrorCorrector):
+    def __init__(self, config: OllamaCorrectionConfig) -> None:
+        self._config = config
+        self._system_prompt = config.system_prompt_path.read_text(encoding="utf-8")
+
+    def correct(self, df: pd.DataFrame) -> pd.DataFrame:
+        df = df.copy()
+        df["is_fixed"] = 0
+
+        error_mask = df["is_correct"] == 0
+        if not error_mask.any():
+            return df
+
+        error_df = df.loc[error_mask]
+        total = len(error_df)
+        n_batches = (total + self._config.batch_size - 1) // self._config.batch_size
+        n_corrected = 0
+        n_fallback = 0
+
+        for batch_idx in range(n_batches):
+            start = batch_idx * self._config.batch_size
+            end = min(start + self._config.batch_size, total)
+            batch = error_df.iloc[start:end]
+            n = len(batch)
+            batch_orig_indices = list(batch.index)
+
+            print(f"[3/3] LLM error correction: processing batch {batch_idx + 1}/{n_batches}...")
+
+            messages = self._build_messages(batch)
+            parsed = self._call_with_retry(messages, n)
+
+            if parsed is None:
+                n_fallback += n
+                continue
+
+            for _, parsed_row in parsed.iterrows():
+                row_id = int(parsed_row["row_id"])
+                orig_idx = batch_orig_indices[row_id]
+                converted = _convert_indexed_token_str(str(parsed_row["indexed_token"]))
+                if converted is None:
+                    n_fallback += 1
+                else:
+                    df.at[orig_idx, "construction"] = parsed_row["construction"]
+                    df.at[orig_idx, "indexed_token"] = converted
+                    df.at[orig_idx, "is_fixed"] = 1
+                    n_corrected += 1
+
+        print(f"[3/3] LLM error correction: {n_corrected} rows corrected. Skipped: {n_fallback} rows (parse error)")
+        return df
+
+    def _build_messages(self, batch: pd.DataFrame) -> list[dict[str, object]]:
+        rows = []
+        for row_id, (_, row) in enumerate(batch.iterrows()):
+            rows.append(
+                {
+                    "row_id": row_id,
+                    "verb": row["verb"],
+                    "construction": row["construction"],
+                    "indexed_token": str(row["indexed_token"]),
+                    "indexed_sentence_token": str(row["indexed_sentence_token"]),
+                    "sentence": row["sentence"],
+                }
+            )
+        return [
+            {"role": "system", "content": self._system_prompt},
+            {"role": "user", "content": json.dumps(rows, ensure_ascii=False)},
+        ]
+
+    def _call_with_retry(self, messages: list[dict[str, object]], n_expected: int) -> pd.DataFrame | None:
+        config = self._config
+        payload = {
+            "model": config.model,
+            "messages": messages,
+            "think": False,
+            "stream": False,
+            "options": {
+                "temperature": config.temperature,
+                "top_p": config.top_p,
+                "top_k": config.top_k,
+                "min_p": config.min_p,
+                "presence_penalty": config.presence_penalty,
+                "repetition_penalty": config.repetition_penalty,
+            },
+        }
+        for attempt in range(config.max_retries + 1):
+            resp = httpx.post(
+                f"{config.url}{_OLLAMA_CHAT_PATH}",
+                json=payload,
+                timeout=config.timeout,
+            )
+            resp.raise_for_status()
+            raw = resp.json().get("message", {}).get("content", "")
+            parsed = _parse_correction_csv(raw, n_expected)
+            if parsed is not None:
+                return parsed
+            if attempt < config.max_retries:
+                n = f"{attempt + 1}/{config.max_retries + 1}"
+                print(f"  [WARN] CSV parse failed (attempt {n}), retrying...", file=sys.stderr)
+        return None
