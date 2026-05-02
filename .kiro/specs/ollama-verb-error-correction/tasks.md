@@ -49,7 +49,7 @@
   - パース失敗・`ast.literal_eval` 失敗の各ケースに対するユニットテストを記述する
   - _Requirements: 5.2, 5.8_
 
-- [ ] 3.2 OllamaCorrectionConfig と OllamaLLMErrorCorrector の実装
+- [x] 3.2 OllamaCorrectionConfig と OllamaLLMErrorCorrector の実装
   - url, model, temperature, top_p, top_k, min_p, presence_penalty, repetition_penalty, max_retries, timeout, batch_size, system_prompt_path を持つ設定データクラスを作成する
   - `is_correct=1` の行をスキップして `is_fixed=0` を設定するロジックを実装する
   - BATCH_SIZE 行ごとに 0-based row_id を付与して `indexed_token`, `indexed_sentence_token` を使用して Ollama へ訂正リクエストを送信するバッチ処理を実装する
