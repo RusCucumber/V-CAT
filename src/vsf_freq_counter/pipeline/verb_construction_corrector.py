@@ -1,11 +1,31 @@
 from __future__ import annotations
 
+import argparse
 from abc import ABCMeta, abstractmethod
 from pathlib import Path
 
 import pandas as pd
 
 from vsf_freq_counter.common.eval import int_safe_literal_list_eval, str_safe_literal_list_eval
+from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import LLMErrorCorrector
+from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_detector import LLMErrorDetector
+from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import RuleBasedDetector
+
+_REQUIRED_COLUMNS = frozenset(
+    ["verb", "construction", "tokens", "token_ids", "sentence", "sentence_tokens", "sentence_token_ids", "txt_file"]
+)
+_OUTPUT_COLUMNS = [
+    "verb",
+    "construction",
+    "tokens",
+    "token_ids",
+    "sentence",
+    "sentence_tokens",
+    "sentence_token_ids",
+    "txt_file",
+    "is_correct",
+    "is_fixed",
+]
 
 
 def _build_indexed_columns(df: pd.DataFrame) -> pd.DataFrame:
@@ -37,15 +57,15 @@ def _restore_columns(df: pd.DataFrame) -> pd.DataFrame:
 class VerbConstructionCorrector(metaclass=ABCMeta):
     @property
     @abstractmethod
-    def rule_based_detector(self): ...
+    def rule_based_detector(self) -> RuleBasedDetector: ...
 
     @property
     @abstractmethod
-    def llm_error_detector(self): ...
+    def llm_error_detector(self) -> LLMErrorDetector: ...
 
     @property
     @abstractmethod
-    def llm_error_corrector(self): ...
+    def llm_error_corrector(self) -> LLMErrorCorrector: ...
 
     @abstractmethod
     def correct(self, input_path: Path, output_path: Path) -> pd.DataFrame:
@@ -59,3 +79,82 @@ class VerbConstructionCorrector(metaclass=ABCMeta):
 
     def __call__(self, input_path: Path, output_path: Path) -> pd.DataFrame:
         return self.correct(input_path, output_path)
+
+
+class OllamaVerbConstructionCorrector(VerbConstructionCorrector):
+    def __init__(
+        self,
+        rule_based_detector: RuleBasedDetector,
+        llm_error_detector: LLMErrorDetector,
+        llm_error_corrector: LLMErrorCorrector,
+    ) -> None:
+        self._rule_based_detector = rule_based_detector
+        self._llm_error_detector = llm_error_detector
+        self._llm_error_corrector = llm_error_corrector
+
+    @property
+    def rule_based_detector(self) -> RuleBasedDetector:
+        return self._rule_based_detector
+
+    @property
+    def llm_error_detector(self) -> LLMErrorDetector:
+        return self._llm_error_detector
+
+    @property
+    def llm_error_corrector(self) -> LLMErrorCorrector:
+        return self._llm_error_corrector
+
+    def correct(self, input_path: Path, output_path: Path) -> pd.DataFrame:
+        df = pd.read_csv(input_path)
+
+        missing = _REQUIRED_COLUMNS - set(df.columns)
+        if missing:
+            raise ValueError(f"Input CSV is missing required columns: {sorted(missing)}")
+
+        df = _build_indexed_columns(df)
+
+        df = self._rule_based_detector.detect(df)
+        n_rule_errors = int(df["_is_rule_error"].sum())
+        print(f"[1/3] Rule-based detection: {n_rule_errors} errors detected out of {len(df)} rows")
+
+        df = self._llm_error_detector.detect(df)
+
+        df = self._llm_error_corrector.correct(df)
+
+        df = _restore_columns(df)
+        df = df[_OUTPUT_COLUMNS]
+
+        df.to_csv(output_path, index=False)
+        print(f"Done: {len(df)} rows saved to {output_path}")
+
+        return df
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Verb construction error correction pipeline")
+    parser.add_argument("--input", required=True, type=Path, help="Input CSV path")
+    parser.add_argument("--output", required=True, type=Path, help="Output CSV path")
+    args = parser.parse_args()
+
+    from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import (
+        OllamaCorrectionConfig,
+        OllamaLLMErrorCorrector,
+    )
+    from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_detector import (
+        OllamaDetectionConfig,
+        OllamaLLMErrorDetector,
+    )
+    from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import (
+        WhitelistRuleBasedDetector,
+    )
+
+    corrector = OllamaVerbConstructionCorrector(
+        rule_based_detector=WhitelistRuleBasedDetector(),
+        llm_error_detector=OllamaLLMErrorDetector(OllamaDetectionConfig()),
+        llm_error_corrector=OllamaLLMErrorCorrector(OllamaCorrectionConfig()),
+    )
+    corrector.correct(args.input, args.output)
+
+
+if __name__ == "__main__":
+    main()

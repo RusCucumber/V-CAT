@@ -57,7 +57,7 @@
   - パース失敗時にリトライし、max_retries 超過時は元の値を保持して `is_fixed=0` とするフォールバックを実装する
   - _Requirements: 2.3, 5.1, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8_
 
-- [ ] 4. オーケストレーターの実装
+- [x] 4. オーケストレーターの実装
 - [x] 4.1 indexed 列の生成・復元処理の実装
   - `str_safe_literal_list_eval` / `int_safe_literal_list_eval` で tokens / token_ids を解析して `indexed_token = {token_id: token, ...}` 辞書を生成する前処理を実装する
   - sentence_tokens / sentence_token_ids を同様に処理して `indexed_sentence_token` を生成する前処理を実装する
@@ -65,7 +65,7 @@
   - 前処理・後処理のラウンドトリップ正確性をユニットテストで検証する
   - _Requirements: 2.1, 2.2, 2.4_
 
-- [ ] 4.2 パイプライン逐次実行・入力検証・CSV I/O・CLI の実装
+- [x] 4.2 パイプライン逐次実行・入力検証・CSV I/O・CLI の実装
   - 入力 CSV に 8 必須列（verb, construction, tokens, token_ids, sentence, sentence_tokens, sentence_token_ids, txt_file）が揃っているか検証し、不足時に ValueError を発生させる
   - ABCMeta で VerbConstructionCorrector 抽象クラスを定義し、`@property` で 3 サブコンポーネントを保持する具体クラスを実装する
   - ルールベース検出 → LLM 検出 → LLM 訂正の順で 3 モジュールを逐次実行するオーケストレーションを実装する

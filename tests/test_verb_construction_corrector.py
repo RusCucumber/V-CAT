@@ -1,14 +1,87 @@
-"""VerbConstructionCorrector の _build_indexed_columns / _restore_columns ユニットテスト"""
+"""VerbConstructionCorrector の _build_indexed_columns / _restore_columns / OllamaVerbConstructionCorrector ユニットテスト"""
 
 from __future__ import annotations
 
 import pandas as pd
-import pytest  # noqa: F401
+import pytest
 
+from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import LLMErrorCorrector
+from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_detector import LLMErrorDetector
+from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import RuleBasedDetector
 from vsf_freq_counter.pipeline.verb_construction_corrector import (
+    OllamaVerbConstructionCorrector,
     _build_indexed_columns,
     _restore_columns,
 )
+
+# --------------------------------------------------------------------------- #
+# タスク 4.2 テスト用ヘルパー
+# --------------------------------------------------------------------------- #
+
+_REQUIRED_COLS = [
+    "verb",
+    "construction",
+    "tokens",
+    "token_ids",
+    "sentence",
+    "sentence_tokens",
+    "sentence_token_ids",
+    "txt_file",
+]
+
+_OUTPUT_COLS = _REQUIRED_COLS + ["is_correct", "is_fixed"]
+
+
+def _sample_row(**overrides: object) -> dict:
+    row: dict = {
+        "verb": "see",
+        "construction": "v-obj",
+        "tokens": str(["see", "him"]),
+        "token_ids": str([1, 2]),
+        "sentence": "I see him",
+        "sentence_tokens": str(["I", "see", "him"]),
+        "sentence_token_ids": str([0, 1, 2]),
+        "txt_file": "file.txt",
+    }
+    row.update(overrides)
+    return row
+
+
+def _write_input_csv(tmp_path, rows: list[dict] | None = None):
+    if rows is None:
+        rows = [_sample_row()]
+    path = tmp_path / "input.csv"
+    pd.DataFrame(rows).to_csv(path, index=False)
+    return path
+
+
+class _MockRuleBasedDetector(RuleBasedDetector):
+    def detect(self, df: pd.DataFrame) -> pd.DataFrame:
+        df = df.copy()
+        df["_is_rule_error"] = False
+        return df
+
+
+class _MockLLMErrorDetector(LLMErrorDetector):
+    def detect(self, df: pd.DataFrame) -> pd.DataFrame:
+        df = df.copy()
+        df["is_correct"] = 1
+        return df
+
+
+class _MockLLMErrorCorrector(LLMErrorCorrector):
+    def correct(self, df: pd.DataFrame) -> pd.DataFrame:
+        df = df.copy()
+        df["is_fixed"] = 0
+        return df
+
+
+def _make_corrector() -> OllamaVerbConstructionCorrector:
+    return OllamaVerbConstructionCorrector(
+        rule_based_detector=_MockRuleBasedDetector(),
+        llm_error_detector=_MockLLMErrorDetector(),
+        llm_error_corrector=_MockLLMErrorCorrector(),
+    )
 
 
 def _make_input_df(rows: list[dict]) -> pd.DataFrame:
@@ -205,3 +278,131 @@ class TestRoundTrip:
         restored = _restore_columns(_build_indexed_columns(df))
         assert restored["tokens"].iloc[0] == original_tokens
         assert restored["token_ids"].iloc[0] == original_token_ids
+
+
+# --------------------------------------------------------------------------- #
+# OllamaVerbConstructionCorrector のテスト（タスク 4.2）
+# --------------------------------------------------------------------------- #
+
+
+class TestOllamaVerbConstructionCorrectorValidation:
+    """入力バリデーションのテスト"""
+
+    def test_raises_value_error_on_missing_column(self, tmp_path) -> None:
+        rows = [{col: "x" for col in _REQUIRED_COLS if col != "verb"}]
+        path = tmp_path / "input.csv"
+        pd.DataFrame(rows).to_csv(path, index=False)
+        with pytest.raises(ValueError):
+            _make_corrector().correct(path, tmp_path / "out.csv")
+
+    def test_raises_value_error_on_multiple_missing_columns(self, tmp_path) -> None:
+        rows = [{"verb": "see", "construction": "v-obj"}]
+        path = tmp_path / "input.csv"
+        pd.DataFrame(rows).to_csv(path, index=False)
+        with pytest.raises(ValueError):
+            _make_corrector().correct(path, tmp_path / "out.csv")
+
+    def test_no_error_when_all_required_columns_present(self, tmp_path) -> None:
+        path = _write_input_csv(tmp_path)
+        result = _make_corrector().correct(path, tmp_path / "out.csv")
+        assert isinstance(result, pd.DataFrame)
+
+
+class TestOllamaVerbConstructionCorrectorOutput:
+    """出力形式のテスト"""
+
+    def test_output_has_10_columns(self, tmp_path) -> None:
+        path = _write_input_csv(tmp_path)
+        result = _make_corrector().correct(path, tmp_path / "out.csv")
+        assert len(result.columns) == 10
+
+    def test_output_column_order(self, tmp_path) -> None:
+        path = _write_input_csv(tmp_path)
+        result = _make_corrector().correct(path, tmp_path / "out.csv")
+        assert list(result.columns) == _OUTPUT_COLS
+
+    def test_internal_columns_not_in_output(self, tmp_path) -> None:
+        path = _write_input_csv(tmp_path)
+        result = _make_corrector().correct(path, tmp_path / "out.csv")
+        assert "indexed_token" not in result.columns
+        assert "indexed_sentence_token" not in result.columns
+        assert "_is_rule_error" not in result.columns
+
+    def test_row_count_preserved(self, tmp_path) -> None:
+        rows = [_sample_row(txt_file=f"f{i}.txt") for i in range(5)]
+        path = _write_input_csv(tmp_path, rows)
+        result = _make_corrector().correct(path, tmp_path / "out.csv")
+        assert len(result) == 5
+
+    def test_row_order_preserved(self, tmp_path) -> None:
+        rows = [_sample_row(verb=v) for v in ["run", "talk", "walk"]]
+        path = _write_input_csv(tmp_path, rows)
+        result = _make_corrector().correct(path, tmp_path / "out.csv")
+        assert list(result["verb"]) == ["run", "talk", "walk"]
+
+    def test_output_csv_saved(self, tmp_path) -> None:
+        path = _write_input_csv(tmp_path)
+        output_path = tmp_path / "out.csv"
+        _make_corrector().correct(path, output_path)
+        assert output_path.exists()
+
+    def test_output_csv_has_correct_columns(self, tmp_path) -> None:
+        path = _write_input_csv(tmp_path)
+        output_path = tmp_path / "out.csv"
+        _make_corrector().correct(path, output_path)
+        saved = pd.read_csv(output_path)
+        assert list(saved.columns) == _OUTPUT_COLS
+
+    def test_returns_dataframe(self, tmp_path) -> None:
+        path = _write_input_csv(tmp_path)
+        result = _make_corrector().correct(path, tmp_path / "out.csv")
+        assert isinstance(result, pd.DataFrame)
+
+    def test_call_alias_works(self, tmp_path) -> None:
+        path = _write_input_csv(tmp_path)
+        corrector = _make_corrector()
+        result = corrector(path, tmp_path / "out.csv")
+        assert isinstance(result, pd.DataFrame)
+
+    def test_is_correct_in_output(self, tmp_path) -> None:
+        path = _write_input_csv(tmp_path)
+        result = _make_corrector().correct(path, tmp_path / "out.csv")
+        assert "is_correct" in result.columns
+        assert set(result["is_correct"].unique()).issubset({0, 1})
+
+    def test_is_fixed_in_output(self, tmp_path) -> None:
+        path = _write_input_csv(tmp_path)
+        result = _make_corrector().correct(path, tmp_path / "out.csv")
+        assert "is_fixed" in result.columns
+        assert set(result["is_fixed"].unique()).issubset({0, 1})
+
+
+class TestOllamaVerbConstructionCorrectorProperties:
+    """@property アクセサのテスト"""
+
+    def test_rule_based_detector_property(self) -> None:
+        rbd = _MockRuleBasedDetector()
+        corrector = OllamaVerbConstructionCorrector(
+            rule_based_detector=rbd,
+            llm_error_detector=_MockLLMErrorDetector(),
+            llm_error_corrector=_MockLLMErrorCorrector(),
+        )
+        assert corrector.rule_based_detector is rbd
+
+    def test_llm_error_detector_property(self) -> None:
+        led = _MockLLMErrorDetector()
+        corrector = OllamaVerbConstructionCorrector(
+            rule_based_detector=_MockRuleBasedDetector(),
+            llm_error_detector=led,
+            llm_error_corrector=_MockLLMErrorCorrector(),
+        )
+        assert corrector.llm_error_detector is led
+
+    def test_llm_error_corrector_property(self) -> None:
+        lec = _MockLLMErrorCorrector()
+        corrector = OllamaVerbConstructionCorrector(
+            rule_based_detector=_MockRuleBasedDetector(),
+            llm_error_detector=_MockLLMErrorDetector(),
+            llm_error_corrector=lec,
+        )
+        assert corrector.llm_error_corrector is lec
