@@ -8,7 +8,7 @@
   - 正常系（`v-obj-comp[bare-inf]` → `["v", "obj", "comp[bare-inf]"]`）とエッジケースのユニットテストを記述する
   - _Requirements: 3.1, 3.2, 3.5_
 
-- [ ] 1.2 ホワイトリスト・引数カウント・補助タグ検証ロジックの実装
+- [x] 1.2 ホワイトリスト・引数カウント・補助タグ検証ロジックの実装
   - 有効な base_element（v, vcop, obj, comp, obl, compound:prt）によるホワイトリスト検証ロジックを実装する
   - compound:prt を除く動詞引数要素（obj, obl, comp）のカウントが 3 以上の場合を無効と判定するロジックを実装する
   - comp の補助タグが有効セット（bare-inf, -ing, -ed, to-inf, that）以外のときを無効と判定するロジックを実装する
