@@ -58,7 +58,7 @@
   - _Requirements: 2.3, 5.1, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8_
 
 - [ ] 4. オーケストレーターの実装
-- [ ] 4.1 indexed 列の生成・復元処理の実装
+- [x] 4.1 indexed 列の生成・復元処理の実装
   - `str_safe_literal_list_eval` / `int_safe_literal_list_eval` で tokens / token_ids を解析して `indexed_token = {token_id: token, ...}` 辞書を生成する前処理を実装する
   - sentence_tokens / sentence_token_ids を同様に処理して `indexed_sentence_token` を生成する前処理を実装する
   - LEC が更新した `indexed_token` 列から `list(d.values())` を `tokens`、`list(d.keys())` を `token_ids` として復元する後処理を実装する（tokens / token_ids を更新する唯一の箇所）
