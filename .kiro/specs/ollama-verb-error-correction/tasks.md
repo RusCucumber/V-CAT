@@ -41,7 +41,7 @@
   - _Requirements: 2.3, 4.1, 4.4, 4.6, 4.7, 4.8, 4.9_
 
 - [ ] 3. LLM エラー訂正モジュールの実装
-- [ ] 3.1 (P) 訂正レスポンス CSV パーサーと indexed_token 変換の実装
+- [x] 3.1 (P) 訂正レスポンス CSV パーサーと indexed_token 変換の実装
   - LLM が返す `row_id, construction, indexed_token` の 3 列 CSV を解析して必須列・行数・row_id 連番（0〜N-1）を検証する関数を実装する
   - row_id に欠損・重複・範囲外がある場合は None を返すよう実装する
   - indexed_token 文字列を `ast.literal_eval` で `dict[int, str]` に変換し、JSON キー文字列（`{"1": "see"}`）を int キーに正規化する
