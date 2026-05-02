@@ -7,6 +7,7 @@ from pathlib import Path
 import pandas as pd
 
 from vsf_freq_counter.common.eval import int_safe_literal_list_eval, str_safe_literal_list_eval
+from vsf_freq_counter.common.value_checker import validate_all_lengths_same
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import LLMErrorCorrector
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_detector import LLMErrorDetector
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import RuleBasedDetector
@@ -37,6 +38,9 @@ def _build_indexed_columns(df: pd.DataFrame) -> pd.DataFrame:
     def _to_indexed(tokens_str: str, token_ids_str: str) -> dict[int, str]:
         tokens = str_safe_literal_list_eval(tokens_str)
         token_ids = int_safe_literal_list_eval(token_ids_str)
+
+        validate_all_lengths_same(tokens, token_ids)
+
         return dict(zip(token_ids, tokens))
 
     df["indexed_token"] = df.apply(lambda row: _to_indexed(row["tokens"], row["token_ids"]), axis=1)
