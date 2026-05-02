@@ -1,6 +1,6 @@
 # 実装計画
 
-- [ ] 1. ルールベースエラー検出モジュールの実装
+- [x] 1. ルールベースエラー検出モジュールの実装
 - [x] 1.1 (P) construction 文字列パーサー関数の実装
   - `-` で結合された構文要素文字列をブラケット深度トラッキングにより要素単位に分割する関数を実装する
   - `compound:prt[up]`、`comp[bare-inf]`、`obl[to]-obl[for]` などネストを含む複合要素を正しく扱う
@@ -24,14 +24,14 @@
   - サンプル DataFrame を用いた `_is_rule_error` 列の値検証インテグレーションテストを記述する
   - _Requirements: 3.3, 3.4, 6.2_
 
-- [ ] 2. エラー検出用プロンプトと LLM エラー検出モジュールの実装
-- [ ] 2.1 (P) エラー検出用システムプロンプトの作成
+- [x] 2. エラー検出用プロンプトと LLM エラー検出モジュールの実装
+- [x] 2.1 (P) エラー検出用システムプロンプトの作成
   - construction ラベルの正誤を二値判定するプロンプトを `src/prompts/error_detection_system_prompt.md` として作成する
   - バッチ内の各行について `indexed_token`, `indexed_sentence_token`, `construction`, `sentence`, `verb` を含む入力形式を定義し、`tokens` / `token_ids` 生の列は含めない
   - `{"results": [0, 1, ...]}` JSON 形式（要素数 = バッチ行数、値は 0 または 1）でのレスポンスを要求するよう定義する
   - _Requirements: 4.2, 4.3, 4.5_
 
-- [ ] 2.2 (P) OllamaDetectionConfig と OllamaLLMErrorDetector の実装
+- [x] 2.2 (P) OllamaDetectionConfig と OllamaLLMErrorDetector の実装
   - url, model, temperature, top_p, top_k, min_p, presence_penalty, repetition_penalty, max_retries, timeout, batch_size, system_prompt_path を持つ設定データクラスを作成する
   - `_is_rule_error=True` の行はスキップして自動的に `is_correct=0` を設定するロジックを実装する
   - BATCH_SIZE 行ごとに `indexed_token`, `indexed_sentence_token` を使用して Ollama `/api/chat` へ httpx でリクエストを送信するバッチ処理を実装する
