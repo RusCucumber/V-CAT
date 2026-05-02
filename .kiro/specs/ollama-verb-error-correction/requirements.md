@@ -42,26 +42,29 @@
 
 #### 受け入れ基準
 
-1. The Rule-Based Detection Module shall `construction` 列に `parataxis`, `dep`, `appos`, `iobj` などの構文タグとして許容されない UD 依存関係ラベルが含まれる行を無効（invalid）と判定する。
+1. The Rule-Based Detection Module shall `construction` 列の構文構造部において `v`, `vcop`, `obj`, `comp`, `obl`, `compound:prt` 以外の要素が含まれる行を無効（invalid）と判定する（有効な構文タグの定義は `src/prompts/annotation_system_prompt.md` に従う）。
 2. The Rule-Based Detection Module shall `construction` 列の構文構造部において `compound:prt` を除いた動詞引数要素（`obj`, `obl`, `comp` 等）の数が 3 以上となる行を無効と判定する。
 3. When 行が無効と判定された場合, the Rule-Based Detection Module shall その行を「ルールベースエラー行」としてフラグ付けし、後続の LLM エラー検出モジュールの処理対象から除外する。
 4. When 行が有効と判定された場合, the Rule-Based Detection Module shall その行を後続の LLM エラー検出モジュールへ渡す。
-5. The Rule-Based Detection Module shall `annotation_system_prompt.md` に定義された許容補助タグ（`[bare-inf]`, `[-ing]`, `[-ed]`, `[to-inf]`, `[that]`, `compound:prt[{prep}]`, `obl[{prep}]`）以外の補助タグを含む `construction` 列を無効と判定する。
+5. The Rule-Based Detection Module shall 補助タグとして `[bare-inf]`, `[-ing]`, `[-ed]`, `[to-inf]`, `[that]` 以外の形式が `comp` に付加されている場合、または `obl`・`compound:prt` に前置詞以外が付加されている場合、その行を無効と判定する。
 
 ---
 
 ### 要件 4: LLM ベースのエラー検出モジュール
 
-**目的:** NLP 研究者として、ルールでは捕捉しきれない意味的・文脈的なタグエラーを LLM で検出したい。これにより手動確認のコストを削減し、データ品質を向上できる。
+**目的:** NLP 研究者として、ルールでは捕捉しきれない意味的・文脈的な `construction` ラベルのエラーを LLM で検出したい。これにより手動確認のコストを削減し、データ品質を向上できる。
 
 #### 受け入れ基準
 
 1. The LLM-Based Detection Module shall ルールベースエラー検出モジュールが有効と判定した行のみを処理対象とする。
-2. When 処理対象行を LLM に問い合わせた場合, the LLM-Based Detection Module shall LLM の判定に基づき `is_correct` 列に 1（正確）または 0（エラーあり）を付与する。
-3. The LLM-Based Detection Module shall ルールベースエラーとして検出された行に対しては `is_correct = 0` を自動的に設定し、LLM への問い合わせを行わない。
-4. The LLM-Based Detection Module shall Ollama の Qwen3.5:9b モデルを使用し、think モードを無効にして推論を実行する。
-5. The LLM-Based Detection Module shall LLM 呼び出しパラメータとして `temperature=0.7`, `top_p=0.8`, `top_k=20`, `min_p=0.0`, `presence_penalty=1.5`, `repetition_penalty=1.0` を使用する。
-6. If LLM のレスポンスが有効な形式で返却されない場合, the LLM-Based Detection Module shall リトライを実行する。
+2. The LLM-Based Detection Module shall LLM への問い合わせにおいて `construction` ラベルの正誤判定のみを求め、`tokens` および `token_ids` の検証は含めない。
+3. When 処理対象行を LLM に問い合わせた場合, the LLM-Based Detection Module shall 各行について `is_correct` の値（1: 正確、0: エラーあり）のみを LLM から取得し、CSV 全体の返却は求めない。
+4. The LLM-Based Detection Module shall ルールベースエラーとして検出された行に対しては `is_correct = 0` を自動的に設定し、LLM への問い合わせを行わない。
+5. The LLM-Based Detection Module shall LLM へ渡すプロンプトを `src/prompts/` ディレクトリ配下のファイルから読み込み、プロンプトファイルのパスを設定として変更可能にする。
+6. The LLM-Based Detection Module shall 1 回の LLM 呼び出しで処理する入力 CSV の行数を `BATCH_SIZE` 変数で設定できるようにする。
+7. The LLM-Based Detection Module shall Ollama の Qwen3.5:9b モデルを使用し、think モードを無効にして推論を実行する。
+8. The LLM-Based Detection Module shall LLM 呼び出しパラメータとして `temperature=0.7`, `top_p=0.8`, `top_k=20`, `min_p=0.0`, `presence_penalty=1.5`, `repetition_penalty=1.0` を使用する。
+9. If LLM のレスポンスが有効な形式で返却されない場合, the LLM-Based Detection Module shall リトライを実行する。
 
 ---
 
@@ -72,13 +75,13 @@
 #### 受け入れ基準
 
 1. The LLM-Based Correction Module shall `is_correct = 0` と判定された全行（ルールベース・LLM ベース双方の検出結果を含む）を訂正対象とする。
-2. When 訂正対象行を LLM に問い合わせた場合, the LLM-Based Correction Module shall `construction`, `tokens`, `token_ids` の 3 列を訂正した結果を出力に反映する。
-3. When `construction`, `tokens`, `token_ids` のうち少なくとも 1 列が変更された場合, the LLM-Based Correction Module shall `is_fixed = 1` を設定する。
-4. When `construction`, `tokens`, `token_ids` のいずれも変更されなかった場合, the LLM-Based Correction Module shall `is_fixed = 0` を設定する。
-5. The LLM-Based Correction Module shall Ollama の Qwen3.5:9b モデルを使用し、think モードを無効にして推論を実行する。
-6. The LLM-Based Correction Module shall LLM 呼び出しパラメータとして `temperature=0.7`, `top_p=0.8`, `top_k=20`, `min_p=0.0`, `presence_penalty=1.5`, `repetition_penalty=1.0` を使用する。
-7. If LLM のレスポンスが有効な形式で返却されない場合, the LLM-Based Correction Module shall リトライを実行する。
-8. When `is_correct = 1` と判定された行の場合, the LLM-Based Correction Module shall `is_fixed = 0` を設定し訂正処理をスキップする。
+2. When 訂正対象行を LLM に問い合わせた場合, the LLM-Based Correction Module shall `construction`, `tokens`, `token_ids` の 3 列を訂正した結果を出力に反映し、`is_fixed = 1` を設定する。
+3. When `is_correct = 1` と判定された行の場合, the LLM-Based Correction Module shall `is_fixed = 0` を設定し訂正処理をスキップする。
+4. The LLM-Based Correction Module shall LLM へ渡すプロンプトを `src/prompts/` ディレクトリ配下のファイルから読み込み、プロンプトファイルのパスを設定として変更可能にする。
+5. The LLM-Based Correction Module shall 1 回の LLM 呼び出しで処理する入力 CSV の行数を `BATCH_SIZE` 変数で設定できるようにする。
+6. The LLM-Based Correction Module shall Ollama の Qwen3.5:9b モデルを使用し、think モードを無効にして推論を実行する。
+7. The LLM-Based Correction Module shall LLM 呼び出しパラメータとして `temperature=0.7`, `top_p=0.8`, `top_k=20`, `min_p=0.0`, `presence_penalty=1.5`, `repetition_penalty=1.0` を使用する。
+8. If LLM のレスポンスが有効な形式で返却されない場合, the LLM-Based Correction Module shall リトライを実行する。
 
 ---
 
