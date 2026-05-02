@@ -16,7 +16,7 @@
   - 各判定ルールの有効・無効パターンに対するユニットテストを記述する
   - _Requirements: 3.1, 3.2, 3.5_
 
-- [ ] 1.3 RuleBasedDetector 抽象クラスと具体クラスの作成
+- [x] 1.3 RuleBasedDetector 抽象クラスと具体クラスの作成
   - ABCMeta パターンで `detect(df)` インターフェースを定義し、`_is_rule_error` 列（bool）の付与を保証する
   - DataFrame 全行に検証ロジックを適用して `_is_rule_error` 列を付与して返す具体クラスを実装する
   - `__call__` を `detect` のエイリアスとして実装する

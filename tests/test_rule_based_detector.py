@@ -1,3 +1,4 @@
+import pandas as pd
 import pytest
 
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import (
@@ -206,3 +207,58 @@ class TestWhitelistRuleBasedDetectorIsInvalid:
         self, detector: WhitelistRuleBasedDetector, construction: str
     ) -> None:
         assert detector._is_invalid(construction) is True
+
+
+class TestWhitelistRuleBasedDetectorIntegration:
+    """WhitelistRuleBasedDetector.detect() インテグレーションテスト"""
+
+    SAMPLE_CONSTRUCTIONS = [
+        ("v-obj", False),                      # 有効: 標準的な他動詞
+        ("v-compound:prt[up]", False),         # 有効: 句動詞
+        ("v-obl[to]-obl[for]", False),         # 有効: 2 obl 要素
+        ("v-comp[bare-inf]", False),           # 有効: comp + bare-inf
+        ("v-obj-obl[to]-comp[bare-inf]", True),# 無効: 引数 3 個
+        ("v-nsubj", True),                     # 無効: ホワイトリスト外
+        ("v-comp[about]", True),               # 無効: comp の aux_tag 不正
+        ("v-obl[bare-inf]", True),             # 無効: obl に COMP 補助タグ
+        ("obj-v", True),                       # 無効: 先頭が動詞型でない
+    ]
+
+    @pytest.fixture
+    def sample_df(self) -> pd.DataFrame:
+        constructions, _ = zip(*self.SAMPLE_CONSTRUCTIONS)
+        return pd.DataFrame({"construction": list(constructions)})
+
+    @pytest.fixture
+    def expected_flags(self) -> list[bool]:
+        _, flags = zip(*self.SAMPLE_CONSTRUCTIONS)
+        return list(flags)
+
+    def test_detect_adds_is_rule_error_column(self, sample_df: pd.DataFrame) -> None:
+        result = WhitelistRuleBasedDetector().detect(sample_df)
+        assert "_is_rule_error" in result.columns
+
+    def test_detect_is_rule_error_values(
+        self, sample_df: pd.DataFrame, expected_flags: list[bool]
+    ) -> None:
+        result = WhitelistRuleBasedDetector().detect(sample_df)
+        assert list(result["_is_rule_error"]) == expected_flags
+
+    def test_detect_preserves_row_count(self, sample_df: pd.DataFrame) -> None:
+        result = WhitelistRuleBasedDetector().detect(sample_df)
+        assert len(result) == len(sample_df)
+
+    def test_detect_preserves_row_order(self, sample_df: pd.DataFrame) -> None:
+        result = WhitelistRuleBasedDetector().detect(sample_df)
+        assert list(result["construction"]) == list(sample_df["construction"])
+
+    def test_detect_does_not_modify_input(self, sample_df: pd.DataFrame) -> None:
+        original_columns = list(sample_df.columns)
+        WhitelistRuleBasedDetector().detect(sample_df)
+        assert list(sample_df.columns) == original_columns
+
+    def test_call_alias_equals_detect(self, sample_df: pd.DataFrame) -> None:
+        detector = WhitelistRuleBasedDetector()
+        result_detect = detector.detect(sample_df)
+        result_call = detector(sample_df)
+        pd.testing.assert_frame_equal(result_detect, result_call)
