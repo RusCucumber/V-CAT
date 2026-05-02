@@ -2,12 +2,26 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
 import pandas as pd
 import pytest
 
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import LLMErrorCorrector
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_detector import LLMErrorDetector
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import RuleBasedDetector
+from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import (
+    LLMErrorCorrector,
+    OllamaCorrectionConfig,
+    OllamaLLMErrorCorrector,
+)
+from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_detector import (
+    LLMErrorDetector,
+    OllamaDetectionConfig,
+    OllamaLLMErrorDetector,
+)
+from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import (
+    RuleBasedDetector,
+    WhitelistRuleBasedDetector,
+)
 from vsf_freq_counter.pipeline.verb_construction_corrector import (
     OllamaVerbConstructionCorrector,
     _build_indexed_columns,
@@ -406,3 +420,185 @@ class TestOllamaVerbConstructionCorrectorProperties:
             llm_error_corrector=lec,
         )
         assert corrector.llm_error_corrector is lec
+
+
+# --------------------------------------------------------------------------- #
+# タスク 5.4: E2E パイプラインテスト（実サブコンポーネント + httpx モック）
+# --------------------------------------------------------------------------- #
+
+# サンプルデータ: 3 行。row1 はルールエラー、row2 は LLM 検出エラー
+_E2E_ROWS = [
+    {
+        "verb": "see",
+        "construction": "v-obj",          # valid, LLM: is_correct=1
+        "tokens": "['see', 'him']",
+        "token_ids": "[1, 2]",
+        "sentence": "I see him.",
+        "sentence_tokens": "['I', 'see', 'him']",
+        "sentence_token_ids": "[0, 1, 2]",
+        "txt_file": "file.txt",
+    },
+    {
+        "verb": "bad",
+        "construction": "v-nsubj",         # rule error → is_correct=0 auto
+        "tokens": "['bad']",
+        "token_ids": "[1]",
+        "sentence": "I bad.",
+        "sentence_tokens": "['I', 'bad']",
+        "sentence_token_ids": "[0, 1]",
+        "txt_file": "file.txt",
+    },
+    {
+        "verb": "keep",
+        "construction": "v-obj-comp[-ing]",  # valid, LLM: is_correct=0
+        "tokens": "['keep', 'them', 'waiting']",
+        "token_ids": "[15, 16, 17]",
+        "sentence": "We kept them waiting.",
+        "sentence_tokens": "['We', 'kept', 'them', 'waiting']",
+        "sentence_token_ids": "[14, 15, 16, 17]",
+        "txt_file": "file.txt",
+    },
+]
+
+# 検出バッチ: valid な row0, row2 の 2 行 → row0 correct, row2 incorrect
+_E2E_DETECTION_CONTENT = '{"results": [1, 0]}'
+
+# 訂正バッチ: is_correct=0 の row1, row2 が batch row_id 0,1 で渡される
+_E2E_CORRECTION_CONTENT = (
+    "row_id,construction,indexed_token\n"
+    "0,v-obj,\"{1: 'bad'}\"\n"
+    "1,v-comp[-ing],\"{15: 'keep', 17: 'waiting'}\""
+)
+
+
+def _e2e_detection_resp() -> MagicMock:
+    m = MagicMock()
+    m.json.return_value = {"message": {"content": _E2E_DETECTION_CONTENT}}
+    return m
+
+
+def _e2e_correction_resp() -> MagicMock:
+    m = MagicMock()
+    m.json.return_value = {"message": {"content": _E2E_CORRECTION_CONTENT}}
+    return m
+
+
+@pytest.fixture
+def e2e_detection_prompt(tmp_path: Path) -> Path:
+    p = tmp_path / "detection_prompt.md"
+    p.write_text("# Detection Prompt", encoding="utf-8")
+    return p
+
+
+@pytest.fixture
+def e2e_correction_prompt(tmp_path: Path) -> Path:
+    p = tmp_path / "correction_prompt.md"
+    p.write_text("# Correction Prompt", encoding="utf-8")
+    return p
+
+
+@pytest.fixture
+def e2e_input_csv(tmp_path: Path) -> Path:
+    path = tmp_path / "e2e_input.csv"
+    pd.DataFrame(_E2E_ROWS).to_csv(path, index=False)
+    return path
+
+
+def _make_e2e_corrector(detection_prompt: Path, correction_prompt: Path) -> OllamaVerbConstructionCorrector:
+    return OllamaVerbConstructionCorrector(
+        rule_based_detector=WhitelistRuleBasedDetector(),
+        llm_error_detector=OllamaLLMErrorDetector(
+            OllamaDetectionConfig(max_retries=0, batch_size=5, system_prompt_path=detection_prompt)
+        ),
+        llm_error_corrector=OllamaLLMErrorCorrector(
+            OllamaCorrectionConfig(max_retries=0, batch_size=5, system_prompt_path=correction_prompt)
+        ),
+    )
+
+
+class TestE2EFullPipeline:
+    """E2E テスト: 実サブコンポーネント + httpx モックで全パイプラインを検証する"""
+
+    def _run(self, e2e_input_csv: Path, tmp_path: Path, dp: Path, cp: Path) -> pd.DataFrame:
+        with patch("httpx.post", side_effect=[_e2e_detection_resp(), _e2e_correction_resp()]):
+            return _make_e2e_corrector(dp, cp).correct(e2e_input_csv, tmp_path / "out.csv")
+
+    def test_output_has_10_columns(
+        self, e2e_input_csv: Path, tmp_path: Path, e2e_detection_prompt: Path, e2e_correction_prompt: Path
+    ) -> None:
+        result = self._run(e2e_input_csv, tmp_path, e2e_detection_prompt, e2e_correction_prompt)
+        assert len(result.columns) == 10
+
+    def test_output_column_order(
+        self, e2e_input_csv: Path, tmp_path: Path, e2e_detection_prompt: Path, e2e_correction_prompt: Path
+    ) -> None:
+        result = self._run(e2e_input_csv, tmp_path, e2e_detection_prompt, e2e_correction_prompt)
+        assert list(result.columns) == _OUTPUT_COLS
+
+    def test_row_count_preserved(
+        self, e2e_input_csv: Path, tmp_path: Path, e2e_detection_prompt: Path, e2e_correction_prompt: Path
+    ) -> None:
+        result = self._run(e2e_input_csv, tmp_path, e2e_detection_prompt, e2e_correction_prompt)
+        assert len(result) == 3
+
+    def test_row_order_preserved(
+        self, e2e_input_csv: Path, tmp_path: Path, e2e_detection_prompt: Path, e2e_correction_prompt: Path
+    ) -> None:
+        result = self._run(e2e_input_csv, tmp_path, e2e_detection_prompt, e2e_correction_prompt)
+        assert list(result["verb"]) == ["see", "bad", "keep"]
+
+    def test_is_correct_values(
+        self, e2e_input_csv: Path, tmp_path: Path, e2e_detection_prompt: Path, e2e_correction_prompt: Path
+    ) -> None:
+        # row0: LLM correct=1, row1: rule error=0, row2: LLM incorrect=0
+        result = self._run(e2e_input_csv, tmp_path, e2e_detection_prompt, e2e_correction_prompt)
+        assert list(result["is_correct"]) == [1, 0, 0]
+
+    def test_is_fixed_values(
+        self, e2e_input_csv: Path, tmp_path: Path, e2e_detection_prompt: Path, e2e_correction_prompt: Path
+    ) -> None:
+        # row0: skipped (is_correct=1)=0, row1: corrected=1, row2: corrected=1
+        result = self._run(e2e_input_csv, tmp_path, e2e_detection_prompt, e2e_correction_prompt)
+        assert list(result["is_fixed"]) == [0, 1, 1]
+
+    def test_internal_columns_not_in_output(
+        self, e2e_input_csv: Path, tmp_path: Path, e2e_detection_prompt: Path, e2e_correction_prompt: Path
+    ) -> None:
+        result = self._run(e2e_input_csv, tmp_path, e2e_detection_prompt, e2e_correction_prompt)
+        assert "indexed_token" not in result.columns
+        assert "indexed_sentence_token" not in result.columns
+        assert "_is_rule_error" not in result.columns
+
+    def test_output_csv_saved(
+        self, e2e_input_csv: Path, tmp_path: Path, e2e_detection_prompt: Path, e2e_correction_prompt: Path
+    ) -> None:
+        out = tmp_path / "out.csv"
+        with patch("httpx.post", side_effect=[_e2e_detection_resp(), _e2e_correction_resp()]):
+            _make_e2e_corrector(e2e_detection_prompt, e2e_correction_prompt).correct(e2e_input_csv, out)
+        assert out.exists()
+        saved = pd.read_csv(out)
+        assert list(saved.columns) == _OUTPUT_COLS
+
+    def test_corrected_construction_updated(
+        self, e2e_input_csv: Path, tmp_path: Path, e2e_detection_prompt: Path, e2e_correction_prompt: Path
+    ) -> None:
+        result = self._run(e2e_input_csv, tmp_path, e2e_detection_prompt, e2e_correction_prompt)
+        assert result.iloc[1]["construction"] == "v-obj"        # row1 corrected
+        assert result.iloc[2]["construction"] == "v-comp[-ing]"  # row2 corrected
+
+    def test_tokens_restored_from_indexed_token(
+        self, e2e_input_csv: Path, tmp_path: Path, e2e_detection_prompt: Path, e2e_correction_prompt: Path
+    ) -> None:
+        result = self._run(e2e_input_csv, tmp_path, e2e_detection_prompt, e2e_correction_prompt)
+        # row1: indexed_token was updated to {1: 'bad'} → tokens=['bad'], token_ids=[1]
+        # _restore_columns stores lists directly (not stringified)
+        assert result.iloc[1]["tokens"] == ["bad"]
+        assert result.iloc[1]["token_ids"] == [1]
+
+    def test_value_error_on_missing_column(
+        self, tmp_path: Path, e2e_detection_prompt: Path, e2e_correction_prompt: Path
+    ) -> None:
+        path = tmp_path / "bad_input.csv"
+        pd.DataFrame([{"verb": "see", "construction": "v-obj"}]).to_csv(path, index=False)
+        with pytest.raises(ValueError):
+            _make_e2e_corrector(e2e_detection_prompt, e2e_correction_prompt).correct(path, tmp_path / "out.csv")

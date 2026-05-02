@@ -74,26 +74,26 @@
   - `--input` と `--output` の実行時引数を受け取る `main()` 関数を実装して `python -m vsf_freq_counter.pipeline.verb_construction_corrector` 形式で実行可能にする
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 6.1, 6.3, 6.4, 6.5_
 
-- [ ] 5. テストの実装
-- [ ] 5.1 (P) construction パーサーとルールベース検出のテスト
+- [x] 5. テストの実装
+- [x] 5.1 (P) construction パーサーとルールベース検出のテスト
   - `_split_syntax_elements()` の正常系（`v-obj-comp[bare-inf]` → 3 要素など）とエッジケース（compound:prt[up]、ネスト不正）のユニットテストを記述する
   - ホワイトリスト違反・引数カウント超過・comp 補助タグ不正・obl 前置詞以外の各無効判定ケースのユニットテストを記述する
   - サンプル DataFrame を用いた `_is_rule_error` 列の値検証インテグレーションテストを記述する
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5_
 
-- [ ] 5.2 (P) indexed 列処理と LLM エラー検出のテスト
+- [x] 5.2 (P) indexed 列処理と LLM エラー検出のテスト
   - `_build_indexed_columns()` と `_restore_columns()` のラウンドトリップテストを記述する
   - `_parse_json_results()` の正常形式・JSON コードブロック形式・不正形式（長さ不一致・値域外）のユニットテストを記述する
   - httpx モックを使って OllamaLLMErrorDetector の正常 JSON・不正 JSON・リトライ挙動・max_retries 超過フォールバックをテストする
   - _Requirements: 2.1, 2.2, 2.4, 4.1, 4.4, 4.6, 4.7, 4.8, 4.9_
 
-- [ ] 5.3 (P) LLM エラー訂正のテスト
+- [x] 5.3 (P) LLM エラー訂正のテスト
   - `_parse_correction_csv()` の正常 CSV・row_id 不整合（欠損・重複・範囲外）・列不足・行数不一致のユニットテストを記述する
   - indexed_token JSON キー文字列（`{"1": "see"}`）の int 正規化ロジックをテストする
   - httpx モックを使って OllamaLLMErrorCorrector の正常 CSV・不正 CSV・リトライ挙動・max_retries 超過フォールバックをテストする
   - _Requirements: 5.1, 5.2, 5.3, 5.5, 5.6, 5.7, 5.8_
 
-- [ ] 5.4 パイプライン E2E テスト
+- [x] 5.4 パイプライン E2E テスト
   - サンプル CSV（必須 8 列）を入力として VerbConstructionCorrector の `correct()` を実行し、Ollama 呼び出しを httpx モックで置き換える
   - 出力 CSV の列構成（10 列）・行数・行順・is_correct / is_fixed 値が期待通りであることを検証する
   - 必須列が不足した入力 CSV を与えたとき ValueError が発生することを検証する
