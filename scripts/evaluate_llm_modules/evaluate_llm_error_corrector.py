@@ -160,21 +160,22 @@ def compute_metrics(result_df: pd.DataFrame, positive_class: int) -> MetricsDict
     n_correct_rows = int((result_df["is_correct_gt"] == 1).sum())
     n_error_rows = n_total - n_correct_rows
 
-    # is_fixed メトリクス（全行）
-    y_true_if = result_df["is_fixed_true"].tolist()
-    y_pred_if = result_df["is_fixed_pred"].tolist()
-
-    # construction_exact_match メトリクス（is_correct=0 の行のみ）
+    # is_correct=0 の行のみ（corrector が実際に処理する行）
     error_df = result_df[result_df["is_correct_gt"] == 0]
-    y_true_cm = error_df["is_fixed_true"].tolist()
-    y_pred_cm = error_df["construction_exact_match"].tolist()
+
+    # is_fixed メトリクス（error rows のみ）
+    y_true_if = error_df["is_fixed_true"].tolist()
+    y_pred_if = error_df["is_fixed_pred"].tolist()
+
+    # construction_exact_match: 予測文字列と正解文字列の一致率（error rows のみ）
+    construction_acc = float(error_df["construction_exact_match"].mean())
 
     return {
         "n_total": n_total,
         "n_correct_rows": n_correct_rows,
         "n_error_rows": n_error_rows,
         "is_fixed": _binary_metrics(y_true_if, y_pred_if, positive_class),
-        "construction_exact_match": _binary_metrics(y_true_cm, y_pred_cm, positive_class),
+        "construction_exact_match": construction_acc,
     }
 
 
@@ -194,8 +195,8 @@ def print_metrics(metrics: MetricsDict, positive_class: int) -> None:
     print(f"  Correct rows:  {metrics['n_correct_rows']}  (is_correct=1, skipped by corrector)")
     print(f"  Error rows:    {metrics['n_error_rows']}  (is_correct=0, processed by corrector)")
     print(sep)
-    _row("is_fixed", metrics["is_fixed"])  # type: ignore[arg-type]
-    _row("construction_exact_match", metrics["construction_exact_match"])  # type: ignore[arg-type]
+    _row("is_fixed (error rows)", metrics["is_fixed"])  # type: ignore[arg-type]
+    print(f"  {'construction_exact_match':<26}  acc={metrics['construction_exact_match']:.4f}")
     print(sep)
 
 
