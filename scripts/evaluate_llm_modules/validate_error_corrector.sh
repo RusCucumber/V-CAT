@@ -7,6 +7,6 @@ GT_PATH="data/processed/llm_training/val_gt.csv"
 echo "=========================================="
 echo " evaluate_llm_error_corrector"
 echo "=========================================="
-uv run python scripts/evaluate_llm_modules/evaluate_llm_error_corrector.py \
+nohup uv run python -u scripts/evaluate_llm_modules/evaluate_llm_error_corrector.py \
     --data-path "$DATA_PATH" \
-    --ground-truth-path "$GT_PATH"
+    --ground-truth-path "$GT_PATH" > validate_error_corrector.log 2>&1 &
