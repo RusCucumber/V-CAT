@@ -144,6 +144,7 @@ class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
             raise ValueError(empty_error_msg)
 
         freq_table = self._freq_table_summarizer.summarize_vsf_frequency_table(freq_dfs)
+        freq_table = self._association_calculator.calculate(freq_table)
 
         return token_table, freq_table
 

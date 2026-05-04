@@ -19,13 +19,13 @@
   - 全引数・戻り値に型ヒントを付与し、ruff check / ruff format を通過させる
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 5.1, 5.2, 5.3_
 
-- [ ] 2. パイプラインオーケストレーターに Delta P 計算を統合する
+- [x] 2. パイプラインオーケストレーターに Delta P 計算を統合する
 - [x] 2.1 MultiFileVSFProcessor に連想強度計算の抽象プロパティを追加する
   - 既存5プロパティ（`document_loader` 等）と同じパターンで `association_calculator` を `@property @abstractmethod` として宣言する
   - 戻り値型を `VerbConstructionAssociationMeasureCalculator` とし、必要なインポートを追加する
   - _Requirements: 3.1_
 
-- [ ] 2.2 BasicMultiFileVSFProcessor を Delta P 計算に対応させる
+- [x] 2.2 BasicMultiFileVSFProcessor を Delta P 計算に対応させる
   - コンストラクタに `association_calculator: VerbConstructionAssociationMeasureCalculator` を必須引数として追加し、インスタンス変数に格納する
   - `@property association_calculator` を既存5プロパティと同じパターンで実装し、抽象プロパティを充足させる
   - `summarize_vsf_frequency_table` 完了直後に `association_calculator.calculate(freq_table)` を呼び出し、結果を `return` の直前に差し込む

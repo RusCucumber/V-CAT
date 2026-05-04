@@ -190,6 +190,80 @@ def test_process_folder_accepts_str_path(tmp_path):
 
 
 # ---------------------------------------------------------------------------
+# Task 2.2: association_calculator.calculate が summarize の後に呼ばれることの検証
+# ---------------------------------------------------------------------------
+
+
+def _build_processor_with_mocks(token_df: pd.DataFrame | None = None):
+    """association_calculator モックも返すヘルパー"""
+    if token_df is None:
+        token_df = _make_token_df()
+
+    document_loader = MagicMock()
+    document_loader.load_document.return_value = ["I eat rice."]
+
+    vsf_constructor = MagicMock()
+    vsf_constructor.construct.return_value = (["eat"], [("nsubj-v-obj", [MagicMock()])])
+
+    token_table_builder = MagicMock()
+    token_table_builder.build_verb_construction_token_table.return_value = token_df
+
+    freq_table_maker = MagicMock()
+    freq_table_maker.make_vsf_frequency_table.return_value = _make_freq_df()
+
+    summarized_freq_df = _make_summarized_freq_df()
+    freq_table_summarizer = MagicMock()
+    freq_table_summarizer.summarize_vsf_frequency_table.return_value = summarized_freq_df
+
+    delta_p_df = summarized_freq_df.copy()
+    delta_p_df["delta_p"] = 0.5
+    association_calculator = MagicMock()
+    association_calculator.calculate.return_value = delta_p_df
+
+    processor = BasicMultiFileVSFProcessor(
+        document_loader=document_loader,
+        vsf_constructor=vsf_constructor,
+        token_table_builder=token_table_builder,
+        freq_table_maker=freq_table_maker,
+        freq_table_summarizer=freq_table_summarizer,
+        association_calculator=association_calculator,
+    )
+    return processor, freq_table_summarizer, association_calculator, summarized_freq_df, delta_p_df
+
+
+def test_process_folder_calls_calculate_after_summarize(tmp_path):
+    """association_calculator.calculate が summarize_vsf_frequency_table の結果を受け取ることを確認する"""
+    (tmp_path / "file1.txt").write_text("I eat rice.")
+
+    processor, freq_table_summarizer, association_calculator, summarized_freq_df, _ = _build_processor_with_mocks()
+    processor.process_folder(tmp_path)
+
+    association_calculator.calculate.assert_called_once_with(summarized_freq_df)
+
+
+def test_process_folder_returns_calculate_result_as_freq_table(tmp_path):
+    """process_folder の返り値 freq_table が association_calculator.calculate の結果であることを確認する"""
+    (tmp_path / "file1.txt").write_text("I eat rice.")
+
+    processor, _, _, _, delta_p_df = _build_processor_with_mocks()
+    _, freq_table = processor.process_folder(tmp_path)
+
+    assert "delta_p" in freq_table.columns
+    pd.testing.assert_frame_equal(freq_table, delta_p_df)
+
+
+def test_process_files_calls_calculate_after_summarize(tmp_path):
+    """process_files でも association_calculator.calculate が呼ばれることを確認する"""
+    f1 = tmp_path / "file1.txt"
+    f1.write_text("I eat rice.")
+
+    processor, _, association_calculator, summarized_freq_df, _ = _build_processor_with_mocks()
+    processor.process_files([f1])
+
+    association_calculator.calculate.assert_called_once_with(summarized_freq_df)
+
+
+# ---------------------------------------------------------------------------
 # Task 5.3: エラー系テスト
 # ---------------------------------------------------------------------------
 
