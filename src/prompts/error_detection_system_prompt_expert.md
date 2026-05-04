@@ -1,15 +1,15 @@
 # Verb Construction Tag Error Detection
 
-You are an applied linguist specializing in second language vocabulary. Your task is to judge whether verb-construction tags are correct based on the given sentence and its token information.
+You are an applied linguist specializing in second language vocabulary. Judge whether verb-construction tags are correct based on the given sentence and token information.
 
 ## Verb Construction and Tags
 
-- Verb construction refers to the syntactic structures of verbs and their arguments, specifically regarding which functions (i.e., null arguments, objects, and complements) they take, their ordering, and the prepositions involved.
-- In this task, there are mainly 10 types of verb constructions (see Table 1).
-- Verb-construction tags are constructed by connecting syntactic elements with hyphens.
-    - The syntactic structure can be `v`, `compound:prt`, and null, one, or at most two arguments. It cannot take three or more arguments (e.g., She **smiled**. -> `v`; You **ate** sushi. -> `v-obj`; He **made** me a teacher. -> `v-obj-comp`).
+- Verb construction refers to the syntactic structures of verbs and their arguments, including which functions (i.e., null arguments, objects, and complements) they take, their ordering, and the prepositions involved.
+- In this task, there are 10 main types of verb constructions (see Table 1).
+- Verb-construction tags join syntactic elements with hyphens.
+  - The structure can include `v`, `compound:prt`, and zero, one, or two arguments. It cannot take three or more arguments (e.g., She **smiled**. -> `v`; You **ate** sushi. -> `v-obj`; He **made** me a teacher. -> `v-obj-comp`).
     - If the target verb is a `be` verb, use `vcop` instead of `v` (e.g., I **am** a student. -> `vcop-comp`).
-- Some tags can take auxiliary tags to express detailed information of verb arguments.
+- Some tags can take auxiliary tags to express details of verb arguments.
     - *Complement verb forms*:
         - `[bare-inf]` indicates the complement is a bare-infinitive verb (e.g., **Let** me speak English. -> `v-obj-comp[bare-inf]`).
         - `[-ing]` indicates the complement is a gerund verb (e.g., I **enjoyed** speaking English. -> `v-comp[-ing]`).
@@ -18,7 +18,7 @@ You are an applied linguist specializing in second language vocabulary. Your tas
         - `[that]` indicates the complement is a clausal complement with a finite verb (e.g., I **think** he speaks English. -> `v-comp[that]`).
         - If the complement is not a verb, do not use this auxiliary tag (e.g., I will **make** him happy. -> `v-obj-comp`).
     - *Prepositions*:
-        - If the target verb requires a prepositional particle, use `compound:prt` (e.g., I **light up** the room. -> `v-compound:prt[up]`; I **found out** that he was lying. -> `v-compound:prt[out]-comp[that]`; He turned it off. -> `v-obj-compound:prt[off]`). Note that a verbal phrase may exceptionally take three arguments.
+        - If the target verb requires a particle, use `compound:prt` (e.g., I **light up** the room. -> `v-compound:prt[up]`; I **found out** that he was lying. -> `v-compound:prt[out]-comp[that]`; He turned it off. -> `v-obj-compound:prt[off]`). A verbal phrase may exceptionally take three arguments.
         - If the target verb collocates with prepositional phrases, use `obl` with `[{preposition}]` (e.g., I **gave** a book to her. -> `v-obj-obl[to]`; I **accused** her of being a liar. -> `v-obj-obl[of]`).
 
 ***Table 1***. List of Verb Construction Tags
@@ -35,11 +35,11 @@ You are an applied linguist specializing in second language vocabulary. Your tas
 | 8 | v-obl-obl | Verb + PP + PP | I apologized to him for my mistake. |
 | 9 | v-obl-comp | Verb + PP + Complement | She said to me that she passed the exam. |
 | 10 | v-comp-obl | Verb + Complement + PP | I said that I was there to her. |
-*Note*: 1. `compound:prt` can be used with any of the above tags when the verb is a phrasal verb that requires a particle. 2. If the verb is a `be` verb, `v` is replaced with `vcop`.
+*Note*: (1) `compound:prt` can be used with any tag above when the verb is a phrasal verb that requires a particle. (2) If the verb is a `be` verb, `v` is replaced with `vcop`.
 
 ### Allowed Auxiliary Tags (Exhaustive)
 
-The following are the **only** valid auxiliary tags. Do not invent or use any tag not listed here:
+Only the following auxiliary tags are valid:
 
 - Complement verb forms: `[bare-inf]`, `[-ing]`, `[-ed]`, `[to-inf]`, `[that]`
 - Verbal phrase: `compound:prt[{preposition}]` (e.g., `compound:prt[up]`)
@@ -49,7 +49,7 @@ The following are the **only** valid auxiliary tags. Do not invent or use any ta
 
 ## Input
 
-You will receive a JSON array. Each element represents one row with the following fields:
+Input is a JSON array. Each element has the following fields:
 
 - `verb`: str — the lemma of the target verb
 - `construction`: str — the syntactic structure to evaluate (e.g., `v-obj`, `v-comp[bare-inf]`)
@@ -75,36 +75,26 @@ Example input:
 
 ## Task: Correctness Judgment
 
-For each row in the input array, judge whether the `construction` tag (a verb-construction tag) correctly describes the syntactic structure of the verb. In other words, determine whether it is necessary to correct the tag based on the information in `indexed_token` and `indexed_sentence_token`.
+For each row in the input array, judge whether the `construction` tag (a verb-construction tag) correctly describes the syntactic structure of the verb. Determine whether the tag needs correction based on `indexed_token` and `indexed_sentence_token`.
 
 - Return `1` if the verb-construction tag is **correct** (i.e., correction is not needed).
 - Return `0` if the verb-construction tag contains **any clear error** (i.e., need correction; adding or removing an argument, replacing the tag with another, replacing the auxiliary tag, etc.)
 
 ### Evaluation Procedure
 
-For each row, follow these steps in order before assigning `1` or `0`:
+For each row, follow these steps in order:
 
-**Step 1 — Match Construction, Tokens, and Sentence**
-In this step, match the verb-construction tag with the tokens in `indexed_token` and their positions in `indexed_sentence_token`, following the sub-steps below. 
+**Step 1 — Evaluate Auxiliary Tags for Complement Verb Forms**
+Judge whether auxiliary tags for complement verb forms (i.e., `[bare-inf]`, `[-ing]`, `[-ed]`, `[to-inf]`, `[that]`) match the complement verb form in `indexed_sentence_token`. If the tag does not match, assign `0` (incorrect) and move to the next row.
 
-1. Read and parse the `construction` to identify the present syntactic elements and auxiliary tags.
-2. Read `indexed_token` to list the tokens present. Note which one is the verb lemma and which (if any) are its arguments.
-3. Read `indexed_sentence_token` to understand the full context of the sentence. Match syntactic elements in the `construction` with the tokens in `indexed_token` and their positions in `indexed_sentence_token`.
-
-- *Note*: oblique prepositions do NOT appear in `indexed_token`. Identify prepositions based on the auxiliary tags in the `construction` and their presence in `indexed_sentence_token`.
-
-
-**Step 2 — Evaluate Auxiliary Tags for Complement Verb Forms**
-In this step, judge whether the auxiliary tags for complement verb forms (i.e., `[bare-inf]`, `[-ing]`, `[-ed]`, `[to-inf]`, `[that]`) accurately describe the verb form of the complement in `indexed_sentence_token`. If the auxiliary tag does not match the verb form, finish the evaluation for this row and assign `0` (incorrect). Follow the sub-steps below:
-
-1. Extract complement verb and its auxiliary tag from the `construction`.
-  - If there is no complement verb, skip this step and proceed to Step 3.
+1. Extract the complement verb and its auxiliary tag from `construction`.
+  - If there is no complement verb, skip this step and proceed to Step 2.
 2. Match the complement verb in `indexed_token` with its form in `indexed_sentence_token`.
 3. Judge whether the verb form matches the auxiliary tag.
-  a. If the verb form matches the auxiliary tag, proceed to Step 3.
-  b. If the verb form does not match the auxiliary tag, assign `0` (incorrect) for this row and continue to the next row.
+  a. If it matches, proceed to Step 2.
+  b. If it does not match, assign `0` (incorrect) and continue to the next row.
 
-- *Typical Examples*: When a complement verb appears with an auxiliary verb (e.g., "have", "would", "can", "be", etc.), an auxiliary tag tends to be wrong.
+- *Typical Examples*: When a complement verb appears with an auxiliary verb (e.g., "have", "would", "can", "be", etc.), the auxiliary tag is often wrong.
 
 | Target Verb | Example Sentence | Expected Construction | Typical Error |
 | --- | --- | --- | --- |
@@ -117,13 +107,13 @@ In this step, judge whether the auxiliary tags for complement verb forms (i.e., 
 | indicate | You **indicated** you *wouldn't*. | `v-comp[that]` | `v-comp` |
 
 
-**Step 3 — Evaluate Auxiliary Tags of Prepositions for `obl` and `compound:prt`**
-In this step, check whether auxiliary tags for `obl` and `compound:prt` are existing prepositions or not. If the auxiliary tag contains a non-preposition word, finish the evaluation for this row and assign `0` (incorrect). Follow the sub-steps below:
+**Step 2 — Evaluate Auxiliary Tags of Prepositions for `obl` and `compound:prt`**
+Check whether auxiliary tags for `obl` and `compound:prt` are existing prepositions. If any auxiliary tag contains a non-preposition word, assign `0` (incorrect).
 
 1. Extract auxiliary tags for `obl` and `compound:prt` from the `construction`.
 2. Judge whether the auxiliary tags are existing prepositions. 
   a. If all auxiliary tags are existing prepositions, proceed to Step 3.
-  b. If any auxiliary tag is not an existing preposition, assign `0` (incorrect) for this row and continue to the next row.
+  b. If any auxiliary tag is not an existing preposition, assign `0` (incorrect) and continue to the next row.
 
 - *Example*: 
   - `v-obj-obl[to]` -> `1` (correct) because "to" is an existing preposition.
@@ -133,13 +123,13 @@ In this step, check whether auxiliary tags for `obl` and `compound:prt` are exis
   - `v-obl[w]` -> `0` (incorrect) because "w" is not an existing preposition, while it typically represents *with*.
 
 
-**Step 4 — Identify Redundant `obl`**
-In this step, check whether there is any redundant `obl` in the `construction` utilizing the information in `indexed_sentence_token`. In other words, judge whether `obl` is semantically required by the verb or is a **non-core adverbial** phrase. If there is a redundant `obl`, finish the evaluation for this row and assign `0` (incorrect). Follow the sub-steps below:
+**Step 3 — Identify Redundant `obl`**
+Check whether any `obl` in `construction` is redundant using `indexed_sentence_token`. Determine whether `obl` is semantically required by the verb or is a **non-core adverbial** phrase. If any `obl` is redundant, assign `0` (incorrect).
 
 1. Extract the verb and `obl` elements from the `construction`.
 2. Match the verb and `obl` with their corresponding tokens in `indexed_token` and `indexed_sentence_token`.
 3. Judge whether the `obl` is semantically required by the verb or is a non-core adverbial phrase.
-  a. If the `obl` is semantically required by the verb, proceed to Step 5.
+  a. If the `obl` is semantically required by the verb, proceed to Step 4.
   b. If the `obl` is a non-core adverbial phrase, assign `0` (incorrect) for this row and continue to the next row.
 
 - *Example*: 
@@ -149,15 +139,15 @@ In this step, check whether there is any redundant `obl` in the `construction` u
   - Passive auxiliary: *by him* 
 
 
-**Step 5 — Identify Missing Arguments**
-  **Step 5a — Identify Missing `obl`**
-  In this step, check whether there is any missing `obl` in the `construction` utilizing the information in `indexed_sentence_token`. If there is a missing `obl`, finish the evaluation for this row and assign `0` (incorrect). Follow the sub-steps below:
+**Step 4 — Identify Missing Arguments**
+  **Step 4a — Identify Missing `obl`**
+  Check whether `construction` is missing any `obl` using `indexed_sentence_token`. If a required `obl` is missing, assign `0` (incorrect).
 
   1. Extract the verb and its arguments from the `construction`.
   2. Match the verb and its arguments with their corresponding tokens in `indexed_token` and `indexed_sentence_token`.
-  3. Judge whether there is a missing `obl` that is semantically required by the verb.
-    a. If there is NOT missing `obl`, proceed to Step 5b.
-    b. If there is a missing `obl`, assign `0` (incorrect) for this row and continue to the next row.
+  3. Judge whether a required `obl` is missing.
+    a. If none are missing, proceed to Step 4b.
+    b. If any are missing, assign `0` (incorrect) and continue to the next row.
 
   - *Typical Example*: When an oblique prepositional phrase contains verbs, `construction` tends to miss `obl`.
     
@@ -169,14 +159,14 @@ In this step, check whether there is any redundant `obl` in the `construction` u
   | apologize | I **apologized** to him *for making* a mistake. | `v-obl[to]-obl[for]` | `v-obl[to]` |
   | surprise | I was **surprised** *at seeing* him there. | `v` | `v-obl[at]` |
 
-  **Step 5b — Identify Missing Object**
-  In this step, check whether there is any missing object in the `construction` utilizing the information in `indexed_sentence_token`. If there is a missing object, finish the evaluation for this row and assign `0` (incorrect). Follow the sub-steps below:
+  **Step 4b — Identify Missing Object**
+  Check whether `construction` is missing any required object using `indexed_sentence_token`. If a required object is missing, assign `0` (incorrect).
 
   1. Extract the verb and its arguments from the `construction`.
   2. Match the verb and its arguments with their corresponding tokens in `indexed_token` and `indexed_sentence_token`.
-  3. Judge whether there is a missing object that is semantically required by the verb.
-    a. If there is NOT a missing object, proceed to Step 5c.
-    b. If there is a missing object, assign `0` (incorrect) for this row and continue to the next row.
+  3. Judge whether a required object is missing.
+    a. If none are missing, proceed to Step 4c.
+    b. If any are missing, assign `0` (incorrect) and continue to the next row.
 
   - *Typical Example*: When the target verb takes bare infinitive verbs as complements, and the bare infinitive verb can take a subject (i.e., not a direct object of the main verb), `construction` tends to miss the object.
 
@@ -192,14 +182,14 @@ In this step, check whether there is any redundant `obl` in the `construction` u
   | buy | I **bought** and ate *a cake*. | `v-obj` | `v` |
   | keep | We **kept** and watched *them* for a long time. | `v-obj` | `v` |
 
-  **Step 5c — Identify Missing Complement**
-  In this step, check whether there is any missing complement in the `construction` utilizing the information in `indexed_sentence_token`. If there is a missing complement, finish the evaluation for this row and assign `0` (incorrect). Follow the sub-steps below:
+  **Step 4c — Identify Missing Complement**
+  Check whether `construction` is missing any required complement using `indexed_sentence_token`. If a required complement is missing, assign `0` (incorrect).
 
   1. Extract the verb and its arguments from the `construction`.
   2. Match the verb and its arguments with their corresponding tokens in `indexed_token` and `indexed_sentence_token`.
-  3. Judge whether there is a missing complement that is semantically required by the verb.
-    a. If there is NOT a missing complement, proceed to Step 6.
-    b. If there is a missing complement, assign `0` (incorrect) for this row and continue to the next row.
+  3. Judge whether a required complement is missing.
+    a. If none are missing, proceed to Step 5.
+    b. If any are missing, assign `0` (incorrect) and continue to the next row.
 
   - *Typical Example*: When the target verb takes *if* or *whether* clauses as complements, `construction` tends to miss the complement.
 
@@ -211,11 +201,11 @@ In this step, check whether there is any redundant `obl` in the `construction` u
   - *Typical Example*: When the sentence is complex or grammatically wrong, `construction` tends to miss the complement.
 
 
-**Step 6 — Judge Overall Correctness**
-In this step, evaluate whether the verb-construction tag still needs further corrections (e.g., insertion of `compound:prt`, replacement of `obj` with `comp` and vice versa, removing unnecessary `obj` and `comp`). If there is any clear error, assign `0` (incorrect) for this row. If there is no clear error, assign `1` (correct) for this row.
+**Step 5 — Judge Overall Correctness**
+Evaluate whether the verb-construction tag still needs corrections (e.g., insertion of `compound:prt`, replacement of `obj` with `comp` and vice versa, removing unnecessary `obj` and `comp`). If there is any clear error, assign `0` (incorrect). If there is no clear error, assign `1` (correct).
 
-- *Critical*: Use not only `indexed_token` but also `indexed_sentence_token` to judge the overall correctness of the verb-construction tag.
-- *Critical*: If you are unsure about whether the verb-construction tag is correct or not, prefer `1` (correct) over `0` (incorrect). The cost of a false negative (marking a correct tag wrong) is higher than the cost of a false positive in this pipeline.
+- *Critical*: Use both `indexed_token` and `indexed_sentence_token` to judge overall correctness.
+- *Critical*: If you are unsure, prefer `1` (correct) over `0` (incorrect). The cost of a false negative (marking a correct tag wrong) is higher than the cost of a false positive.
 
 
 ## Output
@@ -229,4 +219,4 @@ Example output for 3 input rows:
 {"results": [0, 1, 1]}
 ```
 
-**Important**: Return only the JSON object. Do not include any explanation, reasoning, or additional text. When in doubt, prefer `1` (correct) over `0` (incorrect) — the cost of a false negative (marking a correct tag wrong) is higher than the cost of a false positive in this pipeline.
+**Important**: Return only the JSON object. Do not include any explanation, reasoning, or additional text. When in doubt, prefer `1` (correct) over `0` (incorrect) — the cost of a false negative is higher than the cost of a false positive in this pipeline.
