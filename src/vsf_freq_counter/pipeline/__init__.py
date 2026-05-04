@@ -1,5 +1,9 @@
 from vsf_freq_counter.pipeline.document_loader import COCATxtFileDocumentLoader, DocumentLoader, TxtFileDocumentLoader
 from vsf_freq_counter.pipeline.multi_file_vsf_processor import BasicMultiFileVSFProcessor, MultiFileVSFProcessor
+from vsf_freq_counter.pipeline.verb_construction_association_calculator import (
+    DeltaPCalculator,
+    VerbConstructionAssociationMeasureCalculator,
+)
 from vsf_freq_counter.pipeline.verb_construction_token_table_builder import (
     BasicVerbConstructionTokenTableBuilder,
     VerbConstructionTokenTableBuilder,
@@ -19,6 +23,8 @@ __all__ = [
     "DocumentLoader",
     "TxtFileDocumentLoader",
     "COCATxtFileDocumentLoader",
+    "VerbConstructionAssociationMeasureCalculator",
+    "DeltaPCalculator",
     "VerbConstructionTokenTableBuilder",
     "BasicVerbConstructionTokenTableBuilder",
     "VSFConstructor",

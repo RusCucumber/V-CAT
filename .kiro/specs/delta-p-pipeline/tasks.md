@@ -50,13 +50,13 @@
   - `VerbConstructionAssociationMeasureCalculator` のサブクラスであることを確認する
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 5.3_
 
-- [ ] 4. 既存の呼び出し元を新しいインターフェースに対応させる
-- [ ] 4.1 (P) パイプラインモジュールのパブリック API に新クラスを追加する
+- [x] 4. 既存の呼び出し元を新しいインターフェースに対応させる
+- [x] 4.1 (P) パイプラインモジュールのパブリック API に新クラスを追加する
   - `pipeline/__init__.py` に `VerbConstructionAssociationMeasureCalculator` と `DeltaPCalculator` のインポートを追加する
   - 両クラスを `__all__` に追記する
   - _Requirements: 4.1, 4.2_
 
-- [ ] 4.2 (P) ノートブックアプリと学習データスクリプトを更新する
+- [x] 4.2 (P) ノートブックアプリと学習データスクリプトを更新する
   - `notebook.py` の `BasicMultiFileVSFProcessor(...)` 呼び出しに `association_calculator=DeltaPCalculator()` を追加する
   - `01_build_token_table.py` の `BasicMultiFileVSFProcessor(...)` 呼び出しに `association_calculator=DeltaPCalculator()` を追加する
   - _Requirements: 4.3, 4.4_

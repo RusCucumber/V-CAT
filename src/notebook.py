@@ -169,6 +169,7 @@ def pipeline(mo, max_length_slider, min_frequency_input, normalization_unit_inpu
         BasicVerbConstructionTokenTableBuilder,
         BasicVSFFrequencyTableMaker,
         BasicVSFFrequencyTableSummarizer,
+        DeltaPCalculator,
         TxtFileDocumentLoader,
         VerbTypeTaggedVSFConstructor,
     )
@@ -200,6 +201,7 @@ def pipeline(mo, max_length_slider, min_frequency_input, normalization_unit_inpu
             token_table_builder=token_table_builder,
             freq_table_maker=freq_table_maker,
             freq_table_summarizer=freq_table_summarizer,
+            association_calculator=DeltaPCalculator(),
         )
 
     # min_frequency が 0 のとき None（フィルタなし）として扱う。
