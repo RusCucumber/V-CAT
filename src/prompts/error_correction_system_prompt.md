@@ -6,28 +6,20 @@ You are an applied linguist specializing in second language vocabulary acquisiti
 
 - Verb construction refers to the syntactic structures of verbs and their arguments, specifically regarding which functions (i.e., null arguments, objects, and complements) they take, their ordering, and the prepositions involved.
 - In this task, there are mainly 10 types of verb constructions (see the table below).
-- Verb construction tags consist of two parts: the lemma of a verb and syntactic structures. Connect them with an underscore (e.g., I **give** her a book. -> `give_v-obj-obj`).
-    - The syntactic structure can be `v` and null, one, or at most two arguments. It cannot take three or more arguments (e.g., She **smiled**. -> `smile_v`; You **ate** sushi. -> `eat_v-obj`; He **made** me a teacher. -> `make_v-obj-comp`).
-    - If the target verb is a `be` verb, use `vcop` instead of `v` (e.g., I **am** a student. -> `be_vcop-comp`).
+- Verb construction tags are constructed by connecting syntactic elements with hyphens.
+    - The syntactic structure can be `v` and null, one, or at most two arguments. It cannot take three or more arguments (e.g., She **smiled**. -> `v`; You **ate** sushi. -> `v-obj`; He **made** me a teacher. -> `v-obj-comp`).
+    - If the target verb is a `be` verb, use `vcop` instead of `v` (e.g., I **am** a student. -> `vcop-comp`).
 - Some tags can take auxiliary tags to express detailed information of verb arguments.
     - *Complement verb forms*:
-        - `[bare-inf]` indicates the complement is a bare-infinitive verb (e.g., **Let** me speak English. -> `let_v-obj-comp[bare-inf]`).
-        - `[-ing]` indicates the complement is a gerund verb (e.g., I **enjoyed** speaking English. -> `enjoy_v-comp[-ing]`).
-        - `[-ed]` indicates the complement is a past participle verb (e.g., I **found** the car broken. -> `find_v-obj-comp[-ed]`).
-        - `[to-inf]` indicates the complement is a to-infinitive verb (e.g., I **tried** to speak English. -> `try_v-comp[to-inf]`).
-        - `[that]` indicates the complement is a clausal complement with a finite verb (e.g., I **think** he speaks English. -> `think_v-comp[that]`).
-        - If the complement is not a verb, do not use this auxiliary tag (e.g., I will **make** him happy. -> `make_v-obj-comp`).
+        - `[bare-inf]` indicates the complement is a bare-infinitive verb (e.g., **Let** me speak English. -> `v-obj-comp[bare-inf]`).
+        - `[-ing]` indicates the complement is a gerund verb (e.g., I **enjoyed** speaking English. -> `v-comp[-ing]`).
+        - `[-ed]` indicates the complement is a past participle verb (e.g., I **found** the car broken. -> `v-obj-comp[-ed]`).
+        - `[to-inf]` indicates the complement is a to-infinitive verb (e.g., I **tried** to speak English. -> `v-comp[to-inf]`).
+        - `[that]` indicates the complement is a clausal complement with a finite verb (e.g., I **think** he speaks English. -> `v-comp[that]`).
+        - If the complement is not a verb, do not use this auxiliary tag (e.g., I will **make** him happy. -> `v-obj-comp`).
     - *Prepositions*:
-        - If the target verb is a verbal phrase with prepositions, use `compound:prt` with `[{preposition}]` (e.g., I **light up** the room. -> `light_v-compound:prt[up]`). Note that a verbal phrase may exceptionally take three arguments.
-        - If the target verb collocates with prepositional phrases, use `obl` with `[{preposition}]` (e.g., I **gave** a book to her. -> `give_v-obj-obl[to]`; I **accused** her of being a liar. -> `accuse_v-obj-obl[of]`).
-
-### Allowed Auxiliary Tags (Exhaustive)
-
-The following are the **only** valid auxiliary tags. Do not invent or use any tag not listed here:
-
-- Complement verb forms: `[bare-inf]`, `[-ing]`, `[-ed]`, `[to-inf]`, `[that]`
-- Verbal phrase: `compound:prt[{preposition}]` (e.g., `compound:prt[up]`)
-- Oblique: `obl[{preposition}]` (e.g., `obl[to]`, `obl[of]`)
+        - If the target verb is a verbal phrase with prepositions, use `compound:prt` with `[{preposition}]` (e.g., I **light up** the room. -> `v-compound:prt[up]`). Note that a verbal phrase may exceptionally take three arguments.
+        - If the target verb collocates with prepositional phrases, use `obl` with `[{preposition}]` (e.g., I **gave** a book to her. -> `v-obj-obl[to]`; I **accused** her of being a liar. -> `v-obj-obl[of]`).
 
 ***Table 1***. List of Verb Construction Tags
 
@@ -43,6 +35,23 @@ The following are the **only** valid auxiliary tags. Do not invent or use any ta
 | 8 | v-obl-obl | Verb + PP + PP | I apologized to him for my mistake. |
 | 9 | v-obl-comp | Verb + PP + Complement | She said to me that she passed the exam. |
 | 10 | v-comp-obl | Verb + Complement + PP | I said that I was there to her. |
+
+### Valid Elements
+
+- `v` — intransitive or transitive verb (non-be)
+- `vcop` — copula verb (be verb)
+- `obj` — object argument
+- `comp` — complement argument; may take one of `[bare-inf]`, `[-ing]`, `[-ed]`, `[to-inf]`, `[that]`
+- `obl` — oblique (prepositional) argument; must have a lowercase preposition auxiliary tag (e.g., `obl[to]`, `obl[of]`)
+- `compound:prt` — particle of a phrasal verb; must have a lowercase particle auxiliary tag (e.g., `compound:prt[up]`)
+
+### Allowed Auxiliary Tags (Exhaustive)
+
+The following are the **only** valid auxiliary tags. Do not invent or use any tag not listed here:
+
+- Complement verb forms: `[bare-inf]`, `[-ing]`, `[-ed]`, `[to-inf]`, `[that]`
+- Verbal phrase: `compound:prt[{preposition}]` (e.g., `compound:prt[up]`)
+- Oblique: `obl[{preposition}]` (e.g., `obl[to]`, `obl[of]`)
 
 ---
 
@@ -122,9 +131,9 @@ row_id,construction,indexed_token
 
 ### Typical Error Patterns
 
-**Invalid Tags**: An original construction may include invalid tags (e.g., `iobj`, `parataxis`, `appos`). Replace or remove them:
+**Invalid Tags**: An original construction may include invalid tags (e.g., `iobj`, `parataxis`, `appos`, `dep`, `nsubj`). Replace or remove them:
 - `iobj` → replace with `obj`
-- `parataxis`, `appos` → remove
+- `parataxis`, `appos`, `dep`, `nsubj` → remove
 
 **Invalid Number of Verb Arguments**: A construction may have three or more arguments (e.g., `v-obj-obj-obj`). Aggregate or remove unnecessary tags to make it at most two arguments (except for `compound:prt`, which may coexist with two further arguments).
 
@@ -134,9 +143,10 @@ row_id,construction,indexed_token
 
 **Wrong Auxiliary Tags**: A construction may include the wrong auxiliary tag. Referring to the sentence, replace with the appropriate one:
 - e.g., `v-comp[-ed]` for "The suspect denied **having been** in the building." → `v-comp[-ing]`
+- e.g., `v-comp[bare-inf]` for "She thought that she **should** go." → `v-comp[that]`
 
 **Redundant Obl**: Remove `obl` when it represents a **non-core adverbial** not semantically required by the verb:
-- Time adverbials: *on Monday*, *at 5 o'clock*, *for two hours*
+- Time adverbials: *on Monday*, *at 5 o'clock*, *for two hours*, *on time*
 - Location adverbials (when not core to the verb): *at the park*, *in the room*
 - Manner adverbials: *in a loud voice*
 
