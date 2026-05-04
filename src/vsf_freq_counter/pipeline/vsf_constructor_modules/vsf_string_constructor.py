@@ -718,6 +718,39 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         """
         return token.dep_ not in self.valid_tag_set
 
+    def _process_single_token(  # noqa: C901
+        self, token: Token, verb: Token
+    ) -> tuple[str, str] | None:
+        """
+        - input: token (Token), verb (Token)
+        - output: (vsf_label, tag) | None
+        Classifies a single token for VSF construction.
+        Returns None if the token should be skipped, otherwise (label, tag).
+        NOTE: is_dep_obl must be evaluated before is_adverbial — obl tokens satisfy both
+        but must be included with a preposition tag rather than skipped.
+        """
+        if token == verb:
+            return (self.classify_verb_or_copula(verb), "")
+        if self.is_auxiliary_token(token):
+            return None
+        if self.is_dep_conj(token):
+            return None
+        if self.is_dep_obl(token):
+            return ("obl", self.extract_preposition(token))
+        if self.is_adverbial(token):
+            return None
+        if self.is_dep_compound_prt(token):
+            return ("compound:prt", token.text)
+        if self.is_complement_noun(token):
+            return ("ncomp", self.classify_nominal_adjectival_form(token))
+        if self.is_complement_adjective(token):
+            return ("adjcomp", self.classify_nominal_adjectival_form(token))
+        if self.is_complement_verb(token):
+            return ("comp", self.classify_verb_form(token))
+        if self.is_invalid_dependency(token):
+            return None
+        return (token.dep_, "")
+
     def construct_vsf_string(
         self, verb: Token, verb_dependent_token_list: list[Token]
     ) -> tuple[str, list[Token]] | tuple[None, None]:
@@ -729,94 +762,22 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         Constructs the VSF string.
         """
 
-        # 入力値の validation
         self.validate_verb_and_verb_dependent_token_list_pair(verb, verb_dependent_token_list)
 
-        # vsf構築の条件を満たすか検証
         if not self.is_eligible_for_vsf_construction(verb_dependent_token_list):
             return (None, None)
 
-        vsf_label_list = []
-        vsf_tag_list = []
+        vsf_label_list: list[str] = []
+        vsf_tag_list: list[str] = []
         vsf_token_list: list[Token] = []
-        complement_verb_tag = ""
+
         for token in verb_dependent_token_list:
-            # vsf構築対象の動詞への処理
-            if token == verb:
-                vsf_label = self.classify_verb_or_copula(verb)
-                vsf_label_list.append(vsf_label)
-                vsf_tag_list.append("")
-                vsf_token_list.append(token)
+            result = self._process_single_token(token, verb)
+            if result is None:
                 continue
-
-            # 「vsf構築対象の動詞」の隣接トークンへの処理
-            if self.is_auxiliary_token(token):  # 助動詞を除外
-                continue
-            if self.is_dep_conj(token):  # 等位接続詞を除外
-                continue
-
-            if self.is_dep_obl(token):  # obl の処理
-                prep_tag = self.extract_preposition(token)
-
-                vsf_label_list.append("obl")
-                vsf_tag_list.append(prep_tag)
-                vsf_token_list.append(token)
-                continue
-
-            if self.is_adverbial(token):  # 副詞節を除外 (obl は例外)
-                continue
-
-            if self.is_dep_compound_prt(token):  # compound:prt の処理
-                vsf_label_list.append("compound:prt")
-                vsf_tag_list.append(token.text)
-                vsf_token_list.append(token)
-                continue
-
-            # 名詞の xcomp, ccomp の処理
-            # (e.g., "I consider him a teacher." の "teacher") → comp
-            # (e.g., "I think that he is a teacher." の "teacher") → comp[that]
-            # (e.g., "I want to be a teacher." の "teacher") → comp[to-inf]
-            # (e.g., "Let him be a teacher." の "teacher") → comp[bare-inf]
-            # (e.g., "I enjoy being a teacher." の "teacher") → comp[-ing])
-            # (e.g., "I found the car been a teacher." の "teacher") → comp[-ed])
-            if self.is_complement_noun(token):
-                complement_noun_tag = self.classify_nominal_adjectival_form(token)
-
-                vsf_label_list.append("ncomp")
-                vsf_tag_list.append(complement_noun_tag)
-                vsf_token_list.append(token)
-                continue
-
-            # 形容詞の xcomp, ccomp の処理
-            # (e.g., "I consider him smart." の "smart") → comp
-            # (e.g., "I think that he is smart." の "smart") → comp[that]
-            # (e.g., "I want to be smart." の "smart") → comp[to-inf]
-            # (e.g., "Let him be smart." の "smart") → comp[bare-inf]
-            # (e.g., "I enjoy being smart." の "smart") → comp[-ing])
-            # (e.g., "I found the car been expensive." の "expensive") → comp[-ed])
-            if self.is_complement_adjective(token):
-                complement_adjective_tag = self.classify_nominal_adjectival_form(token)
-
-                vsf_label_list.append("adjcomp")
-                vsf_tag_list.append(complement_adjective_tag)
-                vsf_token_list.append(token)
-                continue
-
-            # 動詞の xcomp, ccomp の処理
-            if self.is_complement_verb(token):
-                complement_verb_tag = self.classify_verb_form(token)
-                vsf_label_list.append("comp")
-                vsf_tag_list.append(complement_verb_tag)
-                vsf_token_list.append(token)
-                continue
-
-            # 無効な依存関係のトークンを除外
-            if self.is_invalid_dependency(token):
-                continue
-
-            # その他のトークンの処理
-            vsf_label_list.append(token.dep_)
-            vsf_tag_list.append("")
+            label, tag = result
+            vsf_label_list.append(label)
+            vsf_tag_list.append(tag)
             vsf_token_list.append(token)
 
         vsf_string = self.get_vsf_string(vsf_label_list, vsf_tag_list)
