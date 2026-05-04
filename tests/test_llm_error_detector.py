@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import httpx
 import pandas as pd
 import pytest
 
@@ -230,7 +231,7 @@ class TestOllamaLLMErrorDetectorRetryAndFallback:
         bad_resp.json.return_value = {"message": {"content": "not json"}}
         good_resp = _make_ollama_response([1, 0, 1])
 
-        with patch("httpx.post", side_effect=[bad_resp, good_resp]):
+        with patch("httpx.post", side_effect=[bad_resp, good_resp]), patch("time.sleep"):
             detector = OllamaLLMErrorDetector(config)
             result = detector.detect(sample_df)
         assert list(result["is_correct"]) == [1, 0, 1]
@@ -242,7 +243,7 @@ class TestOllamaLLMErrorDetectorRetryAndFallback:
         bad_resp = MagicMock()
         bad_resp.json.return_value = {"message": {"content": "invalid"}}
 
-        with patch("httpx.post", return_value=bad_resp):
+        with patch("httpx.post", return_value=bad_resp), patch("time.sleep"):
             detector = OllamaLLMErrorDetector(config)
             result = detector.detect(sample_df)
         assert list(result["is_correct"]) == [0, 0, 0]
@@ -266,3 +267,71 @@ class TestOllamaLLMErrorDetectorRetryAndFallback:
             detector = OllamaLLMErrorDetector(config)
             result = detector.detect(df)
         assert list(result["is_correct"]) == [1, 0, 1, 0, 1]
+
+
+class TestOllamaLLMErrorDetectorHttpError:
+    """OllamaLLMErrorDetector: HTTP エラー・タイムアウト時のリトライとフォールバック"""
+
+    def test_timeout_retries_then_succeeds(self, config: OllamaDetectionConfig, sample_df: pd.DataFrame) -> None:
+        good_resp = _make_ollama_response([1, 0, 1])
+        with (
+            patch("httpx.post", side_effect=[httpx.ReadTimeout("timeout"), good_resp]),
+            patch("time.sleep") as mock_sleep,
+        ):
+            detector = OllamaLLMErrorDetector(config)
+            result = detector.detect(sample_df)
+        assert list(result["is_correct"]) == [1, 0, 1]
+        mock_sleep.assert_called_once_with(1)  # 2**0 = 1s
+
+    def test_network_error_retries_then_succeeds(self, config: OllamaDetectionConfig, sample_df: pd.DataFrame) -> None:
+        good_resp = _make_ollama_response([1, 0, 1])
+        with (
+            patch("httpx.post", side_effect=[httpx.ConnectError("refused"), good_resp]),
+            patch("time.sleep"),
+        ):
+            detector = OllamaLLMErrorDetector(config)
+            result = detector.detect(sample_df)
+        assert list(result["is_correct"]) == [1, 0, 1]
+
+    def test_http_status_error_retries_then_succeeds(
+        self, config: OllamaDetectionConfig, sample_df: pd.DataFrame
+    ) -> None:
+        error_resp = MagicMock()
+        error_resp.raise_for_status.side_effect = httpx.HTTPStatusError(
+            "500", request=MagicMock(), response=MagicMock()
+        )
+        good_resp = _make_ollama_response([1, 0, 1])
+        with (
+            patch("httpx.post", side_effect=[error_resp, good_resp]),
+            patch("time.sleep"),
+        ):
+            detector = OllamaLLMErrorDetector(config)
+            result = detector.detect(sample_df)
+        assert list(result["is_correct"]) == [1, 0, 1]
+
+    def test_timeout_all_retries_exhausted_returns_fallback(
+        self, config: OllamaDetectionConfig, sample_df: pd.DataFrame
+    ) -> None:
+        # config.max_retries=1 → 試行合計 2 回すべてタイムアウト
+        with (
+            patch("httpx.post", side_effect=httpx.ReadTimeout("timeout")),
+            patch("time.sleep"),
+        ):
+            detector = OllamaLLMErrorDetector(config)
+            result = detector.detect(sample_df)
+        assert list(result["is_correct"]) == [0, 0, 0]
+
+    def test_invalid_json_response_body_treated_as_parse_failure(
+        self, config: OllamaDetectionConfig, sample_df: pd.DataFrame
+    ) -> None:
+        bad_json_resp = MagicMock()
+        bad_json_resp.raise_for_status.return_value = None
+        bad_json_resp.json.side_effect = ValueError("invalid json")
+        good_resp = _make_ollama_response([1, 0, 1])
+        with (
+            patch("httpx.post", side_effect=[bad_json_resp, good_resp]),
+            patch("time.sleep"),
+        ):
+            detector = OllamaLLMErrorDetector(config)
+            result = detector.detect(sample_df)
+        assert list(result["is_correct"]) == [1, 0, 1]
