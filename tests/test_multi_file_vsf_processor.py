@@ -250,12 +250,23 @@ def _build_processor_with_mocks(token_df: pd.DataFrame | None = None):
 
 
 def test_process_folder_calls_calculate_after_summarize(tmp_path):
-    """association_calculator.calculate が summarize_vsf_frequency_table の結果を受け取ることを確認する"""
+    """summarize_vsf_frequency_table の後に association_calculator.calculate が呼ばれる順序を確認する"""
     (tmp_path / "file1.txt").write_text("I eat rice.")
 
     processor, freq_table_summarizer, association_calculator, summarized_freq_df, _ = _build_processor_with_mocks()
+
+    parent = MagicMock()
+    parent.attach_mock(freq_table_summarizer, "summarizer")
+    parent.attach_mock(association_calculator, "calculator")
+
     processor.process_folder(tmp_path)
 
+    call_names = [str(c) for c in parent.mock_calls]
+    summarize_idx = next(i for i, c in enumerate(call_names) if "summarize_vsf_frequency_table" in c)
+    calculate_idx = next(i for i, c in enumerate(call_names) if ".calculate(" in c)
+    assert summarize_idx < calculate_idx
+
+    freq_table_summarizer.summarize_vsf_frequency_table.assert_called_once()
     association_calculator.calculate.assert_called_once_with(summarized_freq_df)
 
 
@@ -271,13 +282,24 @@ def test_process_folder_returns_calculate_result_as_freq_table(tmp_path):
 
 
 def test_process_files_calls_calculate_after_summarize(tmp_path):
-    """process_files でも association_calculator.calculate が呼ばれることを確認する"""
+    """process_files でも summarize_vsf_frequency_table → calculate の順で呼ばれることを確認する"""
     f1 = tmp_path / "file1.txt"
     f1.write_text("I eat rice.")
 
-    processor, _, association_calculator, summarized_freq_df, _ = _build_processor_with_mocks()
+    processor, freq_table_summarizer, association_calculator, summarized_freq_df, _ = _build_processor_with_mocks()
+
+    parent = MagicMock()
+    parent.attach_mock(freq_table_summarizer, "summarizer")
+    parent.attach_mock(association_calculator, "calculator")
+
     processor.process_files([f1])
 
+    call_names = [str(c) for c in parent.mock_calls]
+    summarize_idx = next(i for i, c in enumerate(call_names) if "summarize_vsf_frequency_table" in c)
+    calculate_idx = next(i for i, c in enumerate(call_names) if ".calculate(" in c)
+    assert summarize_idx < calculate_idx
+
+    freq_table_summarizer.summarize_vsf_frequency_table.assert_called_once()
     association_calculator.calculate.assert_called_once_with(summarized_freq_df)
 
 

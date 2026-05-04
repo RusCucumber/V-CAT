@@ -14,10 +14,18 @@ class VerbConstructionAssociationMeasureCalculator(metaclass=ABCMeta):
 
 class DeltaPCalculator(VerbConstructionAssociationMeasureCalculator):
     def calculate(self, freq_table: pd.DataFrame) -> pd.DataFrame:
+        """Compute Delta P for each verb–construction pair.
+
+        Args:
+            freq_table: Complete (unfiltered) frequency table produced by
+                VSFFrequencyTableSummarizer. Filtering rows before calling
+                this method will make N inconsistent with verb_frequency and
+                construction_frequency, leading to incorrect ΔP values.
+        """
         required = {"verb_construction_frequency", "verb_frequency", "construction_frequency"}
         missing = required - set(freq_table.columns)
         if missing:
-            raise ValueError(f"Missing required columns: {missing}")
+            raise ValueError(f"Missing required columns: {', '.join(sorted(missing))}")
 
         result = freq_table.copy()
         n = result["verb_construction_frequency"].sum()
