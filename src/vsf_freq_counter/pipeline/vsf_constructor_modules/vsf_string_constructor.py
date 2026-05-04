@@ -5,6 +5,8 @@ from spacy.tokens import Token
 
 from vsf_freq_counter.common.value_checker import validate_all_lengths_same
 
+VALID_TAG_SET = {"obj", "iobj", "ccomp", "xcomp", "obl", "compound:prt"}
+
 
 class VSFStringConstructor(metaclass=ABCMeta):
     @abstractmethod
@@ -306,8 +308,11 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
 
 
 class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
-    def __init__(self) -> None:
-        pass
+    def __init__(self, valid_tag_set: set[str] | None = None) -> None:
+        if valid_tag_set is not None:
+            self.valid_tag_set = valid_tag_set
+        else:
+            self.valid_tag_set = VALID_TAG_SET
 
     def validate_verb_and_verb_dependent_token_list_pair(
         self, verb: Token, verb_dependent_token_list: list[Token]
@@ -704,6 +709,15 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         vsf_string = self.substitute_iobj(vsf_string)
         return vsf_string
 
+    def is_invalid_dependency(self, token: Token) -> bool:
+        """
+        - input: token (Token) ... token to check
+        - output: bool
+        Returns True if the dependency label of the given token is invalid for VSF construction.
+        Specifically, this function returns True if self.valid_tag_set does NOT include the token's dependency label
+        """
+        return token.dep_ not in self.valid_tag_set
+
     def construct_vsf_string(
         self, verb: Token, verb_dependent_token_list: list[Token]
     ) -> tuple[str, list[Token]] | tuple[None, None]:
@@ -794,6 +808,10 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
                 vsf_label_list.append("comp")
                 vsf_tag_list.append(complement_verb_tag)
                 vsf_token_list.append(token)
+                continue
+
+            # 無効な依存関係のトークンを除外
+            if self.is_invalid_dependency(token):
                 continue
 
             # その他のトークンの処理
