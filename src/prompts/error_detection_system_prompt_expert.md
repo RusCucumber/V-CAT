@@ -104,17 +104,17 @@ In this step, judge whether the auxiliary tags for complement verb forms (i.e., 
   a. If the verb form matches the auxiliary tag, proceed to Step 3.
   b. If the verb form does not match the auxiliary tag, assign `0` (incorrect) for this row and continue to the next row.
 
-- *Typical Examples*: When a complement verb appears with an auxiliary verb (e.g., "have", "would", "can", "be", etc.), a auxiliary tag tends to be wrong.
+- *Typical Examples*: When a complement verb appears with an auxiliary verb (e.g., "have", "would", "can", "be", etc.), an auxiliary tag tends to be wrong.
 
 | Target Verb | Example Sentence | Expected Construction | Typical Error |
 | --- | --- | --- | --- |
 | know | I **know** that he *can speak* English. | `v-comp[that]` | `v-comp[bare-inf]` |
-| advise | She **advised** what *would be the best way* | | `v-comp[that]` | `v-comp[bare-inf]` |
-| consider | We **considered** that *he have been* in the room. | `v-comp[that]` | `v-comp[-ed]` |
+| advise | She **advised** what *would be the best way*. | `v-comp[that]` | `v-comp[bare-inf]` |
+| consider | We **considered** that *he had been* in the room. | `v-comp[that]` | `v-comp[-ed]` |
 | deny | He **denied** *being involved* in the crime. | `v-comp[-ing]` | `v-comp[-ed]` |
 | allow | They **allowed** us *to be eating* in the restaurant. | `v-comp[to-inf]` | `v-comp[-ing]` |
 | make | I **made** him *being happy*. | `v-obj-comp[-ing]` | `v-obj-comp` |
-| indicate | You **indicated** you *won't*. | `v-comp[that]` | `v-comp` |
+| indicate | You **indicated** you *wouldn't*. | `v-comp[that]` | `v-comp` |
 
 
 **Step 3 — Evaluate Auxiliary Tags of Prepositions for `obl` and `compound:prt`**
@@ -134,7 +134,7 @@ In this step, check whether auxiliary tags for `obl` and `compound:prt` are exis
 
 
 **Step 4 — Identify Redundant `obl`**
-In this step, check whether there is any redundant `obl` in the `construction` utilizing the information in `indexed_sentence_token`. In other words, judge whether `obl` is semantically required by the verb or is a a **non-core adverbial** phrase. If there is a redundant `obl`, finish the evaluation for this row and assign `0` (incorrect). Follow the sub-steps below:
+In this step, check whether there is any redundant `obl` in the `construction` utilizing the information in `indexed_sentence_token`. In other words, judge whether `obl` is semantically required by the verb or is a **non-core adverbial** phrase. If there is a redundant `obl`, finish the evaluation for this row and assign `0` (incorrect). Follow the sub-steps below:
 
 1. Extract the verb and `obl` elements from the `construction`.
 2. Match the verb and `obl` with their corresponding tokens in `indexed_token` and `indexed_sentence_token`.
@@ -185,12 +185,12 @@ In this step, check whether there is any redundant `obl` in the `construction` u
   | find | I **found** *him* break the vase. | `v-obj-comp[bare-inf]` | `v-comp[bare-inf]` |
   | see | I **saw** *him* break the vase. | `v-obj-comp[bare-inf]` | `v-comp[bare-inf]` |
 
-  - *Typical Example*: When the target verb coodinates with another verb, and they share the same object, `construction` tends to miss the object of the second verb.
+  - *Typical Example*: When the target verb coordinates with another verb, and they share the same object, `construction` tends to miss the object of the second verb.
 
   | Target Verb | Example Sentence | Expected Construction | Typical Error |
   | --- | --- | --- | --- |
-  | buy | I **bought** and eat *a cake*. | `v-obj` | `v` |
-  | keep | We **kept** and waited *them* for a long time. | `v-obj` | `v` |
+  | buy | I **bought** and ate *a cake*. | `v-obj` | `v` |
+  | keep | We **kept** and watched *them* for a long time. | `v-obj` | `v` |
 
   **Step 5c — Identify Missing Complement**
   In this step, check whether there is any missing complement in the `construction` utilizing the information in `indexed_sentence_token`. If there is a missing complement, finish the evaluation for this row and assign `0` (incorrect). Follow the sub-steps below:
