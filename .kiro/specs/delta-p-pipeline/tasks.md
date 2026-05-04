@@ -61,14 +61,14 @@
   - `01_build_token_table.py` の `BasicMultiFileVSFProcessor(...)` 呼び出しに `association_calculator=DeltaPCalculator()` を追加する
   - _Requirements: 4.3, 4.4_
 
-- [ ] 5. パイプライン統合テストを更新・追加する
+- [x] 5. パイプライン統合テストを更新・追加する
 - [x] 5.1 既存の BasicMultiFileVSFProcessor テストを新しい API に対応させる
   - `_build_processor()` ヘルパーに `association_calculator=MagicMock()` を追加し、`calculate.return_value` を summarized freq_df に設定する
   - テスト中の2箇所のインライン `BasicMultiFileVSFProcessor` 実装を `_build_processor()` に統合する
   - `test_multi_file_vsf_processor_abstract_properties` に `association_calculator` が `__abstractmethods__` に含まれることの検証を追加する
   - _Requirements: 4.5_
 
-- [ ] 5.2 end-to-end 統合テストを追加する
+- [x] 5.2 end-to-end 統合テストを追加する
   - 実 `DeltaPCalculator` を `BasicMultiFileVSFProcessor` に注入し、`process_folder`（または `process_files`）の返り値 freq_table に `delta_p` 列が存在することを確認する
   - `association_calculator.calculate` が `freq_table_summarizer.summarize` の後に呼ばれることを MagicMock の呼び出し順検証で確認する
   - _Requirements: 3.3, 3.5_

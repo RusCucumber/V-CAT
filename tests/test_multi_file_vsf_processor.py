@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 import pandas as pd
 import pytest
 
+from vsf_freq_counter.pipeline import DeltaPCalculator
 from vsf_freq_counter.pipeline.multi_file_vsf_processor import (
     BasicMultiFileVSFProcessor,
     MultiFileVSFProcessor,
@@ -535,3 +536,89 @@ def test_process_files_callback_none_does_not_raise(tmp_path):
     result = processor.process_files([f1], progress_callback=None)
 
     assert isinstance(result, tuple)
+
+
+# ---------------------------------------------------------------------------
+# タスク 5.2: end-to-end 統合テスト（実 DeltaPCalculator を注入）
+# ---------------------------------------------------------------------------
+
+
+def _make_two_verb_summarized_freq_df() -> pd.DataFrame:
+    """2動詞を含む summarized freq_df（DeltaPCalculator の実動作検証用）
+
+    N=4, eat: delta_p=1.0, run: delta_p=0.5
+    """
+    return pd.DataFrame(
+        {
+            "verb_frequency": [3, 2],
+            "construction_frequency": [3, 1],
+            "verb_construction_frequency": [3, 1],
+            "normalized_verb_frequency": [3.0, 2.0],
+            "normalized_construction_frequency": [3.0, 1.0],
+            "normalized_verb_construction_frequency": [3.0, 1.0],
+        },
+        index=pd.MultiIndex.from_tuples(
+            [
+                ("eat", "nsubj-v-obj", "eat_nsubj-v-obj"),
+                ("run", "bare-v", "run_bare-v"),
+            ],
+            names=["verb", "construction", "verb_construction"],
+        ),
+    )
+
+
+def _build_processor_with_real_delta_p(summarized_freq_df: pd.DataFrame) -> BasicMultiFileVSFProcessor:
+    """実 DeltaPCalculator を注入した BasicMultiFileVSFProcessor を組み立てるヘルパー"""
+    document_loader = MagicMock()
+    document_loader.load_document.return_value = ["I eat rice."]
+    vsf_constructor = MagicMock()
+    vsf_constructor.construct.return_value = (["eat"], [("nsubj-v-obj", [MagicMock()])])
+    token_table_builder = MagicMock()
+    token_table_builder.build_verb_construction_token_table.return_value = _make_token_df()
+    freq_table_maker = MagicMock()
+    freq_table_maker.make_vsf_frequency_table.return_value = _make_freq_df()
+    freq_table_summarizer = MagicMock()
+    freq_table_summarizer.summarize_vsf_frequency_table.return_value = summarized_freq_df
+
+    return BasicMultiFileVSFProcessor(
+        document_loader=document_loader,
+        vsf_constructor=vsf_constructor,
+        token_table_builder=token_table_builder,
+        freq_table_maker=freq_table_maker,
+        freq_table_summarizer=freq_table_summarizer,
+        association_calculator=DeltaPCalculator(),
+    )
+
+
+def test_process_folder_with_real_delta_p_calculator_adds_delta_p_column(tmp_path):
+    """実 DeltaPCalculator を注入した場合、返り値の freq_table に delta_p 列が存在することを確認する"""
+    (tmp_path / "file1.txt").write_text("I eat rice.")
+
+    processor = _build_processor_with_real_delta_p(_make_two_verb_summarized_freq_df())
+    _, freq_table = processor.process_folder(tmp_path)
+
+    assert "delta_p" in freq_table.columns
+
+
+def test_process_folder_with_real_delta_p_calculator_computes_correct_values(tmp_path):
+    """実 DeltaPCalculator を注入した場合、delta_p が ΔP(c|v)=P(c|v)−P(c|¬v) で計算されることを確認する"""
+    (tmp_path / "file1.txt").write_text("I eat rice.")
+
+    processor = _build_processor_with_real_delta_p(_make_two_verb_summarized_freq_df())
+    _, freq_table = processor.process_folder(tmp_path)
+
+    # N=4; eat: P(c|v)=1.0, P(c|¬v)=0.0 → delta_p=1.0
+    assert freq_table.loc[("eat", "nsubj-v-obj", "eat_nsubj-v-obj"), "delta_p"] == pytest.approx(1.0)
+    # N=4; run: P(c|v)=0.5, P(c|¬v)=0.0 → delta_p=0.5
+    assert freq_table.loc[("run", "bare-v", "run_bare-v"), "delta_p"] == pytest.approx(0.5)
+
+
+def test_process_files_with_real_delta_p_calculator_adds_delta_p_column(tmp_path):
+    """process_files でも実 DeltaPCalculator が delta_p 列を付与することを確認する"""
+    f1 = tmp_path / "file1.txt"
+    f1.write_text("I eat rice.")
+
+    processor = _build_processor_with_real_delta_p(_make_two_verb_summarized_freq_df())
+    _, freq_table = processor.process_files([f1])
+
+    assert "delta_p" in freq_table.columns
