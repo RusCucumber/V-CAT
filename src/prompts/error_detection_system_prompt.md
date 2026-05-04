@@ -78,18 +78,32 @@ Example input:
 ]
 ```
 
-## The Scope Rule: indexed_token is the Only Evidence
+## The Scope Rule: indexed_token is the Primary Evidence
 
-**Critical**: The `indexed_token` field contains ONLY the tokens the annotator explicitly chose to include in the construction. The construction tag must match what is present in `indexed_token` — it must NOT be judged against the full `sentence` or `indexed_sentence_token`.
+**Critical**: The `indexed_token` field contains ONLY the tokens the annotator explicitly chose to include in the construction. The construction tag must match what is present in `indexed_token` — do NOT infer additional arguments from the full `sentence` or `indexed_sentence_token`.
 
-- If `indexed_token` contains only the verb (e.g., `{"5": "frightened"}`), then `v` is correct — even if the full sentence shows a passive construction or visible objects.
-- If `indexed_token` contains the verb plus a noun phrase, then `v-obj` is the expected tag.
-- Do NOT infer missing arguments from `sentence`. The annotator's choice of which tokens to include is authoritative.
+**Limited exception (complement verb form only)**: You MAY consult `indexed_sentence_token`/`sentence` **only** to decide the complement verb-form auxiliary tag (`[to-inf]`, `[that]`) when `indexed_token` includes the complement verb but omits function words like `to` or `that`. This exception does **not** allow adding or removing arguments.
 
-**Consequence for passives**: A verb in a passive sentence tagged as `v` is correct when `indexed_token` contains only the passive verb form. The underlying patient is not present in `indexed_token`, so no `obj` is expected. Examples:
-  - `frighten, v, indexed_token={"5": "frightened"}` in "She was deeply frightened." → CORRECT (`1`)
-  - `consider, v, indexed_token={"2": "considered"}` in "They are considered experts." → CORRECT (`1`)
-  - `elect, v, indexed_token={"3": "elected"}` in "He was elected." → CORRECT (`1`)
+### Absolute Rule — Single Token
+
+**If `indexed_token` contains exactly ONE token (the verb lemma only), the tag `v` is ALWAYS correct.** Do not look at the sentence. Do not consider what other arguments might exist. There are no exceptions to this rule. This applies regardless of whether the verb is passive, participial, gerund, or intransitive in the sentence.
+
+- `frighten, v, indexed_token={"5": "frightened"}` in "She was deeply frightened." → CORRECT (`1`)
+- `consider, v, indexed_token={"2": "considered"}` in "They are considered experts." → CORRECT (`1`)
+- `elect, v, indexed_token={"3": "elected"}` in "He was elected." → CORRECT (`1`)
+- `amaze, v, indexed_token={"4": "amaze"}` in "The boys looked on, amazed." → CORRECT (`1`)
+- `prohibit, v, indexed_token={"7": "prohibit"}` in "expression they oppose is prohibited." → CORRECT (`1`)
+- `recommend, v, indexed_token={"5": "recommend"}` in "It is recommended that..." → CORRECT (`1`)
+
+### Absolute Rule — Two Tokens (verb + noun/pronoun)
+
+**If `indexed_token` contains exactly TWO tokens (verb + one noun or pronoun), the tag `v-obj` is correct** when there is no structural mismatch in the tag itself. Do not override this based on sentence context.
+
+- `make, v-obj, indexed_token={"1": "make", "2": "amends"}` → CORRECT (`1`)
+- `elect, v-obj, indexed_token={"1": "elect", "2": "candidate"}` → CORRECT (`1`)
+- `shout, v-obj, indexed_token={"1": "shout", "2": "mantra"}` → CORRECT (`1`)
+
+Do NOT infer missing arguments from `sentence`. The annotator's choice of which tokens to include is authoritative.
 
 ## Evaluation Procedure
 
@@ -109,10 +123,32 @@ For each non-verb token in `indexed_token`:
 - Adjective / noun complement (predicate) → likely `comp` (no auxiliary tag, since it is not a verb form)
 - Preposition → contributes to `obl[prep]` or `compound:prt[particle]`
 - Infinitive marker "to" + verb → `comp[to-inf]`
-- Bare verb (no "to") → `comp[bare-inf]`
+- Bare verb (no "to") → check whether it is a TRUE bare infinitive or a FINITE clause head (see Critical Note below)
 - Gerund (-ing form used as noun) → `comp[-ing]`
 - Past participle (in complement position) → `comp[-ed]`
 - Finite clause (subject + tensed verb) → `comp[that]` (whether or not "that" is spelled out)
+
+**Critical Note — Distinguishing `[bare-inf]` from `[that]`**:
+
+`[bare-inf]` is for TRUE bare-infinitive complements ONLY — where the complement verb directly follows the main verb or its object with NO independent grammatical subject and NO tense/modal marker of its own. Classic examples: "Let him **go**", "saw her **leave**", "watched them **sign** the bill", "help people **remove** roadblocks."
+
+`[that]` covers ALL finite clause complements, including:
+- Explicit that-clauses: "think that he **speaks**"
+- Implicit/omitted that: "suggest GMOs are **unsafe**", "suppose it **was** too late"
+- WH-clauses: "explain how science is **done**", "ask if you **think**", "warn how many **say**"
+- Subjunctive/modal clauses: "recommend that he **receive** treatment", "doubt he **'ll help**"
+
+**Quick test**: If the sentence shows the complement verb has its own grammatical subject (a pronoun or noun preceding it) OR is preceded by a modal/auxiliary (will, would, can, could, is, was, has, had, etc.), the complement is a FINITE clause → use `[that]`, NOT `[bare-inf]`.
+
+| Sentence fragment | Correct tag |
+|---|---|
+| "imagined that one could **watch**" (subject "one" + modal "could") | `[that]` ✓ — NOT `[bare-inf]` |
+| "convinced that Israel will **disappear**" (subject "Israel" + modal "will") | `[that]` ✓ |
+| "assume my inquiry would be **simple**" (subject "inquiry" + modal "would") | `[that]` ✓ |
+| "promise I **won't** hurt you" (subject "I" + modal "won't") | `[that]` ✓ |
+| "doubt he **'ll** help" (subject "he" + modal "'ll") | `[that]` ✓ |
+| "watched him **sign** the bill" (no subject before "sign") | `[bare-inf]` ✓ |
+| "let me **speak**" (no subject before "speak") | `[bare-inf]` ✓ |
 
 **Step 4 — Check auxiliary tags.**
 - `comp` takes an auxiliary tag only when the complement is a VERB form (`[bare-inf]`, `[-ing]`, `[-ed]`, `[to-inf]`, `[that]`).
@@ -132,12 +168,13 @@ For each row in the input array, judge whether the `construction` tag correctly 
 
 **Pattern-specific rules** (apply before deciding):
 
-1. **Passive verb tagged `v`**: If `indexed_token` contains only the passive verb form, `v` is correct. Do NOT require `v-obj` because the patient is not in `indexed_token`.
+1. **Passive/intransitive verb tagged `v`**: If `indexed_token` contains only the verb lemma (1 token), `v` is ALWAYS correct — for passive forms, participials, gerunds, and all intransitive uses. This is the highest-priority rule.
 2. **Intransitive use tagged `v`**: If `indexed_token` contains only the verb, `v` is correct — even for typically transitive verbs (e.g., "Mr. Merrill said", "he said laughing", "it already happened").
 3. **`v-comp` with non-verbal complement**: When the complement in `indexed_token` is an adjective or noun (not a verb form), `v-comp` with NO auxiliary tag is correct. Examples: "Wiped clean" → `v-comp`; "named Powderly" → `v-comp`.
-4. **`[that]` with reduced/implied "that"**: `v-comp[that]` and `v-obj-comp[that]` are correct even when "that" does not appear in the sentence, as long as a finite clause is present (e.g., "suggesting GMOs are unsafe" → `v-comp[that]` is CORRECT).
+4. **`[that]` with reduced/implied "that"**: `v-comp[that]` and `v-obj-comp[that]` are correct even when "that" does not appear in the sentence, as long as a finite clause is present (e.g., "suggesting GMOs are unsafe" → `v-comp[that]` is CORRECT). WH-clauses (how, what, when, whether, if) and subjunctive complements also count as `[that]`.
 5. **WH-clause as object**: A WH-infinitive clause (e.g., "how to evacuate quickly") counts as an `obj`. So `v-obj` is correct for "know how to evacuate quickly".
 6. **Phrasal verbs with separated particles**: `compound:prt[particle]` is correct even when the particle is separated from the verb (e.g., "throw him in" → `v-obj-compound:prt[in]` is CORRECT).
+7. **Invalid preposition in `obl`**: Return `0` if the `obl[X]` tag uses something that is not a genuine preposition. Invalid values include: abbreviations (`w` for "with"), participial phrases (`based`, `given`), adverbs (`instead`, `outside`, `before`/`after` when used as temporal adverbials, `given`), concatenation errors (`hairfor`), and discourse markers (`according` — must be `according to` as a complex preposition). If the token in `indexed_token` for the oblique was reached via such a phrase, the tag is WRONG.
 
 Focus solely on whether the construction label matches `indexed_token`. Do **not** correct the construction — only judge it.
 
@@ -151,14 +188,25 @@ The following are examples of tags that **are correct (`1`)** and must NOT be ma
 | consider | `v` | verb only | "are considered" | YES (1) | Passive; only verb in indexed_token |
 | elect | `v` | verb only | "was elected" | YES (1) | Passive; only verb in indexed_token |
 | require | `v` | verb only | "qualifications required" | YES (1) | Passive participial; only verb in indexed_token |
+| amaze | `v` | verb only | "looked on, amazed" | YES (1) | Passive participial; only verb in indexed_token |
+| prohibit | `v` | verb only | "expression is prohibited" | YES (1) | Passive; only verb in indexed_token |
+| recommend | `v` | verb only | "It is recommended that..." | YES (1) | Passive; only verb in indexed_token |
 | happen | `v` | verb only | "it already happened" | YES (1) | Intransitive; no object in indexed_token |
 | say | `v` | verb only | "Mr. Merrill said" | YES (1) | Intransitive use; no object in indexed_token |
 | laugh | `v` | verb only | "he said, laughing" | YES (1) | Participial intransitive |
+| reply | `v` | verb only | "I replied" | YES (1) | Intransitive; only verb in indexed_token |
+| shout | `v` | verb only | "she shouted" | YES (1) | Intransitive; only verb in indexed_token |
 | wipe | `v-comp` | verb + "clean" | "Wiped clean?" | YES (1) | Adjective complement; no auxiliary tag needed |
 | name | `v-comp` | verb + "Powderly" | "named Powderly" | YES (1) | Noun complement; no auxiliary tag needed |
 | suggest | `v-comp[that]` | verb + clause tokens | "suggesting GMOs are unsafe" | YES (1) | Finite clause; "that" may be omitted |
+| warn | `v-comp[that]` | verb + clause tokens | "warned that policies were a subject" | YES (1) | Finite that-clause |
+| complain | `v-comp[that]` | verb + clause tokens | "complaining that Christians are victims" | YES (1) | Finite that-clause |
+| explain | `v-comp[that]` | verb + clause tokens | "explain how science is done" | YES (1) | WH-clause counts as [that] |
+| ask | `v-comp[that]` | verb + clause tokens | "ask if you think" | YES (1) | if-clause counts as [that] |
 | tell | `v-obj-comp[that]` | verb + "you" + clause tokens | "tell you, Eddie's started asking" | YES (1) | Object + finite clause; implied "that" |
 | know | `v-obj` | verb + "how" + clause | "know how to evacuate quickly" | YES (1) | WH-infinitive clause counts as obj |
+| make | `v-obj` | verb + "amends" | "making amends" | YES (1) | Gerund construction; obj is correct |
+| elect | `v-obj` | verb + "candidate" | "Electing the candidate" | YES (1) | Gerund/participial; obj is correct |
 | throw | `v-obj-compound:prt[in]` | verb + "him" + "in" | "throw him in" | YES (1) | Separated particle is still correct |
 
 ## Output
