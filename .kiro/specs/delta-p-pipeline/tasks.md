@@ -2,7 +2,7 @@
 
 ## タスク一覧
 
-- [ ] 1. 連想強度計算の抽象基底と Delta P 実装を新規ファイルに作成する
+- [x] 1. 連想強度計算の抽象基底と Delta P 実装を新規ファイルに作成する
 - [x] 1.1 VerbConstructionAssociationMeasureCalculator 抽象クラスを定義する
   - ABCMeta を metaclass として使用し、直接インスタンス化を禁止する抽象クラスを作成する
   - `calculate(freq_table)` を抽象メソッドとして宣言し、DataFrame を受け取り DataFrame を返す契約を定義する
@@ -10,7 +10,7 @@
   - 全引数・戻り値に型ヒントを付与し、mypy 準拠にする
   - _Requirements: 1.1, 1.2, 1.3, 1.4_
 
-- [ ] 1.2 DeltaPCalculator の計算ロジックを実装する
+- [x] 1.2 DeltaPCalculator の計算ロジックを実装する
   - `VerbConstructionAssociationMeasureCalculator` を継承した具体クラスを同一ファイルに追加する
   - `calculate` の先頭で `verb_construction_frequency`, `verb_frequency`, `construction_frequency` 列の存在を検証し、欠損時は `ValueError` を発生させる
   - `N = sum(verb_construction_frequency)` を算出し、`P(c|v) = verb_construction_frequency / verb_frequency`、`P(c|¬v) = (construction_frequency − verb_construction_frequency) / (N − verb_frequency)` をベクトル演算で計算する
@@ -32,15 +32,15 @@
   - 例外をラップせず上位に伝播させる
   - _Requirements: 3.2, 3.3, 3.4, 3.5_
 
-- [ ] 3. (P) 新規モジュールの単体テストを実装する
-- [ ] 3.1 VerbConstructionAssociationMeasureCalculator の契約テストを書く
+- [x] 3. (P) 新規モジュールの単体テストを実装する
+- [x] 3.1 VerbConstructionAssociationMeasureCalculator の契約テストを書く
   - ABCMeta を metaclass として使用していることを確認する
   - 直接インスタンス化で `TypeError` が発生することを確認する
   - `calculate` が `__abstractmethods__` に含まれることを確認する
   - （タスク 2 と並行実行可能：このタスクは新規テストファイルのみを操作する）
   - _Requirements: 1.1, 1.2, 1.3, 1.4_
 
-- [ ] 3.2 DeltaPCalculator の計算ロジック・境界値テストを書く
+- [x] 3.2 DeltaPCalculator の計算ロジック・境界値テストを書く
   - 正常入力で `delta_p` 列が追加された DataFrame が返されることを確認する
   - 具体的な数値で `ΔP(c|v) = P(c|v) − P(c|¬v)` の計算値を検証する
   - `verb_frequency == N` の行で `delta_p` が `NaN` であることを確認する
