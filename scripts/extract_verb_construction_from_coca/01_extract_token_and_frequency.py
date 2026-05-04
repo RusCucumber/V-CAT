@@ -23,7 +23,7 @@ def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     constructor = VerbTypeTaggedVSFConstructor()
-    processor = BasicMultiFileVSFProcessor(
+    processor = BasicMultiFileVSFProcessor(  # NOTE: Delta P が追加されるため、後ほどコードを修正する必要あり
         document_loader=COCATxtFileDocumentLoader(max_length=500_000),
         vsf_constructor=constructor,
         token_table_builder=BasicVerbConstructionTokenTableBuilder(),
