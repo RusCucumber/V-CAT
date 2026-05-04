@@ -113,6 +113,8 @@ def _(mo):
     return
 
 
+# TODO: min frequency が 0 以外の場合、delta p の計算値が正しくない可能性があることを説明文に明記する
+# TODO: もしくは 0 以外が設定されたとき動的に、計算値が正しくない可能性があることを警告表示する
 @app.cell
 def _(mo):
     mo.md(r"""
