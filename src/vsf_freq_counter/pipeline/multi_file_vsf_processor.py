@@ -5,6 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 from vsf_freq_counter.pipeline.document_loader import DocumentLoader
+from vsf_freq_counter.pipeline.verb_construction_association_calculator import VerbConstructionAssociationMeasureCalculator
 from vsf_freq_counter.pipeline.verb_construction_token_table_builder import VerbConstructionTokenTableBuilder
 from vsf_freq_counter.pipeline.vsf_constructor import VSFConstructor
 from vsf_freq_counter.pipeline.vsf_frequency_table_maker import VSFFrequencyTableMaker
@@ -37,6 +38,11 @@ class MultiFileVSFProcessor(metaclass=ABCMeta):
     def freq_table_summarizer(self) -> VSFFrequencyTableSummarizer:
         raise NotImplementedError
 
+    @property
+    @abstractmethod
+    def association_calculator(self) -> VerbConstructionAssociationMeasureCalculator:
+        raise NotImplementedError
+
     @abstractmethod
     def process_folder(
         self,
@@ -62,12 +68,14 @@ class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
         token_table_builder: VerbConstructionTokenTableBuilder,
         freq_table_maker: VSFFrequencyTableMaker,
         freq_table_summarizer: VSFFrequencyTableSummarizer,
+        association_calculator: VerbConstructionAssociationMeasureCalculator,
     ) -> None:
         self._document_loader = document_loader
         self._vsf_constructor = vsf_constructor
         self._token_table_builder = token_table_builder
         self._freq_table_maker = freq_table_maker
         self._freq_table_summarizer = freq_table_summarizer
+        self._association_calculator = association_calculator
 
     @property
     def document_loader(self) -> DocumentLoader:
@@ -88,6 +96,10 @@ class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
     @property
     def freq_table_summarizer(self) -> VSFFrequencyTableSummarizer:
         return self._freq_table_summarizer
+
+    @property
+    def association_calculator(self) -> VerbConstructionAssociationMeasureCalculator:
+        return self._association_calculator
 
     def _process_txt_files(
         self,
@@ -132,6 +144,7 @@ class BasicMultiFileVSFProcessor(MultiFileVSFProcessor):
             raise ValueError(empty_error_msg)
 
         freq_table = self._freq_table_summarizer.summarize_vsf_frequency_table(freq_dfs)
+        freq_table = self._association_calculator.calculate(freq_table)
 
         return token_table, freq_table
 
