@@ -5,6 +5,7 @@ import io
 import json
 import re
 import sys
+import time
 from abc import ABCMeta, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -191,17 +192,28 @@ class OllamaLLMErrorCorrector(LLMErrorCorrector):
             },
         }
         for attempt in range(config.max_retries + 1):
-            resp = httpx.post(
-                f"{config.url}{_OLLAMA_CHAT_PATH}",
-                json=payload,
-                timeout=config.timeout,
-            )
-            resp.raise_for_status()
+            try:
+                resp = httpx.post(
+                    f"{config.url}{_OLLAMA_CHAT_PATH}",
+                    json=payload,
+                    timeout=config.timeout,
+                )
+                resp.raise_for_status()
+            except (httpx.TimeoutException, httpx.RequestError, httpx.HTTPStatusError) as e:
+                if attempt < config.max_retries:
+                    n = f"{attempt + 1}/{config.max_retries + 1}"
+                    print(f"  [WARN] HTTP error (attempt {n}): {e}, retrying in {2**attempt}s...", file=sys.stderr)
+                    time.sleep(2**attempt)
+                    continue
+                print(f"  [WARN] HTTP error on final attempt: {e}, returning fallback.", file=sys.stderr)
+                return None
+
             raw = resp.json().get("message", {}).get("content", "")
             parsed = _parse_correction_csv(raw, n_expected)
             if parsed is not None:
                 return parsed
             if attempt < config.max_retries:
                 n = f"{attempt + 1}/{config.max_retries + 1}"
-                print(f"  [WARN] CSV parse failed (attempt {n}), retrying...", file=sys.stderr)
+                print(f"  [WARN] CSV parse failed (attempt {n}), retrying in {2**attempt}s...", file=sys.stderr)
+                time.sleep(2**attempt)
         return None
