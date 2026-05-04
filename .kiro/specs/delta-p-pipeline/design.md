@@ -217,10 +217,9 @@ class VerbConstructionAssociationMeasureCalculator(metaclass=ABCMeta):
 class DeltaPCalculator(VerbConstructionAssociationMeasureCalculator):
     def calculate(self, freq_table: pd.DataFrame) -> pd.DataFrame:
         ...
-
-    def __call__(self, freq_table: pd.DataFrame) -> pd.DataFrame:
-        return self.calculate(freq_table)
 ```
+
+> **注**: `__call__` は基底クラス `VerbConstructionAssociationMeasureCalculator` が非抽象メソッドとして提供するため、具体サブクラスでの再宣言は不要（既存の `BasicVerbConstructionTokenTableBuilder` 等と同じパターン）。
 
 - **事前条件**:
   - `freq_table` に `verb_construction_frequency`, `verb_frequency`, `construction_frequency` 列が存在すること。
@@ -266,6 +265,16 @@ def __init__(
     freq_table_summarizer: VSFFrequencyTableSummarizer,
     association_calculator: VerbConstructionAssociationMeasureCalculator,
 ) -> None:
+```
+
+**`@property association_calculator` 追加**:
+
+既存の5プロパティ（`document_loader` 等）と同じパターンで、抽象プロパティを具体実装する。
+
+```python
+@property
+def association_calculator(self) -> VerbConstructionAssociationMeasureCalculator:
+    return self._association_calculator
 ```
 
 **`_process_txt_files` 変更箇所**:
@@ -387,3 +396,4 @@ P(c|¬v) = (construction_frequency − verb_construction_frequency) / (N − ver
 
 **統合テスト（BasicMultiFileVSFProcessor + DeltaPCalculator）**:
 - `association_calculator.calculate` が `freq_table_summarizer.summarize` の後に呼ばれることを確認（`MagicMock` の呼び出し順検証）
+- 実 `DeltaPCalculator` を注入した場合、`process_folder`（または `process_files`）の返り値 freq_table に `delta_p` 列が存在することを確認（end-to-end 出力値検証）
