@@ -16,9 +16,10 @@ def _():
 
 
 @app.cell
-def _():
-    INPUT_PATH = "data/processed/llm_training/input_sample.csv"
-    GT_PATH = "data/processed/llm_training/balanced_sample_manual.csv"
+def _(Path):
+    repo_root = Path(__file__).resolve().parents[2]
+    INPUT_PATH = repo_root / "data/processed/llm_training/input_sample.csv"
+    GT_PATH = repo_root / "data/processed/llm_training/balanced_sample_manual.csv"
     return GT_PATH, INPUT_PATH
 
 
