@@ -80,8 +80,16 @@ def _make_summarized_freq_df() -> pd.DataFrame:
     return df
 
 
-def _build_processor(token_df: pd.DataFrame | None = None, freq_df: pd.DataFrame | None = None):
-    """モック依存を持つ BasicMultiFileVSFProcessor を組み立てるヘルパー"""
+def _build_processor(
+    token_df: pd.DataFrame | None = None,
+    freq_df: pd.DataFrame | None = None,
+    *,
+    empty_vsf: bool = False,
+):
+    """モック依存を持つ BasicMultiFileVSFProcessor を組み立てるヘルパー。
+
+    empty_vsf=True: vsf_constructor が空リストを返す「動詞未検出」シナリオを構成する。
+    """
     if token_df is None:
         token_df = _make_token_df()
     if freq_df is None:
@@ -91,14 +99,23 @@ def _build_processor(token_df: pd.DataFrame | None = None, freq_df: pd.DataFrame
     document_loader.load_document.return_value = ["I eat rice."]
 
     vsf_constructor = MagicMock()
-    vsf_result_list = [("nsubj-v-obj", [MagicMock()])]
-    vsf_constructor.construct.return_value = (["eat"], vsf_result_list)
+    if empty_vsf:
+        vsf_constructor.construct.return_value = ([], [])
+    else:
+        vsf_result_list = [("nsubj-v-obj", [MagicMock()])]
+        vsf_constructor.construct.return_value = (["eat"], vsf_result_list)
 
     token_table_builder = MagicMock()
-    token_table_builder.build_verb_construction_token_table.return_value = token_df
+    if empty_vsf:
+        token_table_builder.build_verb_construction_token_table.return_value = pd.DataFrame()
+    else:
+        token_table_builder.build_verb_construction_token_table.return_value = token_df
 
     freq_table_maker = MagicMock()
-    freq_table_maker.make_vsf_frequency_table.return_value = freq_df
+    if empty_vsf:
+        freq_table_maker.make_vsf_frequency_table.return_value = pd.DataFrame()
+    else:
+        freq_table_maker.make_vsf_frequency_table.return_value = freq_df
 
     freq_table_summarizer = MagicMock()
     summarized_freq_df = _make_summarized_freq_df()
@@ -296,28 +313,7 @@ def test_process_folder_raises_value_error_when_no_verbs_detected(tmp_path):
     """すべてのモックが空の動詞リストを返す場合に ValueError が発生することを確認する"""
     (tmp_path / "file1.txt").write_text("I eat rice.")
 
-    document_loader = MagicMock()
-    document_loader.load_document.return_value = ["no verbs here"]
-
-    vsf_constructor = MagicMock()
-    vsf_constructor.construct.return_value = ([], [])
-
-    token_table_builder = MagicMock()
-    token_table_builder.build_verb_construction_token_table.return_value = pd.DataFrame()
-
-    freq_table_maker = MagicMock()
-    freq_table_maker.make_vsf_frequency_table.return_value = pd.DataFrame()
-
-    freq_table_summarizer = MagicMock()
-
-    processor = BasicMultiFileVSFProcessor(
-        document_loader=document_loader,
-        vsf_constructor=vsf_constructor,
-        token_table_builder=token_table_builder,
-        freq_table_maker=freq_table_maker,
-        freq_table_summarizer=freq_table_summarizer,
-        association_calculator=MagicMock(),
-    )
+    processor = _build_processor(empty_vsf=True)
 
     with pytest.raises(ValueError):
         processor.process_folder(tmp_path)
@@ -484,28 +480,7 @@ def test_process_files_raises_value_error_when_no_verbs_detected(tmp_path):
     f1 = tmp_path / "file1.txt"
     f1.write_text("I eat rice.")
 
-    document_loader = MagicMock()
-    document_loader.load_document.return_value = ["no verbs here"]
-
-    vsf_constructor = MagicMock()
-    vsf_constructor.construct.return_value = ([], [])
-
-    token_table_builder = MagicMock()
-    token_table_builder.build_verb_construction_token_table.return_value = pd.DataFrame()
-
-    freq_table_maker = MagicMock()
-    freq_table_maker.make_vsf_frequency_table.return_value = pd.DataFrame()
-
-    freq_table_summarizer = MagicMock()
-
-    processor = BasicMultiFileVSFProcessor(
-        document_loader=document_loader,
-        vsf_constructor=vsf_constructor,
-        token_table_builder=token_table_builder,
-        freq_table_maker=freq_table_maker,
-        freq_table_summarizer=freq_table_summarizer,
-        association_calculator=MagicMock(),
-    )
+    processor = _build_processor(empty_vsf=True)
 
     with pytest.raises(ValueError):
         processor.process_files([f1])

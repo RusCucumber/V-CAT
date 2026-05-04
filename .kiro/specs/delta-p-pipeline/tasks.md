@@ -62,7 +62,7 @@
   - _Requirements: 4.3, 4.4_
 
 - [ ] 5. パイプライン統合テストを更新・追加する
-- [ ] 5.1 既存の BasicMultiFileVSFProcessor テストを新しい API に対応させる
+- [x] 5.1 既存の BasicMultiFileVSFProcessor テストを新しい API に対応させる
   - `_build_processor()` ヘルパーに `association_calculator=MagicMock()` を追加し、`calculate.return_value` を summarized freq_df に設定する
   - テスト中の2箇所のインライン `BasicMultiFileVSFProcessor` 実装を `_build_processor()` に統合する
   - `test_multi_file_vsf_processor_abstract_properties` に `association_calculator` が `__abstractmethods__` に含まれることの検証を追加する
