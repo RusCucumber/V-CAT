@@ -20,7 +20,7 @@
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 5.1, 5.2, 5.3_
 
 - [ ] 2. パイプラインオーケストレーターに Delta P 計算を統合する
-- [ ] 2.1 MultiFileVSFProcessor に連想強度計算の抽象プロパティを追加する
+- [x] 2.1 MultiFileVSFProcessor に連想強度計算の抽象プロパティを追加する
   - 既存5プロパティ（`document_loader` 等）と同じパターンで `association_calculator` を `@property @abstractmethod` として宣言する
   - 戻り値型を `VerbConstructionAssociationMeasureCalculator` とし、必要なインポートを追加する
   - _Requirements: 3.1_

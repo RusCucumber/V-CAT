@@ -26,13 +26,14 @@ def test_multi_file_vsf_processor_cannot_be_instantiated_directly():
 
 
 def test_multi_file_vsf_processor_abstract_properties():
-    """MultiFileVSFProcessor の5つの依存プロパティが @abstractmethod として宣言されていることを確認する"""
+    """MultiFileVSFProcessor の依存プロパティが @abstractmethod として宣言されていることを確認する"""
     abstract_methods = MultiFileVSFProcessor.__abstractmethods__
     assert "document_loader" in abstract_methods
     assert "vsf_constructor" in abstract_methods
     assert "token_table_builder" in abstract_methods
     assert "freq_table_maker" in abstract_methods
     assert "freq_table_summarizer" in abstract_methods
+    assert "association_calculator" in abstract_methods
     assert "process_folder" in abstract_methods
     assert "process_files" in abstract_methods
 
@@ -100,7 +101,11 @@ def _build_processor(token_df: pd.DataFrame | None = None, freq_df: pd.DataFrame
     freq_table_maker.make_vsf_frequency_table.return_value = freq_df
 
     freq_table_summarizer = MagicMock()
-    freq_table_summarizer.summarize_vsf_frequency_table.return_value = _make_summarized_freq_df()
+    summarized_freq_df = _make_summarized_freq_df()
+    freq_table_summarizer.summarize_vsf_frequency_table.return_value = summarized_freq_df
+
+    association_calculator = MagicMock()
+    association_calculator.calculate.return_value = summarized_freq_df
 
     processor = BasicMultiFileVSFProcessor(
         document_loader=document_loader,
@@ -108,6 +113,7 @@ def _build_processor(token_df: pd.DataFrame | None = None, freq_df: pd.DataFrame
         token_table_builder=token_table_builder,
         freq_table_maker=freq_table_maker,
         freq_table_summarizer=freq_table_summarizer,
+        association_calculator=association_calculator,
     )
     return processor
 
@@ -236,6 +242,7 @@ def test_process_folder_raises_value_error_when_no_verbs_detected(tmp_path):
         token_table_builder=token_table_builder,
         freq_table_maker=freq_table_maker,
         freq_table_summarizer=freq_table_summarizer,
+        association_calculator=MagicMock(),
     )
 
     with pytest.raises(ValueError):
@@ -423,6 +430,7 @@ def test_process_files_raises_value_error_when_no_verbs_detected(tmp_path):
         token_table_builder=token_table_builder,
         freq_table_maker=freq_table_maker,
         freq_table_summarizer=freq_table_summarizer,
+        association_calculator=MagicMock(),
     )
 
     with pytest.raises(ValueError):
