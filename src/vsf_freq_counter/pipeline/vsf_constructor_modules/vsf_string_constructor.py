@@ -310,9 +310,9 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
 class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
     def __init__(self, valid_tag_set: set[str] | None = None) -> None:
         if valid_tag_set is not None:
-            self.valid_tag_set = valid_tag_set
+            self.valid_tag_set = frozenset(valid_tag_set)
         else:
-            self.valid_tag_set = VALID_TAG_SET
+            self.valid_tag_set = frozenset(DEFAULT_VALID_DEP_SET)
 
     def validate_verb_and_verb_dependent_token_list_pair(
         self, verb: Token, verb_dependent_token_list: list[Token]
