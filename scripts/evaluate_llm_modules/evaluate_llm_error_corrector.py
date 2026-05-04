@@ -15,6 +15,8 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import re
+import sys
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -52,6 +54,7 @@ class EvalConfig:
     batch_size: int
     max_retries: int
     output_filename: str | None
+    no_resume: bool = False
 
 
 def parse_args() -> EvalConfig:
@@ -77,6 +80,12 @@ def parse_args() -> EvalConfig:
     parser.add_argument("--batch-size", type=int, default=5)
     parser.add_argument("--max-retries", type=int, default=2)
     parser.add_argument("--output-filename", type=str, default=None)
+    parser.add_argument(
+        "--no-resume",
+        action="store_true",
+        default=False,
+        help="Ignore and delete any existing checkpoint; start fresh.",
+    )
     args = parser.parse_args()
     return EvalConfig(
         data_path=args.data_path,
@@ -89,6 +98,7 @@ def parse_args() -> EvalConfig:
         batch_size=args.batch_size,
         max_retries=args.max_retries,
         output_filename=args.output_filename,
+        no_resume=args.no_resume,
     )
 
 
@@ -128,8 +138,107 @@ def build_indexed_columns(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def _make_model_safe(model: str) -> str:
+    return re.sub(r"[^a-zA-Z0-9._-]", "_", model)
+
+
+def _checkpoint_path(config: EvalConfig) -> Path:
+    stem = config.output_filename or f"{config.data_path.stem}_{_make_model_safe(config.model)}"
+    return config.output_dir / f"{stem}_corrector_ckpt.csv"
+
+
+def _partial_results_path(config: EvalConfig) -> Path:
+    stem = config.output_filename or f"{config.data_path.stem}_{_make_model_safe(config.model)}"
+    return config.output_dir / f"{stem}_corrector_partial.csv"
+
+
+_CKPT_COLS_CORRECTOR = ["_batch_idx", "_orig_idx", "is_fixed", "construction", "indexed_token"]
+
+
+def _load_checkpoint_corrector(path: Path) -> pd.DataFrame | None:
+    if not path.exists():
+        return None
+    df = pd.read_csv(path)
+    if not set(_CKPT_COLS_CORRECTOR).issubset(df.columns):
+        print(f"[WARN] Checkpoint columns mismatch; ignoring {path}", file=sys.stderr)
+        return None
+    return df
+
+
+def _append_checkpoint_corrector(
+    path: Path,
+    batch_idx: int,
+    batch_orig_indices: list[int],
+    corrected: dict[int, dict],
+) -> None:
+    rows = []
+    for orig_idx in batch_orig_indices:
+        if orig_idx in corrected:
+            c = corrected[orig_idx]
+            rows.append({
+                "_batch_idx": batch_idx,
+                "_orig_idx": orig_idx,
+                "is_fixed": c["is_fixed"],
+                "construction": c["construction"],
+                "indexed_token": str(c["indexed_token"]),
+            })
+        else:
+            rows.append({
+                "_batch_idx": batch_idx,
+                "_orig_idx": orig_idx,
+                "is_fixed": 0,
+                "construction": None,
+                "indexed_token": None,
+            })
+    chunk = pd.DataFrame(rows, columns=_CKPT_COLS_CORRECTOR)
+    chunk.to_csv(path, mode="a", index=False, header=not path.exists())
+
+
+def _save_partial_results_corrector(
+    df: pd.DataFrame,
+    input_df: pd.DataFrame,
+    gt_df: pd.DataFrame,
+    ckpt_path: Path,
+    partial_path: Path,
+) -> None:
+    current_ckpt = _load_checkpoint_corrector(ckpt_path)
+    correct_indices = gt_df.index[gt_df["is_correct"] == 1].tolist()
+    error_done_indices: list[int] = []
+    if current_ckpt is not None:
+        error_done_indices = current_ckpt["_orig_idx"].astype(int).tolist()
+    all_indices = sorted(set(correct_indices) | set(error_done_indices))
+    if not all_indices:
+        return
+    partial = df.loc[all_indices].copy()
+    partial["construction_input"] = input_df.loc[all_indices, "construction"].values
+    partial["construction_pred"] = partial["construction"]
+    partial["construction_gt"] = gt_df.loc[all_indices, "construction"].values
+    partial["is_correct_gt"] = gt_df.loc[all_indices, "is_correct"].values
+    partial["is_fixed_true"] = gt_df.loc[all_indices, "is_fixed"].values
+    partial["is_fixed_pred"] = partial["is_fixed"]
+    partial["is_fixed_match"] = partial["is_fixed_true"] == partial["is_fixed_pred"]
+    error_mask_p = partial["is_correct_gt"] == 0
+    partial["construction_exact_match"] = pd.NA
+    partial.loc[error_mask_p, "construction_exact_match"] = (
+        partial.loc[error_mask_p, "construction_pred"] == partial.loc[error_mask_p, "construction_gt"]
+    ).astype(int)
+    partial[
+        ["verb", "construction_input", "construction_pred", "construction_gt",
+         "sentence", "is_correct_gt", "is_fixed_true", "is_fixed_pred",
+         "is_fixed_match", "construction_exact_match"]
+    ].to_csv(partial_path, index=False)
+
+
 def run_pipeline(input_df: pd.DataFrame, gt_df: pd.DataFrame, config: EvalConfig) -> pd.DataFrame:
-    """gt の is_correct を付与し LLM 訂正を実行する（検出ステップなし）。"""
+    """gt の is_correct を付与し LLM 訂正をバッチ単位で実行する（チェックポイント対応）。"""
+    config.output_dir.mkdir(parents=True, exist_ok=True)
+    ckpt_path = _checkpoint_path(config)
+    partial_path = _partial_results_path(config)
+
+    if config.no_resume and ckpt_path.exists():
+        ckpt_path.unlink()
+        print(f"[--no-resume] Deleted checkpoint: {ckpt_path}")
+
     correction_config = OllamaCorrectionConfig(
         url=config.ollama_url,
         model=config.model,
@@ -137,9 +246,72 @@ def run_pipeline(input_df: pd.DataFrame, gt_df: pd.DataFrame, config: EvalConfig
         max_retries=config.max_retries,
         system_prompt_path=config.system_prompt_path,
     )
+
     df = input_df.copy()
     df["is_correct"] = gt_df["is_correct"].values
-    df = OllamaLLMErrorCorrector(correction_config).correct(df)
+    df["is_fixed"] = 0
+
+    # error_df はチェックポイントリプレイ前に確定させる（is_correct は変化しない）
+    error_mask = df["is_correct"] == 0
+    error_df = df.loc[error_mask]
+    batch_size = config.batch_size
+    n_batches = (len(error_df) + batch_size - 1) // batch_size if len(error_df) > 0 else 0
+
+    # チェックポイント読み込み・リプレイ
+    ckpt = _load_checkpoint_corrector(ckpt_path)
+    completed_batches: set[int] = set()
+    if ckpt is not None:
+        for _, row in ckpt.iterrows():
+            if row["is_fixed"] == 1 and pd.notna(row["construction"]) and pd.notna(row["indexed_token"]):
+                orig_idx = int(row["_orig_idx"])
+                raw = ast.literal_eval(str(row["indexed_token"]))
+                converted = {int(k): v for k, v in raw.items()} if isinstance(raw, dict) else {}
+                df.at[orig_idx, "construction"] = row["construction"]
+                df.at[orig_idx, "indexed_token"] = converted
+                df.at[orig_idx, "is_fixed"] = 1
+        completed_batches = set(ckpt["_batch_idx"].astype(int).tolist())
+        print(f"[resume] {ckpt_path.name}: {len(completed_batches)} batches already done")
+    else:
+        print(f"[checkpoint] Writing to {ckpt_path}")
+
+    corrector = OllamaLLMErrorCorrector(correction_config)
+
+    for batch_idx in range(n_batches):
+        if batch_idx in completed_batches:
+            print(f"  [{batch_idx + 1}/{n_batches}] Skipping (checkpoint)")
+            continue
+
+        batch = error_df.iloc[batch_idx * batch_size : (batch_idx + 1) * batch_size]
+        batch_orig_indices = list(batch.index)
+        print(f"  [{batch_idx + 1}/{n_batches}] LLM correction: {len(batch)} rows...")
+
+        # mini_df の is_correct は全行 0（error_df のサブセット）
+        mini_df = df.loc[batch_orig_indices].copy()
+        result_mini = corrector.correct(mini_df)
+
+        corrected: dict[int, dict] = {}
+        for orig_idx in batch_orig_indices:
+            if result_mini.at[orig_idx, "is_fixed"] == 1:
+                corrected[orig_idx] = {
+                    "is_fixed": 1,
+                    "construction": result_mini.at[orig_idx, "construction"],
+                    "indexed_token": result_mini.at[orig_idx, "indexed_token"],
+                }
+                df.at[orig_idx, "construction"] = result_mini.at[orig_idx, "construction"]
+                df.at[orig_idx, "indexed_token"] = result_mini.at[orig_idx, "indexed_token"]
+                df.at[orig_idx, "is_fixed"] = 1
+
+        _append_checkpoint_corrector(ckpt_path, batch_idx, batch_orig_indices, corrected)
+        _save_partial_results_corrector(df, input_df, gt_df, ckpt_path, partial_path)
+        n_fixed = len(corrected)
+        print(f"  [{batch_idx + 1}/{n_batches}] Done: {n_fixed}/{len(batch)} corrected. Checkpoint + partial updated.")
+
+    if ckpt_path.exists():
+        ckpt_path.unlink()
+        print("[checkpoint] All batches complete. Checkpoint deleted.")
+
+    n_corrected_total = int((df["is_fixed"] == 1).sum())
+    print(f"LLM correction complete: {n_corrected_total}/{len(error_df)} error rows corrected.")
     return df
 
 
@@ -283,6 +455,11 @@ def main() -> None:
     metrics = compute_metrics(result_df, config.positive_class)
     print_metrics(metrics, config.positive_class)
     save_results(result_df, metrics, config)
+
+    partial_path = _partial_results_path(config)
+    if partial_path.exists():
+        partial_path.unlink()
+        print(f"Partial results deleted (final results saved): {partial_path.name}")
 
 
 if __name__ == "__main__":

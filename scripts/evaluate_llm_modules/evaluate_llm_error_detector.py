@@ -14,6 +14,8 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import re
+import sys
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -54,6 +56,7 @@ class EvalConfig:
     batch_size: int
     max_retries: int
     output_filename: str | None
+    no_resume: bool = False
 
 
 def parse_args() -> EvalConfig:
@@ -79,6 +82,12 @@ def parse_args() -> EvalConfig:
     parser.add_argument("--batch-size", type=int, default=5)
     parser.add_argument("--max-retries", type=int, default=2)
     parser.add_argument("--output-filename", type=str, default=None)
+    parser.add_argument(
+        "--no-resume",
+        action="store_true",
+        default=False,
+        help="Ignore and delete any existing checkpoint; start fresh.",
+    )
     args = parser.parse_args()
     return EvalConfig(
         data_path=args.data_path,
@@ -91,6 +100,7 @@ def parse_args() -> EvalConfig:
         batch_size=args.batch_size,
         max_retries=args.max_retries,
         output_filename=args.output_filename,
+        no_resume=args.no_resume,
     )
 
 
@@ -129,8 +139,79 @@ def build_indexed_columns(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def run_pipeline(df: pd.DataFrame, config: EvalConfig) -> pd.DataFrame:
-    """rule-based → LLM 検出パイプラインを実行し is_correct / _is_rule_error 列を追加する。"""
+def _make_model_safe(model: str) -> str:
+    return re.sub(r"[^a-zA-Z0-9._-]", "_", model)
+
+
+def _checkpoint_path(config: EvalConfig) -> Path:
+    stem = config.output_filename or f"{config.data_path.stem}_{_make_model_safe(config.model)}"
+    return config.output_dir / f"{stem}_detector_ckpt.csv"
+
+
+def _partial_results_path(config: EvalConfig) -> Path:
+    stem = config.output_filename or f"{config.data_path.stem}_{_make_model_safe(config.model)}"
+    return config.output_dir / f"{stem}_detector_partial.csv"
+
+
+_CKPT_COLS_DETECTOR = ["_batch_idx", "_orig_idx", "is_correct"]
+
+
+def _load_checkpoint_detector(path: Path) -> pd.DataFrame | None:
+    if not path.exists():
+        return None
+    df = pd.read_csv(path)
+    if not set(_CKPT_COLS_DETECTOR).issubset(df.columns):
+        print(f"[WARN] Checkpoint columns mismatch; ignoring {path}", file=sys.stderr)
+        return None
+    return df
+
+
+def _append_checkpoint_detector(
+    path: Path, batch_idx: int, orig_indices: list[int], results: list[int]
+) -> None:
+    rows = [{"_batch_idx": batch_idx, "_orig_idx": i, "is_correct": r}
+            for i, r in zip(orig_indices, results)]
+    chunk = pd.DataFrame(rows, columns=_CKPT_COLS_DETECTOR)
+    chunk.to_csv(path, mode="a", index=False, header=not path.exists())
+
+
+def _save_partial_results_detector(
+    df: pd.DataFrame,
+    gt_df: pd.DataFrame,
+    ckpt_path: Path,
+    partial_path: Path,
+) -> None:
+    current_ckpt = _load_checkpoint_detector(ckpt_path)
+    if current_ckpt is None:
+        return
+    done_indices = current_ckpt["_orig_idx"].astype(int).tolist()
+    if not done_indices:
+        return
+    rule_error_indices = df.index[df["_is_rule_error"]].tolist()
+    all_indices = sorted(set(done_indices) | set(rule_error_indices))
+    partial = df.loc[all_indices].copy()
+    partial["is_correct_true"] = gt_df.loc[all_indices, "is_correct"].values
+    partial["is_correct_pred"] = partial["is_correct"]
+    partial["is_match"] = partial["is_correct_true"] == partial["is_correct_pred"]
+    partial[
+        ["verb", "construction", "sentence", "_is_rule_error", "is_correct_true", "is_correct_pred", "is_match"]
+    ].to_csv(partial_path, index=False)
+
+
+def run_pipeline(df: pd.DataFrame, gt_df: pd.DataFrame, config: EvalConfig) -> pd.DataFrame:
+    """rule-based → LLM 検出パイプラインをバッチ単位で実行し、チェックポイントを保存する。"""
+    config.output_dir.mkdir(parents=True, exist_ok=True)
+    ckpt_path = _checkpoint_path(config)
+    partial_path = _partial_results_path(config)
+
+    if config.no_resume and ckpt_path.exists():
+        ckpt_path.unlink()
+        print(f"[--no-resume] Deleted checkpoint: {ckpt_path}")
+
+    # Phase 1: Rule-based（高速、チェックポイント不要）
+    df = WhitelistRuleBasedDetector().detect(df)
+    df["is_correct"] = 0
+
     detection_config = OllamaDetectionConfig(
         url=config.ollama_url,
         model=config.model,
@@ -138,8 +219,51 @@ def run_pipeline(df: pd.DataFrame, config: EvalConfig) -> pd.DataFrame:
         max_retries=config.max_retries,
         system_prompt_path=config.system_prompt_path,
     )
-    df = WhitelistRuleBasedDetector().detect(df)
-    df = OllamaLLMErrorDetector(detection_config).detect(df)
+
+    # チェックポイント読み込み・リプレイ
+    ckpt = _load_checkpoint_detector(ckpt_path)
+    completed_batches: set[int] = set()
+    if ckpt is not None:
+        for _, row in ckpt.iterrows():
+            df.at[int(row["_orig_idx"]), "is_correct"] = int(row["is_correct"])
+        completed_batches = set(ckpt["_batch_idx"].astype(int).tolist())
+        print(f"[resume] {ckpt_path.name}: {len(completed_batches)} batches already done")
+    else:
+        print(f"[checkpoint] Writing to {ckpt_path}")
+
+    # Phase 2: LLM 検出（バッチループを明示的に管理）
+    valid_mask = ~df["_is_rule_error"]
+    valid_df = df.loc[valid_mask]
+    batch_size = config.batch_size
+    n_batches = (len(valid_df) + batch_size - 1) // batch_size if len(valid_df) > 0 else 0
+    detector = OllamaLLMErrorDetector(detection_config)
+
+    for batch_idx in range(n_batches):
+        if batch_idx in completed_batches:
+            print(f"  [{batch_idx + 1}/{n_batches}] Skipping (checkpoint)")
+            continue
+
+        start = batch_idx * batch_size
+        batch = valid_df.iloc[start : start + batch_size]
+        print(f"  [{batch_idx + 1}/{n_batches}] LLM detection: {len(batch)} rows...")
+
+        # _is_rule_error=False のバッチを渡すと detect() が全行を処理し、LLM 呼び出し 1 回で完了する
+        result_mini = detector.detect(batch.copy())
+
+        results = [int(result_mini.at[idx, "is_correct"]) for idx in batch.index]
+        for orig_idx, val in zip(batch.index, results):
+            df.at[orig_idx, "is_correct"] = val
+
+        _append_checkpoint_detector(ckpt_path, batch_idx, list(batch.index), results)
+        _save_partial_results_detector(df, gt_df, ckpt_path, partial_path)
+        print(f"  [{batch_idx + 1}/{n_batches}] Done. Checkpoint + partial results updated.")
+
+    if ckpt_path.exists():
+        ckpt_path.unlink()
+        print("[checkpoint] All batches complete. Checkpoint deleted.")
+
+    n_errors = int((df["is_correct"] == 0).sum())
+    print(f"LLM detection complete: {n_errors}/{len(df)} rows marked is_correct=0")
     return df
 
 
@@ -236,7 +360,7 @@ def main() -> None:
 
     print("\nRunning pipeline (rule-based → LLM detection)...")
     print(f"Model: {config.model}  |  Batch size: {config.batch_size}\n")
-    result_df = run_pipeline(input_df, config)
+    result_df = run_pipeline(input_df, gt_df, config)
 
     result_df["is_correct_true"] = gt_df["is_correct"].values
     result_df["is_correct_pred"] = result_df["is_correct"]
@@ -245,6 +369,11 @@ def main() -> None:
     metrics = compute_metrics(result_df, config.positive_class)
     print_metrics(metrics, config.positive_class)
     save_results(result_df, metrics, config)
+
+    partial_path = _partial_results_path(config)
+    if partial_path.exists():
+        partial_path.unlink()
+        print(f"Partial results deleted (final results saved): {partial_path.name}")
 
 
 if __name__ == "__main__":
