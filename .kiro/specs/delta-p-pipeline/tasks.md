@@ -3,7 +3,7 @@
 ## タスク一覧
 
 - [ ] 1. 連想強度計算の抽象基底と Delta P 実装を新規ファイルに作成する
-- [ ] 1.1 VerbConstructionAssociationMeasureCalculator 抽象クラスを定義する
+- [x] 1.1 VerbConstructionAssociationMeasureCalculator 抽象クラスを定義する
   - ABCMeta を metaclass として使用し、直接インスタンス化を禁止する抽象クラスを作成する
   - `calculate(freq_table)` を抽象メソッドとして宣言し、DataFrame を受け取り DataFrame を返す契約を定義する
   - `__call__` を `calculate` の非抽象エイリアスとして同一クラスに実装する（具体サブクラスでの再宣言は不要）
