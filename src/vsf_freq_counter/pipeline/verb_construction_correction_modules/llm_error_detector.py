@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import time
 from abc import ABCMeta, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -132,18 +133,32 @@ class OllamaLLMErrorDetector(LLMErrorDetector):
             },
         }
         for attempt in range(config.max_retries + 1):
-            resp = httpx.post(
-                f"{config.url}{_OLLAMA_CHAT_PATH}",
-                json=payload,
-                timeout=config.timeout,
-            )
-            resp.raise_for_status()
-            raw = resp.json().get("message", {}).get("content", "")
+            try:
+                resp = httpx.post(
+                    f"{config.url}{_OLLAMA_CHAT_PATH}",
+                    json=payload,
+                    timeout=config.timeout,
+                )
+                resp.raise_for_status()
+            except (httpx.TimeoutException, httpx.RequestError, httpx.HTTPStatusError) as e:
+                if attempt < config.max_retries:
+                    n = f"{attempt + 1}/{config.max_retries + 1}"
+                    print(f"  [WARN] HTTP error (attempt {n}): {e}, retrying in {2**attempt}s...", file=sys.stderr)
+                    time.sleep(2**attempt)
+                    continue
+                print(f"  [WARN] HTTP error on final attempt: {e}, returning fallback.", file=sys.stderr)
+                return [0] * n_expected
+
+            try:
+                raw = resp.json().get("message", {}).get("content", "")
+            except ValueError:
+                raw = ""
             results = _parse_json_results(raw, n_expected)
             if results is not None:
                 return results
             if attempt < config.max_retries:
                 n = f"{attempt + 1}/{config.max_retries + 1}"
-                print(f"  [WARN] JSON parse failed (attempt {n}), retrying...", file=sys.stderr)
+                print(f"  [WARN] JSON parse failed (attempt {n}), retrying in {2**attempt}s...", file=sys.stderr)
+                time.sleep(2**attempt)
 
         return [0] * n_expected
