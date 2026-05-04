@@ -498,6 +498,24 @@ def test_is_to_infinitive_cop_case(nlp, vsf_string_constructor):
     assert vsf_string_constructor.is_to_infinitive(doc[1])
 
 
+def test_is_invalid_dependency(nlp, vsf_string_constructor):
+    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[False])
+
+    # valid case
+    valid_tags = ["obj", "iobj", "ccomp", "xcomp", "obl", "compound:prt"]
+    for tag in valid_tags:
+        token = doc[0]
+        token.dep_ = tag
+        assert not vsf_string_constructor.is_invalid_dependency(token)
+
+    # invalid case
+    invalid_tags = ["parataxis", "appos", "nsubj", "obl:nmod", "dep", "vocative"]
+    for tag in invalid_tags:
+        token = doc[0]
+        token.dep_ = tag
+        assert vsf_string_constructor.is_invalid_dependency(token)
+
+
 def test_classify_nominal_adjectival_form(nlp, vsf_string_constructor):
     # case 1: 補語が名詞/形容詞かつ出力が空 (e.g., I consider him a friend.)
     exp_tag = ""
