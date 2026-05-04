@@ -208,7 +208,10 @@ class OllamaLLMErrorCorrector(LLMErrorCorrector):
                 print(f"  [WARN] HTTP error on final attempt: {e}, returning fallback.", file=sys.stderr)
                 return None
 
-            raw = resp.json().get("message", {}).get("content", "")
+            try:
+                raw = resp.json().get("message", {}).get("content", "")
+            except ValueError:
+                raw = ""
             parsed = _parse_correction_csv(raw, n_expected)
             if parsed is not None:
                 return parsed

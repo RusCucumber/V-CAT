@@ -149,7 +149,10 @@ class OllamaLLMErrorDetector(LLMErrorDetector):
                 print(f"  [WARN] HTTP error on final attempt: {e}, returning fallback.", file=sys.stderr)
                 return [0] * n_expected
 
-            raw = resp.json().get("message", {}).get("content", "")
+            try:
+                raw = resp.json().get("message", {}).get("content", "")
+            except ValueError:
+                raw = ""
             results = _parse_json_results(raw, n_expected)
             if results is not None:
                 return results

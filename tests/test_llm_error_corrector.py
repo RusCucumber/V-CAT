@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import httpx
 import pandas as pd
 import pytest
 
@@ -333,7 +334,7 @@ class TestOllamaLLMErrorCorrectorRetryAndFallback:
         bad_resp.json.return_value = {"message": {"content": "invalid csv"}}
         good_resp = _make_correction_response(_NORMAL_CORRECTION_CSV)
 
-        with patch("httpx.post", side_effect=[bad_resp, good_resp]):
+        with patch("httpx.post", side_effect=[bad_resp, good_resp]), patch("time.sleep"):
             corrector = OllamaLLMErrorCorrector(config)
             result = corrector.correct(sample_df)
         assert list(result["is_fixed"]) == [1, 0, 1]
@@ -346,7 +347,7 @@ class TestOllamaLLMErrorCorrectorRetryAndFallback:
         bad_resp.json.return_value = {"message": {"content": "invalid csv"}}
         original_constructions = list(sample_df["construction"])
 
-        with patch("httpx.post", return_value=bad_resp):
+        with patch("httpx.post", return_value=bad_resp), patch("time.sleep"):
             corrector = OllamaLLMErrorCorrector(config)
             result = corrector.correct(sample_df)
 
@@ -417,3 +418,75 @@ class TestOllamaLLMErrorCorrectorEdgeCases:
         assert result.iloc[0]["construction"] == "v-obj-comp[bare-inf]"
         # row 2: 変換成功 → is_fixed=1
         assert result.iloc[2]["is_fixed"] == 1
+
+
+class TestOllamaLLMErrorCorrectorHttpError:
+    """OllamaLLMErrorCorrector: HTTP エラー・タイムアウト時のリトライとフォールバック"""
+
+    def test_timeout_retries_then_succeeds(self, config: OllamaCorrectionConfig, sample_df: pd.DataFrame) -> None:
+        good_resp = _make_correction_response(_NORMAL_CORRECTION_CSV)
+        with (
+            patch("httpx.post", side_effect=[httpx.ReadTimeout("timeout"), good_resp]),
+            patch("time.sleep") as mock_sleep,
+        ):
+            corrector = OllamaLLMErrorCorrector(config)
+            result = corrector.correct(sample_df)
+        assert list(result["is_fixed"]) == [1, 0, 1]
+        mock_sleep.assert_called_once_with(1)  # 2**0 = 1s
+
+    def test_network_error_retries_then_succeeds(
+        self, config: OllamaCorrectionConfig, sample_df: pd.DataFrame
+    ) -> None:
+        good_resp = _make_correction_response(_NORMAL_CORRECTION_CSV)
+        with (
+            patch("httpx.post", side_effect=[httpx.ConnectError("refused"), good_resp]),
+            patch("time.sleep"),
+        ):
+            corrector = OllamaLLMErrorCorrector(config)
+            result = corrector.correct(sample_df)
+        assert list(result["is_fixed"]) == [1, 0, 1]
+
+    def test_http_status_error_retries_then_succeeds(
+        self, config: OllamaCorrectionConfig, sample_df: pd.DataFrame
+    ) -> None:
+        error_resp = MagicMock()
+        error_resp.raise_for_status.side_effect = httpx.HTTPStatusError(
+            "500", request=MagicMock(), response=MagicMock()
+        )
+        good_resp = _make_correction_response(_NORMAL_CORRECTION_CSV)
+        with (
+            patch("httpx.post", side_effect=[error_resp, good_resp]),
+            patch("time.sleep"),
+        ):
+            corrector = OllamaLLMErrorCorrector(config)
+            result = corrector.correct(sample_df)
+        assert list(result["is_fixed"]) == [1, 0, 1]
+
+    def test_timeout_all_retries_exhausted_returns_fallback(
+        self, config: OllamaCorrectionConfig, sample_df: pd.DataFrame
+    ) -> None:
+        # config.max_retries=1 → 試行合計 2 回すべてタイムアウト
+        original_constructions = list(sample_df["construction"])
+        with (
+            patch("httpx.post", side_effect=httpx.ReadTimeout("timeout")),
+            patch("time.sleep"),
+        ):
+            corrector = OllamaLLMErrorCorrector(config)
+            result = corrector.correct(sample_df)
+        assert list(result["is_fixed"]) == [0, 0, 0]
+        assert list(result["construction"]) == original_constructions
+
+    def test_invalid_json_response_body_treated_as_parse_failure(
+        self, config: OllamaCorrectionConfig, sample_df: pd.DataFrame
+    ) -> None:
+        bad_json_resp = MagicMock()
+        bad_json_resp.raise_for_status.return_value = None
+        bad_json_resp.json.side_effect = ValueError("invalid json")
+        good_resp = _make_correction_response(_NORMAL_CORRECTION_CSV)
+        with (
+            patch("httpx.post", side_effect=[bad_json_resp, good_resp]),
+            patch("time.sleep"),
+        ):
+            corrector = OllamaLLMErrorCorrector(config)
+            result = corrector.correct(sample_df)
+        assert list(result["is_fixed"]) == [1, 0, 1]
