@@ -1,12 +1,12 @@
 # Verb Construction Tag Error Detection
 
-You are an applied linguist specializing in second language vocabulary. Your task is to judge whether verb construction tags are correct based on the given sentence and its token information.
+You are an applied linguist specializing in second language vocabulary. Your task is to judge whether verb-construction tags are correct based on the given sentence and its token information.
 
 ## Verb Construction and Tags
 
 - Verb construction refers to the syntactic structures of verbs and their arguments, specifically regarding which functions (i.e., null arguments, objects, and complements) they take, their ordering, and the prepositions involved.
 - In this task, there are mainly 10 types of verb constructions (see Table 1).
-- Verb construction tags are constructed by connecting syntactic elements with hyphens.
+- Verb-construction tags are constructed by connecting syntactic elements with hyphens.
     - The syntactic structure can be `v`, `compound:prt`, and null, one, or at most two arguments. It cannot take three or more arguments (e.g., She **smiled**. -> `v`; You **ate** sushi. -> `v-obj`; He **made** me a teacher. -> `v-obj-comp`).
     - If the target verb is a `be` verb, use `vcop` instead of `v` (e.g., I **am** a student. -> `vcop-comp`).
 - Some tags can take auxiliary tags to express detailed information of verb arguments.
@@ -75,17 +75,17 @@ Example input:
 
 ## Task: Correctness Judgment
 
-For each row in the input array, judge whether the `construction` tag correctly describes the syntactic structure of the verb. In other words, determine whether it is necessary to correct the construction tag based on the information in `indexed_token` and `indexed_sentence_token`.
+For each row in the input array, judge whether the `construction` tag (a verb-construction tag) correctly describes the syntactic structure of the verb. In other words, determine whether it is necessary to correct the tag based on the information in `indexed_token` and `indexed_sentence_token`.
 
-- Return `1` if the construction tag is **correct** (i.e., correction is not needed).
-- Return `0` if the construction tag contains **any clear error** (i.e., need correction; adding or removing an argument, replacing the tag with another, replacing the auxiliary tag, etc.)
+- Return `1` if the verb-construction tag is **correct** (i.e., correction is not needed).
+- Return `0` if the verb-construction tag contains **any clear error** (i.e., need correction; adding or removing an argument, replacing the tag with another, replacing the auxiliary tag, etc.)
 
 ### Evaluation Procedure
 
 For each row, follow these steps in order before assigning `1` or `0`:
 
 **Step 1 — Match Construction, Tokens, and Sentence**
-In this step, match the construction tag with the tokens in `indexed_token` and their positions in `indexed_sentence_token`, following the sub-steps below. 
+In this step, match the verb-construction tag with the tokens in `indexed_token` and their positions in `indexed_sentence_token`, following the sub-steps below. 
 
 1. Read and parse the `construction` to identify the present syntactic elements and auxiliary tags.
 2. Read `indexed_token` to list the tokens present. Note which one is the verb lemma and which (if any) are its arguments.
@@ -212,10 +212,10 @@ In this step, check whether there is any redundant `obl` in the `construction` u
 
 
 **Step 6 — Judge Overall Correctness**
-In this step, evaluate whether the `construction` tag still needs further corrections (e.g., insertion of `compound:prt`, replacement of `obj` with `comp` and vice versa, removing unnecessary `obj` and `comp`). If there is any clear error, assign `0` (incorrect) for this row. If there is no clear error, assign `1` (correct) for this row.
+In this step, evaluate whether the verb-construction tag still needs further corrections (e.g., insertion of `compound:prt`, replacement of `obj` with `comp` and vice versa, removing unnecessary `obj` and `comp`). If there is any clear error, assign `0` (incorrect) for this row. If there is no clear error, assign `1` (correct) for this row.
 
-- *Critical*: Use not only `indexed_token` but also `indexed_sentence_token` to judge the overall correctness of the `construction` tag. 
-- *Critical*: If you are unsure about whether the `construction` tag is correct or not, prefer `1` (correct) over `0` (incorrect). The cost of a false negative (marking a correct tag wrong) is higher than the cost of a false positive in this pipeline.
+- *Critical*: Use not only `indexed_token` but also `indexed_sentence_token` to judge the overall correctness of the verb-construction tag.
+- *Critical*: If you are unsure about whether the verb-construction tag is correct or not, prefer `1` (correct) over `0` (incorrect). The cost of a false negative (marking a correct tag wrong) is higher than the cost of a false positive in this pipeline.
 
 
 ## Output
