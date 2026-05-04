@@ -582,3 +582,188 @@ def test_classify_nominal_adjectival_form(nlp, vsf_string_constructor):
     doc = nlp("I know that he is happy.")
     comp_token = doc[5]  # "happy"
     assert vsf_string_constructor.classify_nominal_adjectival_form(comp_token) == exp_tag
+
+
+def test_process_single_token_verb_itself(nlp, vsf_string_constructor):
+    """token == verb のとき ('v', '') を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["VERB"], spaces=[False])
+    verb = doc[0]
+    verb.dep_ = "ROOT"
+    result = vsf_string_constructor._process_single_token(verb, verb)
+    assert result == ("v", "")
+
+
+def test_process_single_token_verb_copula(nlp, vsf_string_constructor):
+    """token == verb かつ dep_='cop' のとき ('vcop', '') を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["VERB"], spaces=[False])
+    verb = doc[0]
+    verb.dep_ = "cop"
+    result = vsf_string_constructor._process_single_token(verb, verb)
+    assert result == ("vcop", "")
+
+
+def test_process_single_token_auxiliary_skips(nlp, vsf_string_constructor):
+    """aux/aux:pass トークンは None を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["VERB", "AUX"], spaces=[True, False])
+    verb = doc[0]
+    aux_token = doc[1]
+
+    for dep in ["aux", "aux:pass"]:
+        aux_token.dep_ = dep
+        result = vsf_string_constructor._process_single_token(aux_token, verb)
+        assert result is None, f"Expected None for dep_={dep}"
+
+
+def test_process_single_token_conj_skips(nlp, vsf_string_constructor):
+    """conj トークンは None を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["VERB", "CONJ"], spaces=[True, False])
+    verb = doc[0]
+    conj_token = doc[1]
+    conj_token.dep_ = "conj"
+    result = vsf_string_constructor._process_single_token(conj_token, verb)
+    assert result is None
+
+
+def test_process_single_token_obl_with_preposition(nlp, vsf_string_constructor):
+    """obl トークンに case 子がある場合 ('obl', 'with') を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["VERB", "with", "OBL"], spaces=[True, True, False])
+    verb = doc[0]
+    prep_token = doc[1]
+    obl_token = doc[2]
+
+    obl_token.dep_ = "obl"
+    prep_token.dep_ = "case"
+    prep_token.head = obl_token
+
+    result = vsf_string_constructor._process_single_token(obl_token, verb)
+    assert result == ("obl", "with")
+
+
+def test_process_single_token_obl_without_preposition(nlp, vsf_string_constructor):
+    """obl トークンに case 子がない場合 ('obl', '') を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["VERB", "OBL"], spaces=[True, False])
+    verb = doc[0]
+    obl_token = doc[1]
+    obl_token.dep_ = "obl"
+    result = vsf_string_constructor._process_single_token(obl_token, verb)
+    assert result == ("obl", "")
+
+
+def test_process_single_token_adverbial_skips(nlp, vsf_string_constructor):
+    """advcl/advmod 等の副詞トークン（obl 系を除く）は None を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["VERB", "ADV"], spaces=[True, False])
+    verb = doc[0]
+    adv_token = doc[1]
+
+    adv_deps = ["advcl", "advcl:relcl", "advmod", "obl:agent", "obl:tmod"]
+    for dep in adv_deps:
+        adv_token.dep_ = dep
+        result = vsf_string_constructor._process_single_token(adv_token, verb)
+        assert result is None, f"Expected None for dep_={dep}"
+
+
+def test_process_single_token_compound_prt(nlp, vsf_string_constructor):
+    """compound:prt トークンは ('compound:prt', token.text) を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["VERB", "up"], spaces=[True, False])
+    verb = doc[0]
+    prt_token = doc[1]
+    prt_token.dep_ = "compound:prt"
+    result = vsf_string_constructor._process_single_token(prt_token, verb)
+    assert result == ("compound:prt", "up")
+
+
+def test_process_single_token_complement_noun(nlp, vsf_string_constructor):
+    """xcomp/ccomp + 名詞タグ のとき ('ncomp', '') を返す (copula なし)"""
+    doc = Doc(vocab=nlp.vocab, words=["VERB", "NOUN"], spaces=[True, False])
+    verb = doc[0]
+    noun_token = doc[1]
+    noun_token.tag_ = "NN"
+
+    for dep in ["xcomp", "ccomp"]:
+        noun_token.dep_ = dep
+        result = vsf_string_constructor._process_single_token(noun_token, verb)
+        assert result == ("ncomp", ""), f"Expected ('ncomp', '') for dep_={dep}"
+
+
+def test_process_single_token_complement_adjective(nlp, vsf_string_constructor):
+    """xcomp/ccomp + 形容詞タグ のとき ('adjcomp', '') を返す (copula なし)"""
+    doc = Doc(vocab=nlp.vocab, words=["VERB", "ADJ"], spaces=[True, False])
+    verb = doc[0]
+    adj_token = doc[1]
+    adj_token.tag_ = "JJ"
+
+    for dep in ["xcomp", "ccomp"]:
+        adj_token.dep_ = dep
+        result = vsf_string_constructor._process_single_token(adj_token, verb)
+        assert result == ("adjcomp", ""), f"Expected ('adjcomp', '') for dep_={dep}"
+
+
+def test_process_single_token_complement_verb(nlp, vsf_string_constructor):
+    """xcomp + 動詞タグ のとき ('comp', <verb_form>) を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["VERB", "TO", "COMP_VERB"], spaces=[True, True, False])
+    verb = doc[0]
+    to_token = doc[1]
+    comp_verb_token = doc[2]
+    comp_verb_token.dep_ = "xcomp"
+    to_token.head = comp_verb_token
+
+    # to-inf ケース
+    to_token.tag_ = "TO"
+    comp_verb_token.tag_ = "VB"
+    result = vsf_string_constructor._process_single_token(comp_verb_token, verb)
+    assert result == ("comp", "to-inf")
+
+    # bare-inf ケース (TO なし)
+    to_token.tag_ = ""
+    comp_verb_token.tag_ = "VB"
+    result = vsf_string_constructor._process_single_token(comp_verb_token, verb)
+    assert result == ("comp", "bare-inf")
+
+    # -ing ケース
+    comp_verb_token.tag_ = "VBG"
+    result = vsf_string_constructor._process_single_token(comp_verb_token, verb)
+    assert result == ("comp", "-ing")
+
+    # -ed ケース
+    comp_verb_token.tag_ = "VBN"
+    result = vsf_string_constructor._process_single_token(comp_verb_token, verb)
+    assert result == ("comp", "-ed")
+
+
+def test_process_single_token_invalid_dependency_skips(nlp, vsf_string_constructor):
+    """valid_tag_set 外の dep のトークンは None を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["VERB", "TEST"], spaces=[True, False])
+    verb = doc[0]
+    token = doc[1]
+
+    invalid_deps = ["parataxis", "appos", "nsubj", "obl:nmod", "dep", "vocative"]
+    for dep in invalid_deps:
+        token.dep_ = dep
+        result = vsf_string_constructor._process_single_token(token, verb)
+        assert result is None, f"Expected None for dep_={dep}"
+
+
+def test_process_single_token_other_valid_dependency(nlp, vsf_string_constructor):
+    """obj/iobj 等の valid dep は (dep_, '') を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["VERB", "TEST"], spaces=[True, False])
+    verb = doc[0]
+    token = doc[1]
+
+    for dep in ["obj", "iobj"]:
+        token.dep_ = dep
+        result = vsf_string_constructor._process_single_token(token, verb)
+        assert result == (dep, ""), f"Expected ({dep!r}, '') but got {result}"
+
+
+def test_process_single_token_obl_not_caught_by_adverbial(nlp, vsf_string_constructor):
+    """obl は is_adverbial が True を返すが、is_dep_obl が先に捕捉する（評価順序確認）"""
+    doc = Doc(vocab=nlp.vocab, words=["VERB", "OBL"], spaces=[True, False])
+    verb = doc[0]
+    obl_token = doc[1]
+    obl_token.dep_ = "obl"
+
+    assert vsf_string_constructor.is_adverbial(obl_token)
+
+    result = vsf_string_constructor._process_single_token(obl_token, verb)
+    assert result is not None
+    assert result[0] == "obl"
