@@ -3,6 +3,7 @@ from vsf_freq_counter.pipeline.multi_file_vsf_processor import BasicMultiFileVSF
 from vsf_freq_counter.pipeline.verb_construction_association_calculator import (
     DeltaPCalculator,
     VerbConstructionAssociationMeasureCalculator,
+    VerbPrepositionMutualInformationCalculator,
 )
 from vsf_freq_counter.pipeline.verb_construction_token_table_builder import (
     BasicVerbConstructionTokenTableBuilder,
@@ -25,6 +26,7 @@ __all__ = [
     "COCATxtFileDocumentLoader",
     "VerbConstructionAssociationMeasureCalculator",
     "DeltaPCalculator",
+    "VerbPrepositionMutualInformationCalculator",
     "VerbConstructionTokenTableBuilder",
     "BasicVerbConstructionTokenTableBuilder",
     "VSFConstructor",
