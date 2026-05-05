@@ -767,3 +767,206 @@ def test_process_single_token_obl_not_caught_by_adverbial(nlp, vsf_string_constr
     result = vsf_string_constructor._process_single_token(obl_token, verb)
     assert result is not None
     assert result[0] == "obl"
+
+
+def test_is_prepositional_advcl(nlp, vsf_string_constructor):
+    """is_prepositional_advcl: 前置詞 mark を持つ advcl トークンの検出"""
+    # True: advcl + mark(IN) + nsubj なし
+    doc = Doc(vocab=nlp.vocab, words=["VERB", "for", "ADVCL"], spaces=[True, True, False])
+    mark_token = doc[1]
+    advcl_token = doc[2]
+    advcl_token.dep_ = "advcl"
+    mark_token.dep_ = "mark"
+    mark_token.tag_ = "IN"
+    mark_token.head = advcl_token
+    assert vsf_string_constructor.is_prepositional_advcl(advcl_token)
+
+    # False: advcl + mark(WRB) (when/where 等の副詞接続詞)
+    mark_token.tag_ = "WRB"
+    assert not vsf_string_constructor.is_prepositional_advcl(advcl_token)
+
+    # False: advcl + mark(IN) + nsubj あり（有限節）
+    doc = Doc(vocab=nlp.vocab, words=["VERB", "for", "ADVCL", "SUBJ"], spaces=[True, True, True, False])
+    mark_token = doc[1]
+    advcl_token = doc[2]
+    nsubj_token = doc[3]
+    advcl_token.dep_ = "advcl"
+    mark_token.dep_ = "mark"
+    mark_token.tag_ = "IN"
+    mark_token.head = advcl_token
+    nsubj_token.dep_ = "nsubj"
+    nsubj_token.head = advcl_token
+    assert not vsf_string_constructor.is_prepositional_advcl(advcl_token)
+
+    # False: advcl + mark(IN) + nsubj:pass あり
+    nsubj_token.dep_ = "nsubj:pass"
+    assert not vsf_string_constructor.is_prepositional_advcl(advcl_token)
+
+    # False: advcl + mark(IN) + nsubj:outer あり
+    nsubj_token.dep_ = "nsubj:outer"
+    assert not vsf_string_constructor.is_prepositional_advcl(advcl_token)
+
+    # False: advcl + mark(IN) + csubj あり (clausal subject)
+    nsubj_token.dep_ = "csubj"
+    assert not vsf_string_constructor.is_prepositional_advcl(advcl_token)
+
+    # False: advcl + mark(IN) + csubj:pass あり
+    nsubj_token.dep_ = "csubj:pass"
+    assert not vsf_string_constructor.is_prepositional_advcl(advcl_token)
+
+    # False: advcl + mark(IN) + csubj:outer あり
+    nsubj_token.dep_ = "csubj:outer"
+    assert not vsf_string_constructor.is_prepositional_advcl(advcl_token)
+
+    # False: advcl + mark(IN) + expl あり (expletive subject)
+    nsubj_token.dep_ = "expl"
+    assert not vsf_string_constructor.is_prepositional_advcl(advcl_token)
+
+    # False: advcl + mark 子なし
+    doc = Doc(vocab=nlp.vocab, words=["VERB", "ADVCL"], spaces=[True, False])
+    advcl_token = doc[1]
+    advcl_token.dep_ = "advcl"
+    assert not vsf_string_constructor.is_prepositional_advcl(advcl_token)
+
+    # False: 非 advcl + mark(IN)
+    doc = Doc(vocab=nlp.vocab, words=["VERB", "for", "XCOMP"], spaces=[True, True, False])
+    mark_token = doc[1]
+    non_advcl_token = doc[2]
+    non_advcl_token.dep_ = "xcomp"
+    mark_token.dep_ = "mark"
+    mark_token.tag_ = "IN"
+    mark_token.head = non_advcl_token
+    assert not vsf_string_constructor.is_prepositional_advcl(non_advcl_token)
+
+
+def test_extract_mark_preposition(nlp, vsf_string_constructor):
+    """extract_mark_preposition: mark(IN) 子から前置詞テキストを抽出"""
+    # mark(IN) 子あり → 前置詞テキストを返す
+    doc = Doc(vocab=nlp.vocab, words=["for", "ADVCL"], spaces=[True, False])
+    mark_token = doc[0]
+    advcl_token = doc[1]
+    mark_token.dep_ = "mark"
+    mark_token.tag_ = "IN"
+    mark_token.head = advcl_token
+    assert vsf_string_constructor.extract_mark_preposition(advcl_token) == "for"
+
+    # mark(WRB) 子のみ → 空文字を返す
+    mark_token.tag_ = "WRB"
+    assert vsf_string_constructor.extract_mark_preposition(advcl_token) == ""
+
+    # mark 子なし → 空文字を返す
+    doc = Doc(vocab=nlp.vocab, words=["NSUBJ", "ADVCL"], spaces=[True, False])
+    nsubj_token = doc[0]
+    advcl_token = doc[1]
+    nsubj_token.dep_ = "nsubj"
+    nsubj_token.head = advcl_token
+    assert vsf_string_constructor.extract_mark_preposition(advcl_token) == ""
+
+    # 複数の mark(IN) 子がある場合 → 最初のものを返す
+    doc = Doc(vocab=nlp.vocab, words=["for", "of", "ADVCL"], spaces=[True, True, False])
+    mark_token1 = doc[0]
+    mark_token2 = doc[1]
+    advcl_token = doc[2]
+    mark_token1.dep_ = "mark"
+    mark_token1.tag_ = "IN"
+    mark_token1.head = advcl_token
+    mark_token2.dep_ = "mark"
+    mark_token2.tag_ = "IN"
+    mark_token2.head = advcl_token
+    extracted = vsf_string_constructor.extract_mark_preposition(advcl_token)
+    assert extracted == "for"
+    assert extracted != "of"
+
+
+def test_process_single_token_prepositional_advcl(nlp, vsf_string_constructor):
+    """prepositional advcl トークンは ('obl', 前置詞) を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["VERB", "for", "ADVCL"], spaces=[True, True, False])
+    verb = doc[0]
+    mark_token = doc[1]
+    advcl_token = doc[2]
+    advcl_token.dep_ = "advcl"
+    mark_token.dep_ = "mark"
+    mark_token.tag_ = "IN"
+    mark_token.head = advcl_token
+
+    result = vsf_string_constructor._process_single_token(advcl_token, verb)
+    assert result == ("obl", "for")
+
+
+def test_process_single_token_prepositional_advcl_with_nsubj_skips(nlp, vsf_string_constructor):
+    """nsubj 子がある advcl トークンは None を返す（有限節として処理）"""
+    doc = Doc(vocab=nlp.vocab, words=["VERB", "for", "ADVCL", "SUBJ"], spaces=[True, True, True, False])
+    verb = doc[0]
+    mark_token = doc[1]
+    advcl_token = doc[2]
+    nsubj_token = doc[3]
+    advcl_token.dep_ = "advcl"
+    mark_token.dep_ = "mark"
+    mark_token.tag_ = "IN"
+    mark_token.head = advcl_token
+    nsubj_token.dep_ = "nsubj"
+    nsubj_token.head = advcl_token
+
+    result = vsf_string_constructor._process_single_token(advcl_token, verb)
+    assert result is None
+
+
+def test_process_single_token_prepositional_advcl_precedes_adverbial(nlp, vsf_string_constructor):
+    """prepositional advcl は is_adverbial が True を返すが、is_prepositional_advcl が先に捕捉する"""
+    doc = Doc(vocab=nlp.vocab, words=["VERB", "for", "ADVCL"], spaces=[True, True, False])
+    verb = doc[0]
+    mark_token = doc[1]
+    advcl_token = doc[2]
+    advcl_token.dep_ = "advcl"
+    mark_token.dep_ = "mark"
+    mark_token.tag_ = "IN"
+    mark_token.head = advcl_token
+
+    assert vsf_string_constructor.is_adverbial(advcl_token)
+
+    result = vsf_string_constructor._process_single_token(advcl_token, verb)
+    assert result is not None
+    assert result[0] == "obl"
+
+
+def test_integration_prepositional_advcl_produces_obl(nlp, vsf_string_constructor, verb_dependent_token_identifier):
+    """前置詞 + 動名詞/名詞句の advcl パターンで obl スロットが出力される"""
+    # "He blamed his friend for breaking the window."
+    doc = nlp("He blamed his friend for breaking the window.")
+    verb_token = doc[1]  # "blamed"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert vsf_string == "v-obj-obl[for]", f"Expected 'v-obj-obl[for]' but got '{vsf_string}'"
+
+    # "The traffic jam prevented me from arriving on time."
+    doc = nlp("The traffic jam prevented me from arriving on time.")
+    verb_token = doc[3]  # "prevented"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert vsf_string == "v-obj-obl[from]", f"Expected 'v-obj-obl[from]' but got '{vsf_string}'"
+
+    # "I accused her of being a liar."
+    doc = nlp("I accused her of being a liar.")
+    verb_token = doc[1]  # "accused"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert vsf_string == "v-obj-obl[of]", f"Expected 'v-obj-obl[of]' but got '{vsf_string}'"
+
+
+def test_integration_finite_advcl_still_skipped(nlp, vsf_string_constructor, verb_dependent_token_identifier):
+    """有限節の advcl は引き続きスキップされる（回帰テスト）"""
+    # "I eat when I am hungry." - 'when' は接続詞
+    doc = nlp("I eat when I am hungry.")
+    verb_token = doc[1]  # "eat"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "obl" not in vsf_string
+    assert vsf_string == "v"
+
+    # "She worked because she needed money." - 'because' は接続詞
+    doc = nlp("She worked because she needed money.")
+    verb_token = doc[1]  # "worked"
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert "obl" not in vsf_string
+    assert vsf_string == "v"

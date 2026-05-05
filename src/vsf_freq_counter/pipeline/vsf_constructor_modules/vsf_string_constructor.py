@@ -436,6 +436,33 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
 
+    def is_prepositional_advcl(self, token: Token) -> bool:
+        """
+        - input: token (Token) ... token to check
+        - output: bool
+        Returns True if the token is an adverbial clause (advcl) governed by a preposition
+        rather than a subordinating conjunction. Specifically, all three conditions must hold:
+        1. The token's dependency label is "advcl".
+        2. The token has at least one child with dep_=="mark" and tag_=="IN" (preposition),
+           e.g., "for", "of", "from", "without".
+        3. The token has no child with a subject dependency
+           (nsubj, nsubj:pass, nsubj:outer, csubj, csubj:pass, csubj:outer, expl),
+           which distinguishes prepositional phrases from finite subordinate clauses.
+        NOTE: "because"/"when" also have tag_=="IN"/"WRB", but finite clauses always surface
+        an explicit subject in UD parses, making the nsubj-absence heuristic reliable.
+        The subject-dep set is kept consistent with is_finite_clause().
+        """
+        if token.dep_ != "advcl":
+            return False
+        has_mark_preposition = any(child.dep_ == "mark" and child.tag_ == "IN" for child in token.children)
+        if not has_mark_preposition:
+            return False
+        has_subject = any(
+            child.dep_ in {"nsubj", "nsubj:pass", "nsubj:outer", "csubj", "csubj:pass", "csubj:outer", "expl"}
+            for child in token.children
+        )
+        return not has_subject
+
     # ncomp の判定
     def is_complement_noun(self, token: Token) -> bool:
         """
@@ -655,6 +682,18 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         return ""
 
+    def extract_mark_preposition(self, token: Token) -> str:
+        """
+        - input: token (Token) ... token to check
+        - output: str
+        Returns the text of the first preposition that has a mark dependency relation with
+        the given token and whose tag is "IN". Returns an empty string if no such child exists.
+        """
+        for child in token.children:
+            if child.dep_ == "mark" and child.tag_ == "IN":
+                return child.text
+        return ""
+
     def substitute_comp(self, vsf_string: str) -> str:
         """
         - input: vsf_string (str) ... VSF string to substitute
@@ -726,8 +765,8 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         - output: (vsf_label, tag) | None
         Classifies a single token for VSF construction.
         Returns None if the token should be skipped, otherwise (label, tag).
-        NOTE: is_dep_obl must be evaluated before is_adverbial — obl tokens satisfy both
-        but must be included with a preposition tag rather than skipped.
+        NOTE: is_dep_obl and is_prepositional_advcl must be evaluated before is_adverbial —
+        these tokens satisfy is_adverbial but must be included as obl[prep] rather than skipped.
         """
         if token == verb:
             return (self.classify_verb_or_copula(verb), "")
@@ -737,6 +776,8 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
             return None
         if self.is_dep_obl(token):
             return ("obl", self.extract_preposition(token))
+        if self.is_prepositional_advcl(token):
+            return ("obl", self.extract_mark_preposition(token))
         if self.is_adverbial(token):
             return None
         if self.is_dep_compound_prt(token):
