@@ -1041,6 +1041,29 @@ def test_has_vbg_auxiliary_false_non_vbg_aux(nlp, vsf_string_constructor):
     assert not vsf_string_constructor.has_vbg_auxiliary(involved_token)
 
 
+def test_has_vbg_auxiliary_true_vbg_sibling(nlp, vsf_string_constructor):
+    """VBG aux が直接の子でなく同一 head の sibling として付く場合に True を返す
+    ('having been in the building' で 'having' → aux of 'building'、'been' → cop of 'building')
+    """
+    doc = Doc(vocab=nlp.vocab, words=["having", "been", "building"], spaces=[True, True, False])
+    having_token = doc[0]
+    been_token = doc[1]
+    building_token = doc[2]
+
+    having_token.tag_ = "VBG"
+    having_token.dep_ = "aux"
+    having_token.head = building_token
+
+    been_token.tag_ = "VBN"
+    been_token.dep_ = "cop"
+    been_token.head = building_token
+
+    building_token.tag_ = "NN"
+    building_token.dep_ = "ccomp"
+
+    assert vsf_string_constructor.has_vbg_auxiliary(been_token)
+
+
 def test_is_to_infinitive_vbg_head_with_to_on_aux(nlp, vsf_string_constructor):
     """VBG ヘッドで aux 子の左側に TO がある場合 (e.g., 'to be eating') に True を返す"""
     doc = Doc(vocab=nlp.vocab, words=["to", "be", "eating"], spaces=[True, True, False])
@@ -1214,6 +1237,12 @@ def test_classify_verb_form_vbn_with_having_aux(nlp, vsf_string_constructor):
             1,
             "v-comp[to-inf]",
             id="claim-to-inf-perfect",
+        ),
+        pytest.param(
+            "The suspect denied having been in the building then.",
+            2,
+            "v-comp[-ing]",
+            id="deny-perfect-gerund-passive",
         ),
     ],
 )

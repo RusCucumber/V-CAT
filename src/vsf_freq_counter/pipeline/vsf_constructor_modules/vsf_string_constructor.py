@@ -618,12 +618,21 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         """
         - input: verb (Token) ... verb token
         - output: bool
-        aux/aux:pass の子として VBG タグのトークン (being, having 等) を持つか判定する。
-        gerund-passive (e.g., "being involved") と完了動名詞 (e.g., "having eaten") を検出するために使用する。
-        Returns True if the verb has a VBG-tagged aux or aux:pass child.
+        VBG タグの aux/aux:pass トークン (being, having 等) を持つか判定する。
+        gerund-passive (e.g., "being involved")・完了動名詞 (e.g., "having eaten") を検出する。
+        copula 構文では VBG aux が cop と同じ head に付くため，sibling も確認する
+        (e.g., "having been in the building": 'having' → aux of 'building', 'been' → cop of 'building')
         """
         for child in verb.children:
             if child.dep_ in ("aux", "aux:pass") and child.tag_ == "VBG":
+                return True
+        for sibling in verb.head.children:
+            if (
+                sibling != verb
+                and sibling.dep_ in ("aux", "aux:pass")
+                and sibling.tag_ == "VBG"
+                and sibling.i < verb.i
+            ):
                 return True
         return False
 
