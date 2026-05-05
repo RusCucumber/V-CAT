@@ -498,6 +498,33 @@ def test_is_to_infinitive_cop_case(nlp, vsf_string_constructor):
     assert vsf_string_constructor.is_to_infinitive(doc[1])
 
 
+def test_is_to_infinitive_cop_with_aux_case(nlp, vsf_string_constructor):
+    """cop + 完了不定詞 (e.g., 'to have been happy/a teacher') で TO が aux の左に付く場合に True を返す"""
+    # "to have been a teacher": to → have, have (aux) → teacher, been (cop) → teacher
+    doc = Doc(vocab=nlp.vocab, words=["to", "have", "been", "teacher"], spaces=[True, True, True, False])
+    to_token = doc[0]
+    have_token = doc[1]
+    been_token = doc[2]
+    teacher_token = doc[3]
+
+    to_token.tag_ = "TO"
+    to_token.dep_ = "mark"
+    to_token.head = have_token  # TO は have の左側の子
+
+    have_token.tag_ = "VB"
+    have_token.dep_ = "aux"
+    have_token.head = teacher_token
+
+    been_token.tag_ = "VBN"
+    been_token.dep_ = "cop"
+    been_token.head = teacher_token
+
+    teacher_token.tag_ = "NN"
+    teacher_token.dep_ = "xcomp"
+
+    assert vsf_string_constructor.is_to_infinitive(been_token)
+
+
 def test_is_invalid_dependency(nlp, vsf_string_constructor):
     doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[False])
 

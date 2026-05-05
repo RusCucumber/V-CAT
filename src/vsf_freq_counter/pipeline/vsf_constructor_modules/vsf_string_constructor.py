@@ -535,6 +535,20 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
 
+    def _has_to_on_aux_children(self, token: Token) -> bool:
+        """
+        - input: token (Token) ... token to check
+        - output: bool
+        token の aux/aux:pass 子の lefts に TO タグがあるかを確認するヘルパー。
+        is_to_infinitive で再利用される。
+        """
+        for child in token.children:
+            if child.dep_ in ("aux", "aux:pass"):
+                for left_token in child.lefts:
+                    if left_token.tag_ == "TO":
+                        return True
+        return False
+
     # to-inf 判定
     def is_to_infinitive(self, verb: Token) -> bool:
         """
@@ -543,6 +557,8 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         Returns True if the verb is a to-infinitive.
         VBG/VBN ヘッドの場合 (e.g., "to be eating", "to be involved") も検出するため，
         verb 自身の lefts に加え，aux/aux:pass 子の lefts も TO を検索する。
+        cop の場合 (e.g., "to have been happy/a teacher") は head の lefts に加え，
+        head の aux/aux:pass 子の lefts も検索する（TO が have 等に付く場合に対応）。
         """
         left_tokens = list(verb.lefts)
         if verb.dep_ == "cop":
@@ -553,11 +569,13 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
                 return True
 
         # aux/aux:pass 子の lefts にも TO があるか確認する (e.g., "to be eating")
-        for child in verb.children:
-            if child.dep_ in ("aux", "aux:pass"):
-                for left_token in child.lefts:
-                    if left_token.tag_ == "TO":
-                        return True
+        if self._has_to_on_aux_children(verb):
+            return True
+
+        # cop の場合，head の aux/aux:pass 子の lefts にも TO を検索する
+        # (e.g., "to have been happy/a teacher": have が happy/teacher の aux で TO が have に付く)
+        if verb.dep_ == "cop" and self._has_to_on_aux_children(verb.head):
+            return True
 
         return False
 
