@@ -970,3 +970,234 @@ def test_integration_finite_advcl_still_skipped(nlp, vsf_string_constructor, ver
     vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
     assert "obl" not in vsf_string
     assert vsf_string == "v"
+
+
+# ---- comp 補助タグ: 助動詞の有無を考慮した修正 (#128) ----
+
+
+def test_has_vbg_auxiliary_true_aux_pass(nlp, vsf_string_constructor):
+    """VBG の aux:pass 子がある場合 (gerund-passive: 'being involved') に True を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["being", "involved"], spaces=[True, False])
+    being_token = doc[0]
+    involved_token = doc[1]
+    being_token.tag_ = "VBG"
+    being_token.dep_ = "aux:pass"
+    being_token.head = involved_token
+    assert vsf_string_constructor.has_vbg_auxiliary(involved_token)
+
+
+def test_has_vbg_auxiliary_true_aux(nlp, vsf_string_constructor):
+    """VBG の aux 子がある場合 (完了動名詞: 'having eaten') に True を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["having", "eaten"], spaces=[True, False])
+    having_token = doc[0]
+    eaten_token = doc[1]
+    having_token.tag_ = "VBG"
+    having_token.dep_ = "aux"
+    having_token.head = eaten_token
+    assert vsf_string_constructor.has_vbg_auxiliary(eaten_token)
+
+
+def test_has_vbg_auxiliary_false_no_aux(nlp, vsf_string_constructor):
+    """aux 子がない場合に False を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["involved"], spaces=[False])
+    assert not vsf_string_constructor.has_vbg_auxiliary(doc[0])
+
+
+def test_has_vbg_auxiliary_false_non_vbg_aux(nlp, vsf_string_constructor):
+    """aux:pass 子があっても VBG でない場合 (e.g., 'been': VBN) に False を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["been", "involved"], spaces=[True, False])
+    been_token = doc[0]
+    involved_token = doc[1]
+    been_token.tag_ = "VBN"
+    been_token.dep_ = "aux:pass"
+    been_token.head = involved_token
+    assert not vsf_string_constructor.has_vbg_auxiliary(involved_token)
+
+
+def test_is_to_infinitive_vbg_head_with_to_on_aux(nlp, vsf_string_constructor):
+    """VBG ヘッドで aux 子の左側に TO がある場合 (e.g., 'to be eating') に True を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["to", "be", "eating"], spaces=[True, True, False])
+    to_token = doc[0]
+    be_token = doc[1]
+    eating_token = doc[2]
+
+    to_token.tag_ = "TO"
+    to_token.dep_ = "mark"
+    to_token.head = be_token  # TO は be の左側の子
+
+    be_token.tag_ = "VB"
+    be_token.dep_ = "aux"
+    be_token.head = eating_token
+
+    eating_token.tag_ = "VBG"
+    eating_token.dep_ = "xcomp"
+
+    assert vsf_string_constructor.is_to_infinitive(eating_token)
+
+
+def test_is_to_infinitive_vbn_head_with_to_on_aux(nlp, vsf_string_constructor):
+    """VBN ヘッドで aux:pass 子の左側に TO がある場合 (e.g., 'to be involved') に True を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["to", "be", "involved"], spaces=[True, True, False])
+    to_token = doc[0]
+    be_token = doc[1]
+    involved_token = doc[2]
+
+    to_token.tag_ = "TO"
+    to_token.dep_ = "mark"
+    to_token.head = be_token
+
+    be_token.tag_ = "VB"
+    be_token.dep_ = "aux:pass"
+    be_token.head = involved_token
+
+    involved_token.tag_ = "VBN"
+    involved_token.dep_ = "xcomp"
+
+    assert vsf_string_constructor.is_to_infinitive(involved_token)
+
+
+def test_is_to_infinitive_vbg_head_without_to_returns_false(nlp, vsf_string_constructor):
+    """VBG ヘッドで TO がどこにもない場合 (e.g., 'being involved') に False を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["being", "involved"], spaces=[True, False])
+    being_token = doc[0]
+    involved_token = doc[1]
+
+    being_token.tag_ = "VBG"
+    being_token.dep_ = "aux:pass"
+    being_token.head = involved_token
+
+    involved_token.tag_ = "VBN"
+    involved_token.dep_ = "xcomp"
+
+    assert not vsf_string_constructor.is_to_infinitive(involved_token)
+
+
+def test_is_complement_verb_modal_head(nlp, vsf_string_constructor):
+    """MD タグのトークンが ccomp/xcomp 位置にある場合に True を返す（省略節対応）"""
+    doc = Doc(vocab=nlp.vocab, words=["TEST"], spaces=[False])
+    token = doc[0]
+    token.tag_ = "MD"
+
+    token.dep_ = "ccomp"
+    assert vsf_string_constructor.is_complement_verb(token)
+
+    token.dep_ = "xcomp"
+    assert vsf_string_constructor.is_complement_verb(token)
+
+
+def test_classify_verb_form_vb_in_finite_clause(nlp, vsf_string_constructor):
+    """VB タグの動詞が ccomp かつ nsubj 子を持つ場合に 'that' を返す（bare-inf より優先）"""
+    doc = Doc(vocab=nlp.vocab, words=["he", "can", "speak"], spaces=[True, True, False])
+
+    nsubj_token = doc[0]
+    nsubj_token.dep_ = "nsubj"
+    nsubj_token.head = doc[2]
+
+    aux_token = doc[1]
+    aux_token.tag_ = "MD"
+    aux_token.dep_ = "aux"
+    aux_token.head = doc[2]
+
+    verb_token = doc[2]
+    verb_token.tag_ = "VB"
+    verb_token.dep_ = "ccomp"
+
+    assert vsf_string_constructor.classify_verb_form(verb_token) == "that"
+
+
+def test_classify_verb_form_vbn_with_vbg_aux(nlp, vsf_string_constructor):
+    """VBN タグの動詞が VBG の aux:pass 子 (being) を持つ場合に '-ing' を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["being", "involved"], spaces=[True, False])
+
+    being_token = doc[0]
+    being_token.tag_ = "VBG"
+    being_token.dep_ = "aux:pass"
+    being_token.head = doc[1]
+
+    verb_token = doc[1]
+    verb_token.tag_ = "VBN"
+    verb_token.dep_ = "xcomp"
+
+    assert vsf_string_constructor.classify_verb_form(verb_token) == "-ing"
+
+
+def test_classify_verb_form_vbn_with_having_aux(nlp, vsf_string_constructor):
+    """VBN タグの動詞が VBG の aux 子 (having) を持つ場合に '-ing' を返す"""
+    doc = Doc(vocab=nlp.vocab, words=["having", "eaten"], spaces=[True, False])
+
+    having_token = doc[0]
+    having_token.tag_ = "VBG"
+    having_token.dep_ = "aux"
+    having_token.head = doc[1]
+
+    verb_token = doc[1]
+    verb_token.tag_ = "VBN"
+    verb_token.dep_ = "xcomp"
+
+    assert vsf_string_constructor.classify_verb_form(verb_token) == "-ing"
+
+
+@pytest.mark.parametrize(
+    ("sentence", "verb_index", "expected_vsf"),
+    [
+        pytest.param(
+            "I know that he can speak English.",
+            1,
+            "v-comp[that]",
+            id="know-modal-in-that-clause",
+        ),
+        pytest.param(
+            "She advised what would be the best way.",
+            1,
+            "v-comp[that]",
+            id="advise-modal-in-that-clause",
+        ),
+        pytest.param(
+            "We considered that he had been in the room.",
+            1,
+            "v-comp[that]",
+            id="consider-perfect-in-that-clause",
+        ),
+        pytest.param(
+            "He denied being involved in the crime.",
+            1,
+            "v-comp[-ing]",
+            id="deny-gerund-passive",
+        ),
+        pytest.param(
+            "He admitted having eaten the cake.",
+            1,
+            "v-comp[-ing]",
+            id="admit-perfect-gerund",
+        ),
+        pytest.param(
+            "They allowed us to be eating in the restaurant.",
+            1,
+            "v-obj-comp[to-inf]",
+            id="allow-to-inf-progressive",
+        ),
+        pytest.param(
+            "You indicated you wouldn't.",
+            1,
+            "v-comp[that]",
+            id="indicate-elliptical-modal",
+        ),
+    ],
+)
+def test_integration_comp_subtag_aux_verb_fixes(
+    nlp,
+    vsf_string_constructor,
+    verb_dependent_token_identifier,
+    sentence,
+    verb_index,
+    expected_vsf,
+):
+    """comp 補助タグが助動詞の有無に関わらず正しく分類されることを確認する (#128)"""
+    doc = nlp(sentence)
+    verb_token = doc[verb_index]
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert vsf_string == expected_vsf, (
+        f"sentence={sentence!r}, verb={verb_token.text!r}: "
+        f"expected {expected_vsf!r}, got {vsf_string!r}"
+    )

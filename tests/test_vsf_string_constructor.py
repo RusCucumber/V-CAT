@@ -652,13 +652,13 @@ def test_is_to_infinitive_false_case(nlp, vsf_string_constructor):
         result_2a = vsf_string_constructor.is_to_infinitive(verb)
         assert not result_2a
 
-        # 2b. left がTOの場合
+        # 2b. left が TO の場合: VB 以外でも TO が直左にある場合は True を返す (修正後の正しい挙動)
         left_token.head = verb
         left_token.tag_ = "TO"
         result_2b = vsf_string_constructor.is_to_infinitive(verb)
-        assert not result_2b
+        assert result_2b
 
-        # 2c. left がTO以外の場合
+        # 2c. left が TO 以外の場合
         tag_list_wo_TO = [
             "CC",
             "CD",
@@ -684,7 +684,6 @@ def test_is_to_infinitive_false_case(nlp, vsf_string_constructor):
             "RBS",
             "RP",
             "SYM",
-            "TO",
             "UH",
             "VB",
             "VBD",
