@@ -527,12 +527,27 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         - input: token (Token) ... token to check
         - output: bool
         Returns True if the given token is a verb and is used as a complement of another verb.
+        MD (modal) を含めることで，省略節のヘッドが助動詞の場合 (e.g., "you wouldn't") も検出できる。
         """
 
         target_dep = ["xcomp", "ccomp"]
-        target_pos = ["VB", "VBD", "VBG", "VBN", "VBP", "VBZ"]
+        target_pos = ["VB", "VBD", "VBG", "VBN", "VBP", "VBZ", "MD"]
 
         return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
+
+    def _has_to_on_aux_children(self, token: Token) -> bool:
+        """
+        - input: token (Token) ... token to check
+        - output: bool
+        token の aux/aux:pass 子の lefts に TO タグがあるかを確認するヘルパー。
+        is_to_infinitive で再利用される。
+        """
+        for child in token.children:
+            if child.dep_ in ("aux", "aux:pass"):
+                for left_token in child.lefts:
+                    if left_token.tag_ == "TO":
+                        return True
+        return False
 
     # to-inf 判定
     def is_to_infinitive(self, verb: Token) -> bool:
@@ -540,11 +555,11 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         - input: verb (Token) ... verb token
         - output: bool
         Returns True if the verb is a to-infinitive.
-
+        VBG/VBN ヘッドの場合 (e.g., "to be eating", "to be involved") も検出するため，
+        verb 自身の lefts に加え，aux/aux:pass 子の lefts も TO を検索する。
+        cop の場合 (e.g., "to have been happy/a teacher") は head の lefts に加え，
+        head の aux/aux:pass 子の lefts も検索する（TO が have 等に付く場合に対応）。
         """
-        if verb.tag_ != "VB":
-            return False
-
         left_tokens = list(verb.lefts)
         if verb.dep_ == "cop":
             left_tokens = list(verb.head.lefts)
@@ -552,6 +567,15 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         for left_token in left_tokens:
             if left_token.tag_ == "TO":
                 return True
+
+        # aux/aux:pass 子の lefts にも TO があるか確認する (e.g., "to be eating")
+        if self._has_to_on_aux_children(verb):
+            return True
+
+        # cop の場合，head の aux/aux:pass 子の lefts にも TO を検索する
+        # (e.g., "to have been happy/a teacher": have が happy/teacher の aux で TO が have に付く)
+        if verb.dep_ == "cop" and self._has_to_on_aux_children(verb.head):
+            return True
 
         return False
 
@@ -590,6 +614,19 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         return False
 
+    def has_vbg_auxiliary(self, verb: Token) -> bool:
+        """
+        - input: verb (Token) ... verb token
+        - output: bool
+        aux/aux:pass の子として VBG タグのトークン (being, having 等) を持つか判定する。
+        gerund-passive (e.g., "being involved") と完了動名詞 (e.g., "having eaten") を検出するために使用する。
+        Returns True if the verb has a VBG-tagged aux or aux:pass child.
+        """
+        for child in verb.children:
+            if child.dep_ in ("aux", "aux:pass") and child.tag_ == "VBG":
+                return True
+        return False
+
     def is_finite_clause(self, verb: Token) -> bool:
         """
         - input: verb (Token) ... verb token
@@ -620,19 +657,21 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
     def classify_verb_form(self, verb: Token) -> str:
         """
         - input: verb (Token) ... verb token
-        - output: "to-inf", "bare-inf", "that", "-ing", "-ed", ""
+        - output: "to-inf", "that", "bare-inf", "-ing", "-ed", ""
         Classifies the verb inflection as to-infinitive, gerund, past participle, or other.
+        NOTE: is_finite_clause を is_bare_infinitive より先に検査することで，
+        that 節内の助動詞 (e.g., "can speak") が bare-inf と誤分類されるのを防ぐ。
         """
         if self.is_to_infinitive(verb):
             return "to-inf"
 
-        if self.is_bare_infinitive(verb):
-            return "bare-inf"
-
         if self.is_finite_clause(verb):
             return "that"
 
-        if self.is_gerund(verb):
+        if self.is_bare_infinitive(verb):
+            return "bare-inf"
+
+        if self.is_gerund(verb) or self.has_vbg_auxiliary(verb):
             return "-ing"
 
         if self.is_past_participle(verb):
@@ -656,17 +695,32 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
                 copula_token = child
                 break
 
-        # 2. copula が存在しない場合は空文字を返す
+        # 2. copula が存在しない場合: "being"/"having" 等の VBG aux があれば "-ing"，なければ空文字を返す
         if copula_token is None:
+            if self.has_vbg_auxiliary(token):
+                return "-ing"
             return ""
 
-        # 4. copula の活用を判定
+        # 3. copula の活用を判定
         copula_form = self.classify_verb_form(copula_token)
 
         if copula_form == "":
             # copula の dep_ は cop であるため、is_finite_clause が False となる
             # is_gerund や is_past_participle も False となるため、copula_form は "" となる
             return "that"
+
+        # copula が bare-inf (VB) / -ed (VBN) / -ing (VBG) でも，
+        # head が有限形 aux を持つ場合は有限節 (that)
+        # e.g., "would be the best way" (MD aux) → that
+        # e.g., "had been in the room" (VBD aux) → that
+        # e.g., "is being silly" (VBZ aux) → that
+        # 一方，有限形 aux のない bare-inf/-ed/-ing はそのまま返す
+        # e.g., "Let him be a teacher" (no aux) → bare-inf
+        # e.g., "found the car been a teacher" (no aux) → -ed
+        if copula_form in ("bare-inf", "-ed", "-ing"):
+            for child in token.children:
+                if child.dep_ == "aux" and child.tag_ in ("MD", "VBD", "VBP", "VBZ"):
+                    return "that"
 
         return copula_form
 
