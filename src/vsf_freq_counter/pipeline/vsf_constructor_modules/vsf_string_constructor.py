@@ -691,13 +691,15 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
             # is_gerund や is_past_participle も False となるため、copula_form は "" となる
             return "that"
 
-        # copula が bare-inf (VB) や -ed (VBN) でも，head が有限形 aux を持つ場合は有限節 (that)
+        # copula が bare-inf (VB) / -ed (VBN) / -ing (VBG) でも，
+        # head が有限形 aux を持つ場合は有限節 (that)
         # e.g., "would be the best way" (MD aux) → that
         # e.g., "had been in the room" (VBD aux) → that
-        # 一方，有限形 aux のない bare-inf/−ed はそのまま返す
+        # e.g., "is being silly" (VBZ aux) → that
+        # 一方，有限形 aux のない bare-inf/-ed/-ing はそのまま返す
         # e.g., "Let him be a teacher" (no aux) → bare-inf
         # e.g., "found the car been a teacher" (no aux) → -ed
-        if copula_form in ("bare-inf", "-ed"):
+        if copula_form in ("bare-inf", "-ed", "-ing"):
             for child in token.children:
                 if child.dep_ == "aux" and child.tag_ in ("MD", "VBD", "VBP", "VBZ"):
                     return "that"
