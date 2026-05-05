@@ -806,6 +806,22 @@ def test_is_prepositional_advcl(nlp, vsf_string_constructor):
     nsubj_token.dep_ = "nsubj:outer"
     assert not vsf_string_constructor.is_prepositional_advcl(advcl_token)
 
+    # False: advcl + mark(IN) + csubj あり (clausal subject)
+    nsubj_token.dep_ = "csubj"
+    assert not vsf_string_constructor.is_prepositional_advcl(advcl_token)
+
+    # False: advcl + mark(IN) + csubj:pass あり
+    nsubj_token.dep_ = "csubj:pass"
+    assert not vsf_string_constructor.is_prepositional_advcl(advcl_token)
+
+    # False: advcl + mark(IN) + csubj:outer あり
+    nsubj_token.dep_ = "csubj:outer"
+    assert not vsf_string_constructor.is_prepositional_advcl(advcl_token)
+
+    # False: advcl + mark(IN) + expl あり (expletive subject)
+    nsubj_token.dep_ = "expl"
+    assert not vsf_string_constructor.is_prepositional_advcl(advcl_token)
+
     # False: advcl + mark 子なし
     doc = Doc(vocab=nlp.vocab, words=["VERB", "ADVCL"], spaces=[True, False])
     advcl_token = doc[1]

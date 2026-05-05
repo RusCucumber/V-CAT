@@ -445,17 +445,22 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         1. The token's dependency label is "advcl".
         2. The token has at least one child with dep_=="mark" and tag_=="IN" (preposition),
            e.g., "for", "of", "from", "without".
-        3. The token has no child with a subject dependency (nsubj, nsubj:pass, nsubj:outer),
+        3. The token has no child with a subject dependency
+           (nsubj, nsubj:pass, nsubj:outer, csubj, csubj:pass, csubj:outer, expl),
            which distinguishes prepositional phrases from finite subordinate clauses.
         NOTE: "because"/"when" also have tag_=="IN"/"WRB", but finite clauses always surface
         an explicit subject in UD parses, making the nsubj-absence heuristic reliable.
+        The subject-dep set is kept consistent with is_finite_clause().
         """
         if token.dep_ != "advcl":
             return False
         has_mark_preposition = any(child.dep_ == "mark" and child.tag_ == "IN" for child in token.children)
         if not has_mark_preposition:
             return False
-        has_subject = any(child.dep_ in {"nsubj", "nsubj:pass", "nsubj:outer"} for child in token.children)
+        has_subject = any(
+            child.dep_ in {"nsubj", "nsubj:pass", "nsubj:outer", "csubj", "csubj:pass", "csubj:outer", "expl"}
+            for child in token.children
+        )
         return not has_subject
 
     # ncomp の判定
