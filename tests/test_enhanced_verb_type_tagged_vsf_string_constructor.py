@@ -1262,3 +1262,44 @@ def test_integration_comp_subtag_aux_verb_fixes(
     assert vsf_string == expected_vsf, (
         f"sentence={sentence!r}, verb={verb_token.text!r}: expected {expected_vsf!r}, got {vsf_string!r}"
     )
+
+
+@pytest.mark.parametrize(
+    "sentence, verb_index, expected_vsf",
+    [
+        pytest.param(
+            "I saw him break the beautiful vase.",
+            1,
+            "v-obj-comp[bare-inf]",
+            id="ect-perception-saw",
+        ),
+        pytest.param(
+            "I felt my heart beat fast.",
+            1,
+            "v-comp[that]",
+            id="ect-perception-felt-vbd-limitation",
+        ),
+        pytest.param(
+            "He heard someone sing a song.",
+            1,
+            "v-obj-comp[bare-inf]",
+            id="ect-perception-heard",
+        ),
+    ],
+)
+def test_integration_ect_obj_detection(
+    nlp,
+    vsf_string_constructor,
+    verb_dependent_token_identifier,
+    sentence,
+    verb_index,
+    expected_vsf,
+):
+    """ECT 構文（知覚動詞 + 裸不定詞補語）で obj が正しく検出されることを確認する (#132)"""
+    doc = nlp(sentence)
+    verb_token = doc[verb_index]
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert vsf_string == expected_vsf, (
+        f"sentence={sentence!r}, verb={verb_token.text!r}: expected {expected_vsf!r}, got {vsf_string!r}"
+    )

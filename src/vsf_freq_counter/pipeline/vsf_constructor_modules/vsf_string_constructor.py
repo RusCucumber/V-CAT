@@ -643,7 +643,13 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         Returns True if the verb is a finite clause.
         Specifically, the following conditions are checked:
         1. The dependency label of the given verb is ccomp.
-        2. The given verb has a dependent token whose dependency label is:
+        2. If the given verb is a bare infinitive (VB), it is treated as non-finite
+           (ECT construction, e.g., "I saw him break") UNLESS it has either:
+           - a finite auxiliary dependent (dep_ in ("aux", "aux:pass") with tag_ in
+             ("MD", "VBD", "VBP", "VBZ")), or
+           - a complementizer dependent (dep_ == "mark" with text in {"that", "if", "whether"}).
+           In those exceptional cases the VB is treated as finite.
+        3. The given verb has a dependent token whose dependency label is:
             - nsubj,
             - nsubj:pass,
             - nsubj:outer,
@@ -655,6 +661,21 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         if verb.dep_ != "ccomp":
             return False
+
+        # VB (bare infinitive) は原則として有限節にはなれない（ECT 構文の ccomp に対応）。
+        # ただし，有限形 aux (MD/VBD/VBP/VBZ) または従属接続詞 (that/if/whether) がある場合は
+        # 有限節内の動詞として扱う（例: "he can speak" や "that he speak"）。
+        if verb.tag_ == "VB":
+            has_finite_aux = any(
+                child.dep_ in ("aux", "aux:pass") and child.tag_ in ("MD", "VBD", "VBP", "VBZ")
+                for child in verb.children
+            )
+            has_complementizer = any(
+                child.dep_ == "mark" and child.text.lower() in {"that", "if", "whether"}
+                for child in verb.children
+            )
+            if not has_finite_aux and not has_complementizer:
+                return False
 
         for child in verb.children:
             if child.dep_ in ["nsubj", "nsubj:pass", "nsubj:outer", "csubj", "csubj:pass", "csubj:outer", "expl"]:
@@ -859,6 +880,27 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
             return None
         return (token.dep_, "")
 
+    def _find_covert_obj_from_complement_verb(
+        self, complement_verb: Token, verb_dependent_token_list: list[Token]
+    ) -> Token | None:
+        """
+        - input:
+            complement_verb (Token) ... complement verb token (xcomp or ccomp)
+            verb_dependent_token_list (list[Token]) ... current verb's dependent token list
+        - output: Token | None
+        ECT 構文（知覚動詞・使役動詞の非有限補語）において，補語動詞の nsubj 子を
+        「covert obj」として返す。以下の条件をすべて満たす場合に限り返す:
+        1. 補語動詞が有限節でない（is_finite_clause が False）
+        2. 補語動詞に nsubj または nsubj:pass の子が存在する
+        3. その子が verb_dependent_token_list に含まれていない（重複防止）
+        """
+        if self.is_finite_clause(complement_verb):
+            return None
+        for child in complement_verb.children:
+            if child.dep_ in ("nsubj", "nsubj:pass") and child not in verb_dependent_token_list:
+                return child
+        return None
+
     def construct_vsf_string(
         self, verb: Token, verb_dependent_token_list: list[Token]
     ) -> tuple[str, list[Token]] | tuple[None, None]:
@@ -880,6 +922,14 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         vsf_token_list: list[Token] = []
 
         for token in verb_dependent_token_list:
+            # ECT 構文の非有限補語動詞に対し，nsubj を covert obj として挿入
+            if self.is_complement_verb(token):
+                covert_obj = self._find_covert_obj_from_complement_verb(token, verb_dependent_token_list)
+                if covert_obj is not None:
+                    vsf_label_list.append("obj")
+                    vsf_tag_list.append("")
+                    vsf_token_list.append(covert_obj)
+
             result = self._process_single_token(token, verb)
             if result is None:
                 continue
