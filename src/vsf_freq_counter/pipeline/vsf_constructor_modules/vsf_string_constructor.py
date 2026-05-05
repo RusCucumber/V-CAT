@@ -308,6 +308,10 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
 
 
 class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
+    # Class-level default so deserialized instances (restored via __new__ without __init__)
+    # can still resolve valid_tag_set through normal class-dict lookup.
+    valid_tag_set: frozenset[str] = frozenset(DEFAULT_VALID_DEP_SET)
+
     def __init__(self, valid_tag_set: set[str] | None = None) -> None:
         if valid_tag_set is not None:
             self.valid_tag_set = frozenset(valid_tag_set)
