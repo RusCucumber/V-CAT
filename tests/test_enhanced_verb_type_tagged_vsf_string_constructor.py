@@ -1209,6 +1209,12 @@ def test_classify_verb_form_vbn_with_having_aux(nlp, vsf_string_constructor):
             "v-comp[that]",
             id="indicate-elliptical-modal",
         ),
+        pytest.param(  # to have been a teacher が to-inf として正しく分類されることの確認
+            "She claimed to have been a teacher.",
+            1,
+            "v-comp[to-inf]",
+            id="claim-to-inf-perfect",
+        ),
     ],
 )
 def test_integration_comp_subtag_aux_verb_fixes(
@@ -1225,6 +1231,5 @@ def test_integration_comp_subtag_aux_verb_fixes(
     verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
     vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
     assert vsf_string == expected_vsf, (
-        f"sentence={sentence!r}, verb={verb_token.text!r}: "
-        f"expected {expected_vsf!r}, got {vsf_string!r}"
+        f"sentence={sentence!r}, verb={verb_token.text!r}: expected {expected_vsf!r}, got {vsf_string!r}"
     )
