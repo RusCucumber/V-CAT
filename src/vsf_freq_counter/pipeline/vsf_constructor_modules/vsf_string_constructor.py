@@ -643,8 +643,12 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         Returns True if the verb is a finite clause.
         Specifically, the following conditions are checked:
         1. The dependency label of the given verb is ccomp.
-        2. The given verb is NOT a bare infinitive (VB). Bare-infinitive ccomp verbs
-           arise in ECT constructions (e.g., "I saw him break") and are never finite.
+        2. If the given verb is a bare infinitive (VB), it is treated as non-finite
+           (ECT construction, e.g., "I saw him break") UNLESS it has either:
+           - a finite auxiliary dependent (dep_ in ("aux", "aux:pass") with tag_ in
+             ("MD", "VBD", "VBP", "VBZ")), or
+           - a complementizer dependent (dep_ == "mark" with text in {"that", "if", "whether"}).
+           In those exceptional cases the VB is treated as finite.
         3. The given verb has a dependent token whose dependency label is:
             - nsubj,
             - nsubj:pass,
