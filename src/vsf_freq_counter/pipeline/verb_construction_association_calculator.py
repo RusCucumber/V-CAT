@@ -85,7 +85,7 @@ class VerbPrepositionMutualInformationCalculator(VerbConstructionAssociationMeas
         constructions = result.index.get_level_values("construction")
 
         all_preps_per_row = [_OBL_PATTERN.findall(c) for c in constructions]
-        max_n = max((len(p) for p in all_preps_per_row), default=0)
+        max_n = max(max((len(p) for p in all_preps_per_row), default=0), 1)
 
         # 位置非依存の前置詞頻度 f(p) を全 obl スロットから集計
         prep_freq: dict[str, int] = {}
