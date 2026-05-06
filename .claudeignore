@@ -14,8 +14,8 @@ __pycache__/
 *.pyo
 
 # ---- Marimo キャッシュ -----------------------------------
-# src/__marimo__/ は .gitignore の __marimo__/ ルールで
-# カバーされない可能性があるため明示 (17GB)
+# ルート直下と src 配下の Marimo キャッシュを明示的に除外
+# (src/__marimo__/ は __marimo__/ と重複するが可読性のため残す)
 __marimo__/
 src/__marimo__/
 
