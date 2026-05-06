@@ -294,6 +294,32 @@ def test_vp_mi_calculate_nan_when_no_obl_preposition():
     assert math.isnan(result["pmi_1"].iloc[1])
 
 
+def test_vp_mi_calculate_keeps_pmi_columns_when_input_has_no_obl_preposition():
+    """入力全体に `obl[prep]` が存在しない場合でも `pmi_1` 列が作られ、すべて NaN になることを確認する"""
+    index = pd.MultiIndex.from_tuples(
+        [
+            ("eat", "v-obj", "eat_v-obj"),
+            ("give", "v-iobj-obj", "give_v-iobj-obj"),
+        ],
+        names=["verb", "construction", "verb_construction"],
+    )
+    df = pd.DataFrame(
+        {
+            "verb_construction_frequency": [2, 4],
+            "verb_frequency": [5, 7],
+            "construction_frequency": [2, 4],
+        },
+        index=index,
+    )
+    calc = VerbPrepositionMutualInformationCalculator()
+    result = calc.calculate(df)
+
+    assert "pmi_1" in result.columns
+    assert result["pmi_1"].isna().all()
+    assert "preposition_frequency_1" in result.columns
+    assert result["preposition_frequency_1"].isna().all()
+
+
 def test_vp_mi_calculate_nan_when_denominator_zero():
     """分母がゼロになる行（verb_frequency=0）で `pmi_1` が NaN になることを確認する"""
     index = pd.MultiIndex.from_tuples(
