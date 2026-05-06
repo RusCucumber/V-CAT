@@ -1303,3 +1303,44 @@ def test_integration_ect_obj_detection(
     assert vsf_string == expected_vsf, (
         f"sentence={sentence!r}, verb={verb_token.text!r}: expected {expected_vsf!r}, got {vsf_string!r}"
     )
+
+
+@pytest.mark.parametrize(
+    "sentence, verb_index, expected_vsf",
+    [
+        pytest.param(
+            "I saw him break the beautiful vase.",
+            3,
+            "v-obj",
+            id="ect-complement-verb-saw-break",
+        ),
+        pytest.param(
+            "He heard her talk about it.",
+            3,
+            "v-obl[about]",
+            id="ect-complement-verb-heard-talk",
+        ),
+        pytest.param(
+            "I saw him push her.",
+            3,
+            "v-obj",
+            id="ect-complement-verb-saw-push",
+        ),
+    ],
+)
+def test_integration_ect_complement_verb_own_vsf(
+    nlp,
+    vsf_string_constructor,
+    verb_dependent_token_identifier,
+    sentence,
+    verb_index,
+    expected_vsf,
+):
+    """ECT 補語動詞自身の VSF に obj/obl が先頭に誤挿入されないことを確認する (#138)"""
+    doc = nlp(sentence)
+    verb_token = doc[verb_index]
+    verb_dependent_token_list = verb_dependent_token_identifier.identify_verb_dependent_tokens(verb_token)
+    vsf_string, _ = vsf_string_constructor.construct_vsf_string(verb_token, verb_dependent_token_list)
+    assert vsf_string == expected_vsf, (
+        f"sentence={sentence!r}, verb={verb_token.text!r}: expected {expected_vsf!r}, got {vsf_string!r}"
+    )
