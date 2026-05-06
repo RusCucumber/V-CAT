@@ -320,6 +320,32 @@ def test_vp_mi_calculate_keeps_pmi_columns_when_input_has_no_obl_preposition():
     assert result["preposition_frequency_1"].isna().all()
 
 
+def test_vp_mi_calculate_keeps_pmi_columns_when_input_has_obl_w_o_preposition():
+    """入力全体に `obl` が存在するが、補助タグがない場合でも `pmi_1` 列が作られ、すべて NaN になることを確認する"""
+    index = pd.MultiIndex.from_tuples(
+        [
+            ("eat", "v-obl", "eat_v-obl"),
+            ("give", "v-iobj-obl", "give_v-iobj-obl"),
+        ],
+        names=["verb", "construction", "verb_construction"],
+    )
+    df = pd.DataFrame(
+        {
+            "verb_construction_frequency": [2, 4],
+            "verb_frequency": [5, 7],
+            "construction_frequency": [2, 4],
+        },
+        index=index,
+    )
+    calc = VerbPrepositionMutualInformationCalculator()
+    result = calc.calculate(df)
+
+    assert "pmi_1" in result.columns
+    assert result["pmi_1"].isna().all()
+    assert "preposition_frequency_1" in result.columns
+    assert result["preposition_frequency_1"].isna().all()
+
+
 def test_vp_mi_calculate_nan_when_denominator_zero():
     """分母がゼロになる行（verb_frequency=0）で `pmi_1` が NaN になることを確認する"""
     index = pd.MultiIndex.from_tuples(
@@ -366,7 +392,6 @@ def test_vp_mi_ppmi_clips_negative_values():
 
 def test_vp_mi_ppmi_preserves_positive_values():
     """`use_ppmi=True` のとき正の PMI 値が変化しないことを確認する"""
-    import numpy as np
 
     calc_pmi = VerbPrepositionMutualInformationCalculator(use_ppmi=False)
     calc_ppmi = VerbPrepositionMutualInformationCalculator(use_ppmi=True)
