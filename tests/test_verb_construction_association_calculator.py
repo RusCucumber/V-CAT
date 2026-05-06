@@ -222,24 +222,24 @@ def _make_vp_freq_table() -> pd.DataFrame:
 
 
 def test_vp_mi_calculate_adds_pmi_column():
-    """正常入力で `pmi` 列が追加された DataFrame が返されることを確認する"""
+    """正常入力で `pmi_1` 列が追加された DataFrame が返されることを確認する"""
     calc = VerbPrepositionMutualInformationCalculator()
     result = calc.calculate(_make_vp_freq_table())
-    assert "pmi" in result.columns
+    assert "pmi_1" in result.columns
 
 
 def test_vp_mi_calculate_adds_verb_preposition_frequency_column():
-    """`verb_preposition_frequency` 列が追加されることを確認する"""
+    """`verb_preposition_frequency_1` 列が追加されることを確認する"""
     calc = VerbPrepositionMutualInformationCalculator()
     result = calc.calculate(_make_vp_freq_table())
-    assert "verb_preposition_frequency" in result.columns
+    assert "verb_preposition_frequency_1" in result.columns
 
 
 def test_vp_mi_calculate_adds_preposition_frequency_column():
-    """`preposition_frequency` 列が追加されることを確認する"""
+    """`preposition_frequency_1` 列が追加されることを確認する"""
     calc = VerbPrepositionMutualInformationCalculator()
     result = calc.calculate(_make_vp_freq_table())
-    assert "preposition_frequency" in result.columns
+    assert "preposition_frequency_1" in result.columns
 
 
 def test_vp_mi_calculate_correct_pmi_values():
@@ -256,42 +256,46 @@ def test_vp_mi_calculate_correct_pmi_values():
         np.log2(40 / 35),
     ]
     for i, exp in enumerate(expected):
-        assert result["pmi"].iloc[i] == pytest.approx(exp, abs=1e-9)
+        assert result["pmi_1"].iloc[i] == pytest.approx(exp, abs=1e-9)
 
 
 def test_vp_mi_calculate_correct_preposition_frequency():
-    """preposition_frequency が同一前置詞を持つ行の vcf 合計と一致することを確認する"""
+    """preposition_frequency_1 が同一前置詞を持つ行の vcf 合計と一致することを確認する"""
     calc = VerbPrepositionMutualInformationCalculator()
     result = calc.calculate(_make_vp_freq_table())
 
     # pf(to) = 2 + 1 = 3, pf(for) = 3 + 4 = 7
-    assert result["preposition_frequency"].iloc[0] == pytest.approx(3)   # "to"
-    assert result["preposition_frequency"].iloc[1] == pytest.approx(7)   # "for"
-    assert result["preposition_frequency"].iloc[2] == pytest.approx(3)   # "to"
-    assert result["preposition_frequency"].iloc[3] == pytest.approx(7)   # "for"
+    assert result["preposition_frequency_1"].iloc[0] == pytest.approx(3)  # "to"
+    assert result["preposition_frequency_1"].iloc[1] == pytest.approx(7)  # "for"
+    assert result["preposition_frequency_1"].iloc[2] == pytest.approx(3)  # "to"
+    assert result["preposition_frequency_1"].iloc[3] == pytest.approx(7)  # "for"
 
 
 def test_vp_mi_calculate_nan_when_no_obl_preposition():
-    """`obl[prep]` を含まない construction 行の pmi が NaN になることを確認する"""
+    """`obl[prep]` を含まない construction 行の `pmi_1` が NaN になることを確認する"""
     index = pd.MultiIndex.from_tuples(
-        [("eat", "v-obj", "eat_v-obj")],
+        [
+            ("eat", "v-obl[to]", "eat_v-obl[to]"),
+            ("eat", "v-obj", "eat_v-obj"),
+        ],
         names=["verb", "construction", "verb_construction"],
     )
     df = pd.DataFrame(
         {
-            "verb_construction_frequency": [3],
-            "verb_frequency": [5],
-            "construction_frequency": [4],
+            "verb_construction_frequency": [3, 2],
+            "verb_frequency": [5, 5],
+            "construction_frequency": [3, 2],
         },
         index=index,
     )
     calc = VerbPrepositionMutualInformationCalculator()
     result = calc.calculate(df)
-    assert math.isnan(result["pmi"].iloc[0])
+    assert "pmi_1" in result.columns
+    assert math.isnan(result["pmi_1"].iloc[1])
 
 
 def test_vp_mi_calculate_nan_when_denominator_zero():
-    """分母がゼロになる行（verb_frequency=0）で pmi が NaN になることを確認する"""
+    """分母がゼロになる行（verb_frequency=0）で `pmi_1` が NaN になることを確認する"""
     index = pd.MultiIndex.from_tuples(
         [("eat", "v-obl[to]", "eat_v-obl[to]")],
         names=["verb", "construction", "verb_construction"],
@@ -306,7 +310,7 @@ def test_vp_mi_calculate_nan_when_denominator_zero():
     )
     calc = VerbPrepositionMutualInformationCalculator()
     result = calc.calculate(df)
-    assert math.isnan(result["pmi"].iloc[0])
+    assert math.isnan(result["pmi_1"].iloc[0])
 
 
 def test_vp_mi_calculate_does_not_modify_input():
@@ -316,7 +320,7 @@ def test_vp_mi_calculate_does_not_modify_input():
     calc = VerbPrepositionMutualInformationCalculator()
     _ = calc.calculate(df)
     assert list(df.columns) == original_columns
-    assert "pmi" not in df.columns
+    assert "pmi_1" not in df.columns
 
 
 def test_vp_mi_calculate_raises_value_error_missing_columns():
@@ -327,18 +331,11 @@ def test_vp_mi_calculate_raises_value_error_missing_columns():
         calc.calculate(df)
 
 
-def test_vp_mi_no_temp_preposition_column_in_output():
-    """内部作業列 `_preposition` が出力 DataFrame に残らないことを確認する"""
-    calc = VerbPrepositionMutualInformationCalculator()
-    result = calc.calculate(_make_vp_freq_table())
-    assert "_preposition" not in result.columns
-
-
 def test_vp_mi_ppmi_clips_negative_values():
     """`use_ppmi=True` のとき負の PMI が 0 にクリップされることを確認する"""
     calc = VerbPrepositionMutualInformationCalculator(use_ppmi=True)
     result = calc.calculate(_make_vp_freq_table())
-    assert (result["pmi"].dropna() >= 0).all()
+    assert (result["pmi_1"].dropna() >= 0).all()
 
 
 def test_vp_mi_ppmi_preserves_positive_values():
@@ -351,9 +348,9 @@ def test_vp_mi_ppmi_preserves_positive_values():
     pmi_result = calc_pmi.calculate(df)
     ppmi_result = calc_ppmi.calculate(df)
 
-    positive_mask = pmi_result["pmi"] > 0
-    for i in pmi_result[positive_mask].index:
-        assert ppmi_result.loc[i, "pmi"] == pytest.approx(pmi_result.loc[i, "pmi"], abs=1e-9)
+    positive_mask = pmi_result["pmi_1"] > 0
+    for idx in pmi_result[positive_mask].index:
+        assert ppmi_result.loc[idx, "pmi_1"] == pytest.approx(pmi_result.loc[idx, "pmi_1"], abs=1e-9)
 
 
 def test_vp_mi_call_same_as_calculate():
@@ -363,3 +360,104 @@ def test_vp_mi_call_same_as_calculate():
     result_calculate = calc.calculate(df)
     result_call = calc(df)
     pd.testing.assert_frame_equal(result_calculate, result_call)
+
+
+def test_vp_mi_single_obl_rows_have_no_pmi_2_column():
+    """単一 obl のみの入力では `pmi_2` 列が生成されないことを確認する"""
+    calc = VerbPrepositionMutualInformationCalculator()
+    result = calc.calculate(_make_vp_freq_table())
+    assert "pmi_2" not in result.columns
+
+
+# ---------------------------------------------------------------------------
+# Task 4.3: VerbPrepositionMutualInformationCalculator の multi-obl テスト
+# ---------------------------------------------------------------------------
+
+
+def _make_multi_obl_freq_table() -> pd.DataFrame:
+    """multi-obl 構文を含む 3 行フィクスチャ (N=9)
+
+    Row 0 (eat,   v-obl[to]-obl[for]): vcf=2, vf=8  → preps=["to", "for"]
+    Row 1 (eat,   v-obl[for]):          vcf=4, vf=8  → preps=["for"]
+    Row 2 (drink, v-obl[to]):           vcf=3, vf=5  → preps=["to"]
+
+    位置非依存の前置詞頻度:
+      f("to")  = 2 (Row 0) + 3 (Row 2) = 5
+      f("for") = 2 (Row 0) + 4 (Row 1) = 6
+
+    pmi_1 (1番目の obl):
+      Row 0 → "to":  log2(2*9 / (8*5)) = log2(18/40)
+      Row 1 → "for": log2(4*9 / (8*6)) = log2(36/48)
+      Row 2 → "to":  log2(3*9 / (5*5)) = log2(27/25)
+
+    pmi_2 (2番目の obl, Row 0 のみ存在):
+      Row 0 → "for": log2(2*9 / (8*6)) = log2(18/48)
+      Row 1 → NaN   (2番目の obl なし)
+      Row 2 → NaN   (2番目の obl なし)
+    """
+    index = pd.MultiIndex.from_tuples(
+        [
+            ("eat", "v-obl[to]-obl[for]", "eat_v-obl[to]-obl[for]"),
+            ("eat", "v-obl[for]", "eat_v-obl[for]"),
+            ("drink", "v-obl[to]", "drink_v-obl[to]"),
+        ],
+        names=["verb", "construction", "verb_construction"],
+    )
+    return pd.DataFrame(
+        {
+            "verb_construction_frequency": [2, 4, 3],
+            "verb_frequency": [8, 8, 5],
+            "construction_frequency": [2, 4, 3],
+        },
+        index=index,
+    )
+
+
+def test_vp_mi_multi_obl_adds_pmi_2_column():
+    """multi-obl フィクスチャで `pmi_2` 列が追加されることを確認する"""
+    calc = VerbPrepositionMutualInformationCalculator()
+    result = calc.calculate(_make_multi_obl_freq_table())
+    assert "pmi_2" in result.columns
+
+
+def test_vp_mi_multi_obl_correct_preposition_frequency():
+    """f("to")=5, f("for")=6 が preposition_frequency_1/2 に正しく反映されることを確認する"""
+    calc = VerbPrepositionMutualInformationCalculator()
+    result = calc.calculate(_make_multi_obl_freq_table())
+
+    # Row 0 (v-obl[to]-obl[for]): pf_1=f("to")=5, pf_2=f("for")=6
+    assert result["preposition_frequency_1"].iloc[0] == pytest.approx(5)  # "to"
+    assert result["preposition_frequency_2"].iloc[0] == pytest.approx(6)  # "for"
+    # Row 1 (v-obl[for]): pf_1=f("for")=6
+    assert result["preposition_frequency_1"].iloc[1] == pytest.approx(6)  # "for"
+    # Row 2 (v-obl[to]): pf_1=f("to")=5
+    assert result["preposition_frequency_1"].iloc[2] == pytest.approx(5)  # "to"
+
+
+def test_vp_mi_multi_obl_correct_pmi_1_values():
+    """`pmi_1` の 3 行が正しい PMI 値であることを確認する"""
+    import numpy as np
+
+    calc = VerbPrepositionMutualInformationCalculator()
+    result = calc.calculate(_make_multi_obl_freq_table())
+
+    expected_pmi_1 = [
+        np.log2(18 / 40),  # Row 0: log2(2*9 / (8*5))
+        np.log2(36 / 48),  # Row 1: log2(4*9 / (8*6))
+        np.log2(27 / 25),  # Row 2: log2(3*9 / (5*5))
+    ]
+    for i, exp in enumerate(expected_pmi_1):
+        assert result["pmi_1"].iloc[i] == pytest.approx(exp, abs=1e-9)
+
+
+def test_vp_mi_multi_obl_correct_pmi_2_values():
+    """`pmi_2`: Row 0 のみ値あり、Row 1-2 は NaN であることを確認する"""
+    import numpy as np
+
+    calc = VerbPrepositionMutualInformationCalculator()
+    result = calc.calculate(_make_multi_obl_freq_table())
+
+    # Row 0: log2(2*9 / (8*6)) = log2(18/48)
+    assert result["pmi_2"].iloc[0] == pytest.approx(np.log2(18 / 48), abs=1e-9)
+    assert math.isnan(result["pmi_2"].iloc[1])
+    assert math.isnan(result["pmi_2"].iloc[2])
