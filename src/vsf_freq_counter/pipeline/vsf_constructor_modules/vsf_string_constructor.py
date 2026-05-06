@@ -923,7 +923,8 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         for token in verb_dependent_token_list:
             # ECT 構文の非有限補語動詞に対し，nsubj を covert obj として挿入
-            if self.is_complement_verb(token):
+            # token != verb: verb 自身が xcomp/ccomp dep を持つ場合に誤挿入しないよう除外
+            if self.is_complement_verb(token) and token != verb:
                 covert_obj = self._find_covert_obj_from_complement_verb(token, verb_dependent_token_list)
                 if covert_obj is not None:
                     vsf_label_list.append("obj")
