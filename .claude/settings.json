@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(data/**)",
+      "Read(.venv/**)",
+      "Read(build/**)",
+      "Read(dist/**)",
+      "Read(src/__marimo__/**)",
+      "Read(uv.lock)"
+    ]
+  }
+}
