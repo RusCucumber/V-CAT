@@ -40,7 +40,13 @@ def _remove_low_pmi_obls(construction: str, row: pd.Series, threshold: float) ->
 class RuleBasedCorrector(metaclass=ABCMeta):
     @abstractmethod
     def correct(self, freq_table: pd.DataFrame) -> pd.DataFrame:
-        """低 PMI の obl[prep] を除去・再集計した頻度テーブルを返す。"""
+        """入力の頻度テーブルを規則ベースで補正した新しい DataFrame を返す。
+
+        実装は `freq_table` を入力として受け取り、各補正規則に従って値の修正や再集計を行った
+        頻度テーブルを返す。補正内容の詳細（例: PMI に基づく除去）は各具象クラスで定義する。
+        呼び出し側は、入力 DataFrame が破壊的に変更されないことを前提に、返り値を補正結果として
+        扱う。
+        """
         ...
 
     def __call__(self, freq_table: pd.DataFrame) -> pd.DataFrame:
