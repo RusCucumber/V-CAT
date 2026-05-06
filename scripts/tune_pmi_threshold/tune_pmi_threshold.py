@@ -25,8 +25,8 @@ def _():
 @app.cell
 def _(Path):
     repo_root = Path(__file__).resolve().parents[2]
-    VAL_INPUT_PATH = repo_root / "data/processed/llm_training/val_input.csv"
-    VAL_GT_PATH = repo_root / "data/processed/llm_training/val_gt.csv"
+    VAL_INPUT_PATH = repo_root / "data/processed/llm_training/input_sample.csv"
+    VAL_GT_PATH = repo_root / "data/processed/llm_training/balanced_sample_manual.csv"
     return VAL_GT_PATH, VAL_INPUT_PATH
 
 
@@ -47,8 +47,8 @@ def _(VAL_GT_PATH, VAL_INPUT_PATH, Path, mo, pd):
 
     | | ファイル | 行数 |
     |---|---|---|
-    | val_input | `{VAL_INPUT_PATH.name}` | {len(df_input):,} 行 |
-    | val_gt    | `{VAL_GT_PATH.name}` | {len(df_gt):,} 行 |
+    | input_sample.csv | `{VAL_INPUT_PATH.name}` | {len(df_input):,} 行 |
+    | balanced_sample_manual    | `{VAL_GT_PATH.name}` | {len(df_gt):,} 行 |
     """)
 
 
