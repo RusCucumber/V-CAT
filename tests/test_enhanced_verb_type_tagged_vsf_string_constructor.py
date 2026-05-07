@@ -167,7 +167,7 @@ def test_extract_preposition(nlp, vsf_string_constructor):
     prep_token.dep_ = "case"
     prep_token.head = head_token
 
-    assert vsf_string_constructor.extract_preposition(head_token) == "PREP"
+    assert vsf_string_constructor.extract_preposition(head_token) == "prep"
 
     # 前置詞が複数存在する場合
     doc = Doc(vocab=nlp.vocab, words=["PREP1", "PREP2", "TEST"], spaces=[True, True, False])
@@ -184,8 +184,8 @@ def test_extract_preposition(nlp, vsf_string_constructor):
 
     extracted_prep = vsf_string_constructor.extract_preposition(head_token)
 
-    assert extracted_prep == "PREP1"
-    assert extracted_prep != "PREP2"
+    assert extracted_prep == "prep1"
+    assert extracted_prep != "prep2"
 
     # 前置詞が存在しない場合
     doc = Doc(vocab=nlp.vocab, words=["NON_PREP", "TEST"], spaces=[True, False])

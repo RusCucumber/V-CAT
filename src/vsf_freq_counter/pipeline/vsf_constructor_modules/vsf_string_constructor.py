@@ -671,8 +671,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
                 for child in verb.children
             )
             has_complementizer = any(
-                child.dep_ == "mark" and child.text.lower() in {"that", "if", "whether"}
-                for child in verb.children
+                child.dep_ == "mark" and child.text.lower() in {"that", "if", "whether"} for child in verb.children
             )
             if not has_finite_aux and not has_complementizer:
                 return False
@@ -766,7 +765,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         for child in token.children:
             if child.dep_ == "case":
-                return child.text
+                return child.text.lower()
 
         return ""
 
@@ -779,7 +778,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         """
         for child in token.children:
             if child.dep_ == "mark" and child.tag_ == "IN":
-                return child.text
+                return child.text.lower()
         return ""
 
     def substitute_comp(self, vsf_string: str) -> str:
