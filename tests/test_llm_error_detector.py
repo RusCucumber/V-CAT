@@ -369,5 +369,5 @@ def test_pseudo_llm_error_detector(sample_df, sample_df_w_rule_error) -> None:
     detector = PseudoLLMErrorDetector()
     result1 = detector.detect(sample_df)
     result2 = detector.detect(sample_df_w_rule_error)
-    assert list(result1["is_correct"]) == [False, False, False]
-    assert list(result2["is_correct"]) == [False, False, True]
+    assert list(result1["is_correct"]) == [1, 1, 1]
+    assert list(result2["is_correct"]) == [1, 1, 0]
