@@ -16,6 +16,10 @@ import pandas as pd
 _OLLAMA_CHAT_PATH = "/api/chat"
 _REQUIRED_CSV_COLUMNS = {"row_id", "construction", "indexed_token"}
 
+_OBL_ELEMENT_RE = re.compile(r"^obl\[([^\]]+)\]$")
+_ELEMENT_RE = re.compile(r"[\w:]+(?:\[[^\]]*\])?")
+_CORE_ARG_RE = re.compile(r"^ARG\d+$")
+
 
 def _parse_correction_csv(raw: str, n_expected: int) -> pd.DataFrame | None:
     """LLM が返す row_id, construction, indexed_token の 3 列 CSV を解析・検証する。
@@ -95,6 +99,43 @@ class OllamaCorrectionConfig:
     timeout: float = 300.0
     batch_size: int = 5
     system_prompt_path: Path = field(default_factory=lambda: Path("src/prompts/error_correction_system_prompt.md"))
+
+
+def _insert_v_marker(sentence: str, verb_token: str) -> str | None:
+    """文中の verb_token の直前に [V] を挿入して返す。見つからなければ None。"""
+    pattern = re.compile(r"\b" + re.escape(verb_token) + r"\b", re.IGNORECASE)
+    m = pattern.search(sentence)
+    if m is None:
+        return None
+    before = sentence[: m.start()].rstrip()
+    after = sentence[m.start() :]
+    sep = " " if before else ""
+    return f"{before}{sep}[V] {after}".strip()
+
+
+def _normalize_prep(token: str) -> str:
+    """前置詞トークンを正規化する（小文字化、サフィックス除去）。"""
+    token = token.strip().lower()
+    for sep in ("-", ":", ","):
+        if sep in token:
+            token = token.split(sep, 1)[0]
+    return token
+
+
+def _is_prep_core_srl(entities: list[dict], prep: str) -> bool:
+    """SRL entities 中で prep の最初の語が ARG0-4 に属するかを返す。"""
+    for entity in entities:
+        first_word = entity.get("word", "").strip().lower().split()[0] if entity.get("word", "").strip() else ""
+        if first_word == prep:
+            if _CORE_ARG_RE.match(entity.get("entity_group", "")):
+                return True
+    return False
+
+
+def _build_pipeline(model: str, device: int) -> object:
+    from transformers import pipeline as hf_pipeline  # noqa: PLC0415
+
+    return hf_pipeline("token-classification", model=model, device=device)
 
 
 class LLMErrorCorrector(metaclass=ABCMeta):
@@ -220,3 +261,86 @@ class OllamaLLMErrorCorrector(LLMErrorCorrector):
                 print(f"  [WARN] CSV parse failed (attempt {n}), retrying in {2**attempt}s...", file=sys.stderr)
                 time.sleep(2**attempt)
         return None
+
+
+@dataclass
+class BertSrlConfig:
+    model: str = "dannashao/bert-base-uncased-finetuned-advanced-srl_arg"
+    device: int = -1
+    batch_size: int = 8
+
+
+class BertSrlOblRemover(LLMErrorCorrector):
+    def __init__(self, config: BertSrlConfig) -> None:
+        self._config = config
+        self._pipe = _build_pipeline(config.model, config.device)
+
+    def correct(self, df: pd.DataFrame) -> pd.DataFrame:
+        df = df.copy()
+        df["is_fixed"] = 0
+
+        error_mask = df["is_correct"] == 0
+        if not error_mask.any():
+            return df
+
+        error_df = df.loc[error_mask]
+        orig_indices = list(error_df.index)
+
+        marked_sentences: list[str | None] = [
+            self._mark_verb(row["sentence"], row["indexed_token"], row["indexed_sentence_token"])
+            for _, row in error_df.iterrows()
+        ]
+
+        srl_results = self._run_srl_batch(marked_sentences)
+
+        for i, (orig_idx, (_, row)) in enumerate(zip(orig_indices, error_df.iterrows())):
+            entities = srl_results[i]
+            if entities is None:
+                continue
+            new_construction = self._apply_srl(str(row["construction"]), entities)
+            if new_construction != row["construction"]:
+                df.at[orig_idx, "construction"] = new_construction
+                df.at[orig_idx, "is_fixed"] = 1
+
+        return df
+
+    def _mark_verb(
+        self,
+        sentence: str,
+        indexed_token: dict[int, str],
+        indexed_sentence_token: dict[int, str],
+    ) -> str | None:
+        verb_idx = min(indexed_token.keys())
+        verb_token = indexed_sentence_token.get(verb_idx)
+        if verb_token is None:
+            return None
+        return _insert_v_marker(sentence, verb_token)
+
+    def _run_srl_batch(self, marked_sentences: list[str | None]) -> list[list[dict] | None]:
+        results: list[list[dict] | None] = [None] * len(marked_sentences)
+        valid = [(i, s) for i, s in enumerate(marked_sentences) if s is not None]
+        if not valid:
+            return results
+
+        valid_indices, valid_sents = zip(*valid)
+
+        for batch_start in range(0, len(valid_sents), self._config.batch_size):
+            batch = list(valid_sents[batch_start : batch_start + self._config.batch_size])
+            batch_results = self._pipe(batch, aggregation_strategy="simple")
+            for j, result in enumerate(batch_results):
+                results[valid_indices[batch_start + j]] = result
+
+        return results
+
+    def _apply_srl(self, construction: str, entities: list[dict]) -> str:
+        parts = _ELEMENT_RE.findall(construction)
+        kept = []
+        for part in parts:
+            m = _OBL_ELEMENT_RE.match(part)
+            if m is None:
+                kept.append(part)
+            else:
+                prep = _normalize_prep(m.group(1))
+                if _is_prep_core_srl(entities, prep):
+                    kept.append(part)
+        return "-".join(kept)

@@ -10,9 +10,14 @@ import pandas as pd
 import pytest
 
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import (
+    BertSrlConfig,
+    BertSrlOblRemover,
     OllamaCorrectionConfig,
     OllamaLLMErrorCorrector,
     _convert_indexed_token_str,
+    _insert_v_marker,
+    _is_prep_core_srl,
+    _normalize_prep,
     _parse_correction_csv,
 )
 
@@ -490,3 +495,406 @@ class TestOllamaLLMErrorCorrectorHttpError:
             corrector = OllamaLLMErrorCorrector(config)
             result = corrector.correct(sample_df)
         assert list(result["is_fixed"]) == [1, 0, 1]
+
+
+# --------------------------------------------------------------------------- #
+# BertSrlOblRemover のテスト
+# --------------------------------------------------------------------------- #
+
+_MODULE = "vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector"
+
+
+# --- _insert_v_marker -------------------------------------------------------
+
+
+class TestInsertVMarker:
+    def test_inserts_before_verb(self) -> None:
+        result = _insert_v_marker("I saw him break the vase.", "saw")
+        assert result == "I [V] saw him break the vase."
+
+    def test_inserts_correctly_at_sentence_start(self) -> None:
+        result = _insert_v_marker("Broke the window.", "Broke")
+        assert result == "[V] Broke the window."
+
+    def test_case_insensitive(self) -> None:
+        result = _insert_v_marker("She BROKE the vase.", "broke")
+        assert result == "She [V] BROKE the vase."
+
+    def test_verb_not_found_returns_none(self) -> None:
+        assert _insert_v_marker("I saw him.", "run") is None
+
+
+# --- _normalize_prep / _is_prep_core_srl ------------------------------------
+
+
+class TestNormalizePrepAndIsPrepCoreSrl:
+    def test_normalize_prep_already_simple(self) -> None:
+        assert _normalize_prep("to") == "to"
+
+    def test_normalize_prep_strips_suffix_after_hyphen(self) -> None:
+        assert _normalize_prep("to-inf") == "to"
+
+    def test_normalize_prep_strips_suffix_after_colon(self) -> None:
+        assert _normalize_prep("in:loc") == "in"
+
+    def test_normalize_prep_lowercase(self) -> None:
+        assert _normalize_prep("  IN  ") == "in"
+
+    def test_is_prep_core_srl_arg0_returns_true(self) -> None:
+        entities = [{"entity_group": "ARG0", "word": "John"}]
+        assert _is_prep_core_srl(entities, "john") is True
+
+    def test_is_prep_core_srl_arg1_returns_true(self) -> None:
+        entities = [{"entity_group": "ARG1", "word": "to school and back"}]
+        assert _is_prep_core_srl(entities, "to") is True
+
+    def test_is_prep_core_srl_argm_returns_false(self) -> None:
+        entities = [{"entity_group": "ARGM-LOC", "word": "in the park"}]
+        assert _is_prep_core_srl(entities, "in") is False
+
+    def test_is_prep_core_srl_no_matching_prep_returns_false(self) -> None:
+        entities = [{"entity_group": "ARG1", "word": "to school"}]
+        assert _is_prep_core_srl(entities, "in") is False
+
+    def test_is_prep_core_srl_empty_entities_returns_false(self) -> None:
+        assert _is_prep_core_srl([], "to") is False
+
+
+# --- fixtures for BertSrlOblRemover -----------------------------------------
+
+
+@pytest.fixture
+def srl_config() -> BertSrlConfig:
+    return BertSrlConfig(model="test-model", device=-1, batch_size=2)
+
+
+@pytest.fixture
+def obl_sample_df() -> pd.DataFrame:
+    """is_correct=[0, 1, 0] で、obl タグを持つ行を含む DataFrame。"""
+    return pd.DataFrame(
+        {
+            "verb": ["talk", "keep", "go"],
+            "construction": ["v-obl[to]", "v-obj-comp[-ing]", "v-obl[in]"],
+            "indexed_token": [
+                {1: "talk", 2: "to"},
+                {15: "keep", 16: "them", 17: "waiting"},
+                {1: "go", 2: "in"},
+            ],
+            "indexed_sentence_token": [
+                {0: "She", 1: "talked", 2: "to", 3: "him"},
+                {14: "We", 15: "kept", 16: "them", 17: "waiting"},
+                {0: "He", 1: "went", 2: "in", 3: "there"},
+            ],
+            "sentence": [
+                "She talked to him.",
+                "We kept them waiting.",
+                "He went in there.",
+            ],
+            "is_correct": [0, 1, 0],
+        }
+    )
+
+
+def _make_mock_pipe(side_effect: object) -> MagicMock:
+    mock = MagicMock()
+    mock.side_effect = side_effect
+    return mock
+
+
+# --- TestBertSrlOblRemoverNormalCase ----------------------------------------
+
+
+class TestBertSrlOblRemoverNormalCase:
+    """BertSrlOblRemover: 正常ケース"""
+
+    def test_correct_adds_is_fixed_column(
+        self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame
+    ) -> None:
+        # batch_size=2, error rows=2 → 1 回のバッチ呼び出しで両行の結果を返す
+        pipe = _make_mock_pipe(
+            [
+                [
+                    [{"entity_group": "ARG1", "word": "to him"}],
+                    [{"entity_group": "ARGM-LOC", "word": "in there"}],
+                ]
+            ]
+        )
+        with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
+            corrector = BertSrlOblRemover(srl_config)
+            result = corrector.correct(obl_sample_df)
+        assert "is_fixed" in result.columns
+
+    def test_correct_removes_adjunct_obl_and_sets_is_fixed_1(
+        self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame
+    ) -> None:
+        pipe = _make_mock_pipe(
+            [
+                [
+                    [{"entity_group": "ARG1", "word": "to him"}],      # row 0: core
+                    [{"entity_group": "ARGM-LOC", "word": "in there"}], # row 2: adjunct
+                ]
+            ]
+        )
+        with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
+            corrector = BertSrlOblRemover(srl_config)
+            result = corrector.correct(obl_sample_df)
+        # row 0: obl[to] は core → 変更なし → is_fixed=0
+        assert result.iloc[0]["is_fixed"] == 0
+        assert result.iloc[0]["construction"] == "v-obl[to]"
+        # row 2: obl[in] は adjunct → 削除 → is_fixed=1
+        assert result.iloc[2]["is_fixed"] == 1
+        assert result.iloc[2]["construction"] == "v"
+
+    def test_correct_keeps_core_obl_construction_unchanged(
+        self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame
+    ) -> None:
+        pipe = _make_mock_pipe(
+            [
+                [
+                    [{"entity_group": "ARG1", "word": "to him"}],
+                    [{"entity_group": "ARG1", "word": "in the office"}],
+                ]
+            ]
+        )
+        with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
+            corrector = BertSrlOblRemover(srl_config)
+            result = corrector.correct(obl_sample_df)
+        assert result.iloc[0]["construction"] == "v-obl[to]"
+        assert result.iloc[2]["construction"] == "v-obl[in]"
+        assert list(result["is_fixed"]) == [0, 0, 0]
+
+    def test_correct_preserves_row_count(
+        self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame
+    ) -> None:
+        pipe = _make_mock_pipe([[[], []]])
+        with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
+            corrector = BertSrlOblRemover(srl_config)
+            result = corrector.correct(obl_sample_df)
+        assert len(result) == len(obl_sample_df)
+
+    def test_correct_does_not_modify_input_df(
+        self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame
+    ) -> None:
+        original_constructions = list(obl_sample_df["construction"])
+        pipe = _make_mock_pipe(
+            [
+                [
+                    [{"entity_group": "ARGM-LOC", "word": "to him"}],
+                    [{"entity_group": "ARGM-LOC", "word": "in there"}],
+                ]
+            ]
+        )
+        with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
+            corrector = BertSrlOblRemover(srl_config)
+            corrector.correct(obl_sample_df)
+        assert list(obl_sample_df["construction"]) == original_constructions
+        assert "is_fixed" not in obl_sample_df.columns
+
+    def test_call_alias_equals_correct(
+        self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame
+    ) -> None:
+        # correct() と __call__() それぞれ 1 回バッチ呼び出し → 計 2 アイテム
+        pipe = _make_mock_pipe(
+            [
+                [
+                    [{"entity_group": "ARGM-LOC", "word": "to him"}],
+                    [{"entity_group": "ARGM-LOC", "word": "in there"}],
+                ],
+                [
+                    [{"entity_group": "ARGM-LOC", "word": "to him"}],
+                    [{"entity_group": "ARGM-LOC", "word": "in there"}],
+                ],
+            ]
+        )
+        with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
+            corrector = BertSrlOblRemover(srl_config)
+            result_correct = corrector.correct(obl_sample_df.copy())
+            result_call = corrector(obl_sample_df.copy())
+        pd.testing.assert_frame_equal(result_correct, result_call)
+
+
+# --- TestBertSrlOblRemoverSkip ----------------------------------------------
+
+
+class TestBertSrlOblRemoverSkip:
+    """BertSrlOblRemover: スキップケース"""
+
+    def test_all_correct_no_pipeline_call(self, srl_config: BertSrlConfig) -> None:
+        df = pd.DataFrame(
+            {
+                "verb": ["talk"],
+                "construction": ["v-obl[to]"],
+                "indexed_token": [{1: "talk", 2: "to"}],
+                "indexed_sentence_token": [{0: "She", 1: "talked", 2: "to", 3: "him"}],
+                "sentence": ["She talked to him."],
+                "is_correct": [1],
+            }
+        )
+        pipe = MagicMock()
+        with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
+            corrector = BertSrlOblRemover(srl_config)
+            result = corrector.correct(df)
+        pipe.assert_not_called()
+        assert list(result["is_fixed"]) == [0]
+
+    def test_verb_not_in_indexed_sentence_token_skips_row(
+        self, srl_config: BertSrlConfig
+    ) -> None:
+        """indexed_sentence_token に verb_idx がない行は is_fixed=0 のまま。"""
+        df = pd.DataFrame(
+            {
+                "verb": ["talk"],
+                "construction": ["v-obl[to]"],
+                "indexed_token": [{99: "talk", 100: "to"}],  # 99 は indexed_sentence_token にない
+                "indexed_sentence_token": [{0: "She", 1: "talked", 2: "to", 3: "him"}],
+                "sentence": ["She talked to him."],
+                "is_correct": [0],
+            }
+        )
+        pipe = MagicMock(return_value=[[]])
+        with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
+            corrector = BertSrlOblRemover(srl_config)
+            result = corrector.correct(df)
+        assert result.iloc[0]["is_fixed"] == 0
+        assert result.iloc[0]["construction"] == "v-obl[to]"
+
+    def test_verb_not_found_in_sentence_string_skips_row(
+        self, srl_config: BertSrlConfig
+    ) -> None:
+        """indexed_sentence_token の verb_token が sentence に存在しない場合は is_fixed=0。"""
+        df = pd.DataFrame(
+            {
+                "verb": ["talk"],
+                "construction": ["v-obl[to]"],
+                "indexed_token": [{1: "talk", 2: "to"}],
+                "indexed_sentence_token": [{0: "She", 1: "XXXXXX", 2: "to", 3: "him"}],
+                "sentence": ["She talked to him."],
+                "is_correct": [0],
+            }
+        )
+        pipe = MagicMock(return_value=[[]])
+        with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
+            corrector = BertSrlOblRemover(srl_config)
+            result = corrector.correct(df)
+        assert result.iloc[0]["is_fixed"] == 0
+
+    def test_no_obl_in_construction_is_fixed_stays_0(
+        self, srl_config: BertSrlConfig
+    ) -> None:
+        """obl を含まない construction は SRL で entity が返っても is_fixed=0。"""
+        df = pd.DataFrame(
+            {
+                "verb": ["see"],
+                "construction": ["v-obj"],
+                "indexed_token": [{1: "see", 2: "him"}],
+                "indexed_sentence_token": [{0: "I", 1: "saw", 2: "him"}],
+                "sentence": ["I saw him."],
+                "is_correct": [0],
+            }
+        )
+        pipe = MagicMock(return_value=[[{"entity_group": "ARGM-TMP", "word": "saw"}]])
+        with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
+            corrector = BertSrlOblRemover(srl_config)
+            result = corrector.correct(df)
+        assert result.iloc[0]["is_fixed"] == 0
+        assert result.iloc[0]["construction"] == "v-obj"
+
+
+# --- TestBertSrlOblRemoverBatch ---------------------------------------------
+
+
+class TestBertSrlOblRemoverBatch:
+    """BertSrlOblRemover: バッチ処理"""
+
+    def test_batch_processing_calls_pipeline_multiple_times(
+        self, srl_config: BertSrlConfig
+    ) -> None:
+        """batch_size=1 で is_correct=0 が 3 行 → 3 回呼び出し"""
+        cfg = BertSrlConfig(model="test-model", device=-1, batch_size=1)
+        df = pd.DataFrame(
+            {
+                "verb": ["v1", "v2", "v3"],
+                "construction": ["v-obl[to]", "v-obl[in]", "v-obl[on]"],
+                "indexed_token": [{1: "v1", 2: "to"}, {1: "v2", 2: "in"}, {1: "v3", 2: "on"}],
+                "indexed_sentence_token": [
+                    {0: "She", 1: "v1ed", 2: "to", 3: "him"},
+                    {0: "She", 1: "v2ed", 2: "in", 3: "there"},
+                    {0: "She", 1: "v3ed", 2: "on", 3: "it"},
+                ],
+                "sentence": ["She v1ed to him.", "She v2ed in there.", "She v3ed on it."],
+                "is_correct": [0, 0, 0],
+            }
+        )
+        pipe = MagicMock(
+            side_effect=[
+                [[{"entity_group": "ARGM-LOC", "word": "to him"}]],
+                [[{"entity_group": "ARG1", "word": "in there"}]],
+                [[{"entity_group": "ARGM-LOC", "word": "on it"}]],
+            ]
+        )
+        with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
+            corrector = BertSrlOblRemover(cfg)
+            result = corrector.correct(df)
+        assert pipe.call_count == 3
+        # to は adjunct → 削除
+        assert result.iloc[0]["is_fixed"] == 1
+        assert result.iloc[0]["construction"] == "v"
+        # in は core → 保持
+        assert result.iloc[1]["is_fixed"] == 0
+        assert result.iloc[1]["construction"] == "v-obl[in]"
+        # on は adjunct → 削除
+        assert result.iloc[2]["is_fixed"] == 1
+        assert result.iloc[2]["construction"] == "v"
+
+    def test_batch_results_aligned_with_input_rows(
+        self, srl_config: BertSrlConfig
+    ) -> None:
+        """batch_size=2 で 4 行 → 2 バッチ、結果が正しいインデックスに対応する。"""
+        cfg = BertSrlConfig(model="test-model", device=-1, batch_size=2)
+        df = pd.DataFrame(
+            {
+                "verb": ["v1", "v2", "v3", "v4"],
+                "construction": ["v-obl[to]", "v-obl[in]", "v-obl[on]", "v-obl[by]"],
+                "indexed_token": [
+                    {1: "v1", 2: "to"},
+                    {1: "v2", 2: "in"},
+                    {1: "v3", 2: "on"},
+                    {1: "v4", 2: "by"},
+                ],
+                "indexed_sentence_token": [
+                    {0: "A", 1: "v1ed", 2: "to", 3: "x"},
+                    {0: "A", 1: "v2ed", 2: "in", 3: "x"},
+                    {0: "A", 1: "v3ed", 2: "on", 3: "x"},
+                    {0: "A", 1: "v4ed", 2: "by", 3: "x"},
+                ],
+                "sentence": [
+                    "A v1ed to x.",
+                    "A v2ed in x.",
+                    "A v3ed on x.",
+                    "A v4ed by x.",
+                ],
+                "is_correct": [0, 0, 0, 0],
+            }
+        )
+        pipe = MagicMock(
+            side_effect=[
+                # バッチ 1: row 0, 1
+                [
+                    [{"entity_group": "ARGM-LOC", "word": "to x"}],
+                    [{"entity_group": "ARG1", "word": "in x"}],
+                ],
+                # バッチ 2: row 2, 3
+                [
+                    [{"entity_group": "ARGM-LOC", "word": "on x"}],
+                    [{"entity_group": "ARG1", "word": "by x"}],
+                ],
+            ]
+        )
+        with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
+            corrector = BertSrlOblRemover(cfg)
+            result = corrector.correct(df)
+        assert pipe.call_count == 2
+        assert result.iloc[0]["is_fixed"] == 1  # to adjunct
+        assert result.iloc[1]["is_fixed"] == 0  # in core
+        assert result.iloc[2]["is_fixed"] == 1  # on adjunct
+        assert result.iloc[3]["is_fixed"] == 0  # by core
