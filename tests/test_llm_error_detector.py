@@ -12,6 +12,7 @@ import pytest
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_detector import (
     OllamaDetectionConfig,
     OllamaLLMErrorDetector,
+    PseudoLLMErrorDetector,
     _parse_json_results,
 )
 
@@ -121,6 +122,32 @@ def sample_df() -> pd.DataFrame:
                 "We kept them waiting.",
             ],
             "_is_rule_error": [False, False, False],
+        }
+    )
+
+
+@pytest.fixture
+def sample_df_w_rule_error() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "verb": ["see", "break", "keep"],
+            "construction": ["v-obj-comp[bare-inf]", "v-obj", "v-obj-comp[-ing]"],
+            "indexed_token": [
+                {1: "see", 2: "him", 3: "break"},
+                {3: "break", 6: "vase"},
+                {15: "keep", 16: "them", 17: "waiting"},
+            ],
+            "indexed_sentence_token": [
+                {0: "I", 1: "saw", 2: "him", 3: "break", 4: "the", 5: "vase"},
+                {0: "I", 1: "saw", 2: "him", 3: "break", 4: "the", 5: "vase"},
+                {14: "We", 15: "kept", 16: "them", 17: "waiting"},
+            ],
+            "sentence": [
+                "I saw him break the vase.",
+                "I saw him break the vase.",
+                "We kept them waiting.",
+            ],
+            "_is_rule_error": [False, False, True],
         }
     )
 
@@ -335,3 +362,12 @@ class TestOllamaLLMErrorDetectorHttpError:
             detector = OllamaLLMErrorDetector(config)
             result = detector.detect(sample_df)
         assert list(result["is_correct"]) == [1, 0, 1]
+
+
+def test_pseudo_llm_error_detector(sample_df, sample_df_w_rule_error) -> None:
+    """PseudoLLMErrorDetector は _is_rule_error 列をそのまま is_correct にコピーするだけ"""
+    detector = PseudoLLMErrorDetector()
+    result1 = detector.detect(sample_df)
+    result2 = detector.detect(sample_df_w_rule_error)
+    assert list(result1["is_correct"]) == [False, False, False]
+    assert list(result2["is_correct"]) == [False, False, True]
