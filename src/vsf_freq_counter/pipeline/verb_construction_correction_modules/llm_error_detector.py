@@ -162,3 +162,12 @@ class OllamaLLMErrorDetector(LLMErrorDetector):
                 time.sleep(2**attempt)
 
         return [0] * n_expected
+
+
+class PseudoLLMErrorDetector(LLMErrorDetector):
+    """_is_rule_error 列をそのまま is_correct にコピーするだけのダミー実装"""
+
+    def detect(self, df: pd.DataFrame) -> pd.DataFrame:
+        df = df.copy()
+        df["is_correct"] = (~df["_is_rule_error"]).astype(int)
+        return df
