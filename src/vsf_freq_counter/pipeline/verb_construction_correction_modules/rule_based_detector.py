@@ -89,3 +89,10 @@ class WhitelistRuleBasedDetector(RuleBasedDetector):
         df = df.copy()
         df["_is_rule_error"] = df["construction"].apply(self._is_invalid)
         return df
+
+
+class WhitelistOblRuleBasedDetector(WhitelistRuleBasedDetector):
+    def _is_invalid(self, construction: str) -> bool:
+        if "obl" in construction:
+            return True
+        return super()._is_invalid(construction)
