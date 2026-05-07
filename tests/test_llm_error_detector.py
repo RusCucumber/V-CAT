@@ -365,7 +365,7 @@ class TestOllamaLLMErrorDetectorHttpError:
 
 
 def test_pseudo_llm_error_detector(sample_df, sample_df_w_rule_error) -> None:
-    """PseudoLLMErrorDetector は _is_rule_error 列をそのまま is_correct にコピーするだけ"""
+    """PseudoLLMErrorDetector は _is_rule_error 列を反転して is_correct に設定する（_is_rule_error=True → is_correct=0、_is_rule_error=False → is_correct=1）"""
     detector = PseudoLLMErrorDetector()
     result1 = detector.detect(sample_df)
     result2 = detector.detect(sample_df_w_rule_error)

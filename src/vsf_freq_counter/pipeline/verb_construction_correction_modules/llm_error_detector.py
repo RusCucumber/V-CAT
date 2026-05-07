@@ -165,7 +165,8 @@ class OllamaLLMErrorDetector(LLMErrorDetector):
 
 
 class PseudoLLMErrorDetector(LLMErrorDetector):
-    """_is_rule_error 列をそのまま is_correct にコピーするだけのダミー実装"""
+    """_is_rule_error 列を反転して is_correct に設定するだけのダミー実装。
+    ルールエラーでない行（_is_rule_error=False）を is_correct=1、ルールエラーの行（_is_rule_error=True）を is_correct=0 とする。"""
 
     def detect(self, df: pd.DataFrame) -> pd.DataFrame:
         df = df.copy()
