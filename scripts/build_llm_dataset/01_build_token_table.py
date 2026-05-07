@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
 
 from vsf_freq_counter.pipeline.document_loader import COCATxtFileDocumentLoader
 from vsf_freq_counter.pipeline.multi_file_vsf_processor import BasicMultiFileVSFProcessor
+from vsf_freq_counter.pipeline.verb_construction_association_calculator import DeltaPCalculator
 from vsf_freq_counter.pipeline.verb_construction_token_table_builder import BasicVerbConstructionTokenTableBuilder
 from vsf_freq_counter.pipeline.vsf_constructor import VerbTypeTaggedVSFConstructor
 from vsf_freq_counter.pipeline.vsf_frequency_table_maker import BasicVSFFrequencyTableMaker
@@ -32,6 +33,7 @@ def main() -> None:
         token_table_builder=BasicVerbConstructionTokenTableBuilder(),
         freq_table_maker=BasicVSFFrequencyTableMaker(),
         freq_table_summarizer=BasicVSFFrequencyTableSummarizer(),
+        association_calculator=DeltaPCalculator(),
     )
 
     def progress(current: int, total: int, filename: str) -> None:

@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 import pandas as pd
 import pytest
 
+from vsf_freq_counter.pipeline import DeltaPCalculator
 from vsf_freq_counter.pipeline.multi_file_vsf_processor import (
     BasicMultiFileVSFProcessor,
     MultiFileVSFProcessor,
@@ -26,13 +27,14 @@ def test_multi_file_vsf_processor_cannot_be_instantiated_directly():
 
 
 def test_multi_file_vsf_processor_abstract_properties():
-    """MultiFileVSFProcessor の5つの依存プロパティが @abstractmethod として宣言されていることを確認する"""
+    """MultiFileVSFProcessor の依存プロパティが @abstractmethod として宣言されていることを確認する"""
     abstract_methods = MultiFileVSFProcessor.__abstractmethods__
     assert "document_loader" in abstract_methods
     assert "vsf_constructor" in abstract_methods
     assert "token_table_builder" in abstract_methods
     assert "freq_table_maker" in abstract_methods
     assert "freq_table_summarizer" in abstract_methods
+    assert "association_calculator" in abstract_methods
     assert "process_folder" in abstract_methods
     assert "process_files" in abstract_methods
 
@@ -79,8 +81,16 @@ def _make_summarized_freq_df() -> pd.DataFrame:
     return df
 
 
-def _build_processor(token_df: pd.DataFrame | None = None, freq_df: pd.DataFrame | None = None):
-    """モック依存を持つ BasicMultiFileVSFProcessor を組み立てるヘルパー"""
+def _build_processor(
+    token_df: pd.DataFrame | None = None,
+    freq_df: pd.DataFrame | None = None,
+    *,
+    empty_vsf: bool = False,
+):
+    """モック依存を持つ BasicMultiFileVSFProcessor を組み立てるヘルパー。
+
+    empty_vsf=True: vsf_constructor が空リストを返す「動詞未検出」シナリオを構成する。
+    """
     if token_df is None:
         token_df = _make_token_df()
     if freq_df is None:
@@ -90,17 +100,30 @@ def _build_processor(token_df: pd.DataFrame | None = None, freq_df: pd.DataFrame
     document_loader.load_document.return_value = ["I eat rice."]
 
     vsf_constructor = MagicMock()
-    vsf_result_list = [("nsubj-v-obj", [MagicMock()])]
-    vsf_constructor.construct.return_value = (["eat"], vsf_result_list)
+    if empty_vsf:
+        vsf_constructor.construct.return_value = ([], [])
+    else:
+        vsf_result_list = [("nsubj-v-obj", [MagicMock()])]
+        vsf_constructor.construct.return_value = (["eat"], vsf_result_list)
 
     token_table_builder = MagicMock()
-    token_table_builder.build_verb_construction_token_table.return_value = token_df
+    if empty_vsf:
+        token_table_builder.build_verb_construction_token_table.return_value = pd.DataFrame()
+    else:
+        token_table_builder.build_verb_construction_token_table.return_value = token_df
 
     freq_table_maker = MagicMock()
-    freq_table_maker.make_vsf_frequency_table.return_value = freq_df
+    if empty_vsf:
+        freq_table_maker.make_vsf_frequency_table.return_value = pd.DataFrame()
+    else:
+        freq_table_maker.make_vsf_frequency_table.return_value = freq_df
 
     freq_table_summarizer = MagicMock()
-    freq_table_summarizer.summarize_vsf_frequency_table.return_value = _make_summarized_freq_df()
+    summarized_freq_df = _make_summarized_freq_df()
+    freq_table_summarizer.summarize_vsf_frequency_table.return_value = summarized_freq_df
+
+    association_calculator = MagicMock()
+    association_calculator.calculate.return_value = summarized_freq_df
 
     processor = BasicMultiFileVSFProcessor(
         document_loader=document_loader,
@@ -108,6 +131,7 @@ def _build_processor(token_df: pd.DataFrame | None = None, freq_df: pd.DataFrame
         token_table_builder=token_table_builder,
         freq_table_maker=freq_table_maker,
         freq_table_summarizer=freq_table_summarizer,
+        association_calculator=association_calculator,
     )
     return processor
 
@@ -184,6 +208,102 @@ def test_process_folder_accepts_str_path(tmp_path):
 
 
 # ---------------------------------------------------------------------------
+# Task 2.2: association_calculator.calculate が summarize の後に呼ばれることの検証
+# ---------------------------------------------------------------------------
+
+
+def _build_processor_with_mocks(token_df: pd.DataFrame | None = None):
+    """association_calculator モックも返すヘルパー"""
+    if token_df is None:
+        token_df = _make_token_df()
+
+    document_loader = MagicMock()
+    document_loader.load_document.return_value = ["I eat rice."]
+
+    vsf_constructor = MagicMock()
+    vsf_constructor.construct.return_value = (["eat"], [("nsubj-v-obj", [MagicMock()])])
+
+    token_table_builder = MagicMock()
+    token_table_builder.build_verb_construction_token_table.return_value = token_df
+
+    freq_table_maker = MagicMock()
+    freq_table_maker.make_vsf_frequency_table.return_value = _make_freq_df()
+
+    summarized_freq_df = _make_summarized_freq_df()
+    freq_table_summarizer = MagicMock()
+    freq_table_summarizer.summarize_vsf_frequency_table.return_value = summarized_freq_df
+
+    delta_p_df = summarized_freq_df.copy()
+    delta_p_df["delta_p"] = 0.5
+    association_calculator = MagicMock()
+    association_calculator.calculate.return_value = delta_p_df
+
+    processor = BasicMultiFileVSFProcessor(
+        document_loader=document_loader,
+        vsf_constructor=vsf_constructor,
+        token_table_builder=token_table_builder,
+        freq_table_maker=freq_table_maker,
+        freq_table_summarizer=freq_table_summarizer,
+        association_calculator=association_calculator,
+    )
+    return processor, freq_table_summarizer, association_calculator, summarized_freq_df, delta_p_df
+
+
+def test_process_folder_calls_calculate_after_summarize(tmp_path):
+    """summarize_vsf_frequency_table の後に association_calculator.calculate が呼ばれる順序を確認する"""
+    (tmp_path / "file1.txt").write_text("I eat rice.")
+
+    processor, freq_table_summarizer, association_calculator, summarized_freq_df, _ = _build_processor_with_mocks()
+
+    parent = MagicMock()
+    parent.attach_mock(freq_table_summarizer, "summarizer")
+    parent.attach_mock(association_calculator, "calculator")
+
+    processor.process_folder(tmp_path)
+
+    call_names = [str(c) for c in parent.mock_calls]
+    summarize_idx = next(i for i, c in enumerate(call_names) if "summarize_vsf_frequency_table" in c)
+    calculate_idx = next(i for i, c in enumerate(call_names) if ".calculate(" in c)
+    assert summarize_idx < calculate_idx
+
+    freq_table_summarizer.summarize_vsf_frequency_table.assert_called_once()
+    association_calculator.calculate.assert_called_once_with(summarized_freq_df)
+
+
+def test_process_folder_returns_calculate_result_as_freq_table(tmp_path):
+    """process_folder の返り値 freq_table が association_calculator.calculate の結果であることを確認する"""
+    (tmp_path / "file1.txt").write_text("I eat rice.")
+
+    processor, _, _, _, delta_p_df = _build_processor_with_mocks()
+    _, freq_table = processor.process_folder(tmp_path)
+
+    assert "delta_p" in freq_table.columns
+    pd.testing.assert_frame_equal(freq_table, delta_p_df)
+
+
+def test_process_files_calls_calculate_after_summarize(tmp_path):
+    """process_files でも summarize_vsf_frequency_table → calculate の順で呼ばれることを確認する"""
+    f1 = tmp_path / "file1.txt"
+    f1.write_text("I eat rice.")
+
+    processor, freq_table_summarizer, association_calculator, summarized_freq_df, _ = _build_processor_with_mocks()
+
+    parent = MagicMock()
+    parent.attach_mock(freq_table_summarizer, "summarizer")
+    parent.attach_mock(association_calculator, "calculator")
+
+    processor.process_files([f1])
+
+    call_names = [str(c) for c in parent.mock_calls]
+    summarize_idx = next(i for i, c in enumerate(call_names) if "summarize_vsf_frequency_table" in c)
+    calculate_idx = next(i for i, c in enumerate(call_names) if ".calculate(" in c)
+    assert summarize_idx < calculate_idx
+
+    freq_table_summarizer.summarize_vsf_frequency_table.assert_called_once()
+    association_calculator.calculate.assert_called_once_with(summarized_freq_df)
+
+
+# ---------------------------------------------------------------------------
 # Task 5.3: エラー系テスト
 # ---------------------------------------------------------------------------
 
@@ -216,27 +336,7 @@ def test_process_folder_raises_value_error_when_no_verbs_detected(tmp_path):
     """すべてのモックが空の動詞リストを返す場合に ValueError が発生することを確認する"""
     (tmp_path / "file1.txt").write_text("I eat rice.")
 
-    document_loader = MagicMock()
-    document_loader.load_document.return_value = ["no verbs here"]
-
-    vsf_constructor = MagicMock()
-    vsf_constructor.construct.return_value = ([], [])
-
-    token_table_builder = MagicMock()
-    token_table_builder.build_verb_construction_token_table.return_value = pd.DataFrame()
-
-    freq_table_maker = MagicMock()
-    freq_table_maker.make_vsf_frequency_table.return_value = pd.DataFrame()
-
-    freq_table_summarizer = MagicMock()
-
-    processor = BasicMultiFileVSFProcessor(
-        document_loader=document_loader,
-        vsf_constructor=vsf_constructor,
-        token_table_builder=token_table_builder,
-        freq_table_maker=freq_table_maker,
-        freq_table_summarizer=freq_table_summarizer,
-    )
+    processor = _build_processor(empty_vsf=True)
 
     with pytest.raises(ValueError):
         processor.process_folder(tmp_path)
@@ -403,27 +503,7 @@ def test_process_files_raises_value_error_when_no_verbs_detected(tmp_path):
     f1 = tmp_path / "file1.txt"
     f1.write_text("I eat rice.")
 
-    document_loader = MagicMock()
-    document_loader.load_document.return_value = ["no verbs here"]
-
-    vsf_constructor = MagicMock()
-    vsf_constructor.construct.return_value = ([], [])
-
-    token_table_builder = MagicMock()
-    token_table_builder.build_verb_construction_token_table.return_value = pd.DataFrame()
-
-    freq_table_maker = MagicMock()
-    freq_table_maker.make_vsf_frequency_table.return_value = pd.DataFrame()
-
-    freq_table_summarizer = MagicMock()
-
-    processor = BasicMultiFileVSFProcessor(
-        document_loader=document_loader,
-        vsf_constructor=vsf_constructor,
-        token_table_builder=token_table_builder,
-        freq_table_maker=freq_table_maker,
-        freq_table_summarizer=freq_table_summarizer,
-    )
+    processor = _build_processor(empty_vsf=True)
 
     with pytest.raises(ValueError):
         processor.process_files([f1])
@@ -478,3 +558,89 @@ def test_process_files_callback_none_does_not_raise(tmp_path):
     result = processor.process_files([f1], progress_callback=None)
 
     assert isinstance(result, tuple)
+
+
+# ---------------------------------------------------------------------------
+# タスク 5.2: end-to-end 統合テスト（実 DeltaPCalculator を注入）
+# ---------------------------------------------------------------------------
+
+
+def _make_two_verb_summarized_freq_df() -> pd.DataFrame:
+    """2動詞を含む summarized freq_df（DeltaPCalculator の実動作検証用）
+
+    N=4, eat: delta_p=1.0, run: delta_p=0.5
+    """
+    return pd.DataFrame(
+        {
+            "verb_frequency": [3, 2],
+            "construction_frequency": [3, 1],
+            "verb_construction_frequency": [3, 1],
+            "normalized_verb_frequency": [3.0, 2.0],
+            "normalized_construction_frequency": [3.0, 1.0],
+            "normalized_verb_construction_frequency": [3.0, 1.0],
+        },
+        index=pd.MultiIndex.from_tuples(
+            [
+                ("eat", "nsubj-v-obj", "eat_nsubj-v-obj"),
+                ("run", "bare-v", "run_bare-v"),
+            ],
+            names=["verb", "construction", "verb_construction"],
+        ),
+    )
+
+
+def _build_processor_with_real_delta_p(summarized_freq_df: pd.DataFrame) -> BasicMultiFileVSFProcessor:
+    """実 DeltaPCalculator を注入した BasicMultiFileVSFProcessor を組み立てるヘルパー"""
+    document_loader = MagicMock()
+    document_loader.load_document.return_value = ["I eat rice."]
+    vsf_constructor = MagicMock()
+    vsf_constructor.construct.return_value = (["eat"], [("nsubj-v-obj", [MagicMock()])])
+    token_table_builder = MagicMock()
+    token_table_builder.build_verb_construction_token_table.return_value = _make_token_df()
+    freq_table_maker = MagicMock()
+    freq_table_maker.make_vsf_frequency_table.return_value = _make_freq_df()
+    freq_table_summarizer = MagicMock()
+    freq_table_summarizer.summarize_vsf_frequency_table.return_value = summarized_freq_df
+
+    return BasicMultiFileVSFProcessor(
+        document_loader=document_loader,
+        vsf_constructor=vsf_constructor,
+        token_table_builder=token_table_builder,
+        freq_table_maker=freq_table_maker,
+        freq_table_summarizer=freq_table_summarizer,
+        association_calculator=DeltaPCalculator(),
+    )
+
+
+def test_process_folder_with_real_delta_p_calculator_adds_delta_p_column(tmp_path):
+    """実 DeltaPCalculator を注入した場合、返り値の freq_table に delta_p 列が存在することを確認する"""
+    (tmp_path / "file1.txt").write_text("I eat rice.")
+
+    processor = _build_processor_with_real_delta_p(_make_two_verb_summarized_freq_df())
+    _, freq_table = processor.process_folder(tmp_path)
+
+    assert "delta_p" in freq_table.columns
+
+
+def test_process_folder_with_real_delta_p_calculator_computes_correct_values(tmp_path):
+    """実 DeltaPCalculator を注入した場合、delta_p が ΔP(c|v)=P(c|v)−P(c|¬v) で計算されることを確認する"""
+    (tmp_path / "file1.txt").write_text("I eat rice.")
+
+    processor = _build_processor_with_real_delta_p(_make_two_verb_summarized_freq_df())
+    _, freq_table = processor.process_folder(tmp_path)
+
+    # N=4; eat: P(c|v)=1.0, P(c|¬v)=0.0 → delta_p=1.0
+    assert freq_table.loc[("eat", "nsubj-v-obj", "eat_nsubj-v-obj"), "delta_p"] == pytest.approx(1.0)
+    # N=4; run: P(c|v)=0.5, P(c|¬v)=0.0 → delta_p=0.5
+    assert freq_table.loc[("run", "bare-v", "run_bare-v"), "delta_p"] == pytest.approx(0.5)
+
+
+def test_process_files_with_real_delta_p_calculator_adds_delta_p_column(tmp_path):
+    """process_files でも実 DeltaPCalculator が delta_p 列を付与することを確認する"""
+    f1 = tmp_path / "file1.txt"
+    f1.write_text("I eat rice.")
+
+    processor = _build_processor_with_real_delta_p(_make_two_verb_summarized_freq_df())
+    _, freq_table = processor.process_files([f1])
+
+    assert "delta_p" in freq_table.columns

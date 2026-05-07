@@ -69,6 +69,7 @@ uv run marimo run src/notebook.py
 - **GPU優先**: `spacy.prefer_gpu()`によりGPU利用可能時に自動切替
 - **marimoノートブック**: Flet/Nuitkaを廃止しmarimoへ移行。`src/notebook.py`がGUIエントリーポイントとして機能
 - **二段階LLMアノテーション**: Claude APIでグランドトゥルース生成 → Ollamaローカルモデルで同タスクを評価。外部APIとローカル推論を役割分担
+- **3段階エラー訂正**: メインパッケージ内の`VerbConstructionCorrector`がRuleBasedDetector → LLMErrorDetector → LLMErrorCorrectorを順次呼び出す。各コンポーネントは同一抽象クラスパターンで実装され、テスト可能な単位に分離されている
 
 ---
 _Document standards and patterns, not every dependency_

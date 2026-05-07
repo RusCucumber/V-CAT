@@ -5,6 +5,8 @@ from spacy.tokens import Token
 
 from vsf_freq_counter.common.value_checker import validate_all_lengths_same
 
+DEFAULT_VALID_DEP_SET = {"obj", "iobj", "ccomp", "xcomp", "obl", "compound:prt"}
+
 
 class VSFStringConstructor(metaclass=ABCMeta):
     @abstractmethod
@@ -306,8 +308,15 @@ class RefinedTAASSCVACStringConstructor(VSFStringConstructor):
 
 
 class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
-    def __init__(self) -> None:
-        pass
+    # Class-level default so deserialized instances (restored via __new__ without __init__)
+    # can still resolve valid_tag_set through normal class-dict lookup.
+    valid_tag_set: frozenset[str] = frozenset(DEFAULT_VALID_DEP_SET)
+
+    def __init__(self, valid_tag_set: set[str] | None = None) -> None:
+        if valid_tag_set is not None:
+            self.valid_tag_set = frozenset(valid_tag_set)
+        else:
+            self.valid_tag_set = frozenset(DEFAULT_VALID_DEP_SET)
 
     def validate_verb_and_verb_dependent_token_list_pair(
         self, verb: Token, verb_dependent_token_list: list[Token]
@@ -431,6 +440,33 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
 
+    def is_prepositional_advcl(self, token: Token) -> bool:
+        """
+        - input: token (Token) ... token to check
+        - output: bool
+        Returns True if the token is an adverbial clause (advcl) governed by a preposition
+        rather than a subordinating conjunction. Specifically, all three conditions must hold:
+        1. The token's dependency label is "advcl".
+        2. The token has at least one child with dep_=="mark" and tag_=="IN" (preposition),
+           e.g., "for", "of", "from", "without".
+        3. The token has no child with a subject dependency
+           (nsubj, nsubj:pass, nsubj:outer, csubj, csubj:pass, csubj:outer, expl),
+           which distinguishes prepositional phrases from finite subordinate clauses.
+        NOTE: "because"/"when" also have tag_=="IN"/"WRB", but finite clauses always surface
+        an explicit subject in UD parses, making the nsubj-absence heuristic reliable.
+        The subject-dep set is kept consistent with is_finite_clause().
+        """
+        if token.dep_ != "advcl":
+            return False
+        has_mark_preposition = any(child.dep_ == "mark" and child.tag_ == "IN" for child in token.children)
+        if not has_mark_preposition:
+            return False
+        has_subject = any(
+            child.dep_ in {"nsubj", "nsubj:pass", "nsubj:outer", "csubj", "csubj:pass", "csubj:outer", "expl"}
+            for child in token.children
+        )
+        return not has_subject
+
     # ncomp の判定
     def is_complement_noun(self, token: Token) -> bool:
         """
@@ -491,12 +527,27 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         - input: token (Token) ... token to check
         - output: bool
         Returns True if the given token is a verb and is used as a complement of another verb.
+        MD (modal) を含めることで，省略節のヘッドが助動詞の場合 (e.g., "you wouldn't") も検出できる。
         """
 
         target_dep = ["xcomp", "ccomp"]
-        target_pos = ["VB", "VBD", "VBG", "VBN", "VBP", "VBZ"]
+        target_pos = ["VB", "VBD", "VBG", "VBN", "VBP", "VBZ", "MD"]
 
         return self.does_token_satisfy_dependency_and_pos_condition(token, target_dep, target_pos)
+
+    def _has_to_on_aux_children(self, token: Token) -> bool:
+        """
+        - input: token (Token) ... token to check
+        - output: bool
+        token の aux/aux:pass 子の lefts に TO タグがあるかを確認するヘルパー。
+        is_to_infinitive で再利用される。
+        """
+        for child in token.children:
+            if child.dep_ in ("aux", "aux:pass"):
+                for left_token in child.lefts:
+                    if left_token.tag_ == "TO":
+                        return True
+        return False
 
     # to-inf 判定
     def is_to_infinitive(self, verb: Token) -> bool:
@@ -504,11 +555,11 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         - input: verb (Token) ... verb token
         - output: bool
         Returns True if the verb is a to-infinitive.
-
+        VBG/VBN ヘッドの場合 (e.g., "to be eating", "to be involved") も検出するため，
+        verb 自身の lefts に加え，aux/aux:pass 子の lefts も TO を検索する。
+        cop の場合 (e.g., "to have been happy/a teacher") は head の lefts に加え，
+        head の aux/aux:pass 子の lefts も検索する（TO が have 等に付く場合に対応）。
         """
-        if verb.tag_ != "VB":
-            return False
-
         left_tokens = list(verb.lefts)
         if verb.dep_ == "cop":
             left_tokens = list(verb.head.lefts)
@@ -516,6 +567,15 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         for left_token in left_tokens:
             if left_token.tag_ == "TO":
                 return True
+
+        # aux/aux:pass 子の lefts にも TO があるか確認する (e.g., "to be eating")
+        if self._has_to_on_aux_children(verb):
+            return True
+
+        # cop の場合，head の aux/aux:pass 子の lefts にも TO を検索する
+        # (e.g., "to have been happy/a teacher": have が happy/teacher の aux で TO が have に付く)
+        if verb.dep_ == "cop" and self._has_to_on_aux_children(verb.head):
+            return True
 
         return False
 
@@ -554,6 +614,28 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
 
         return False
 
+    def has_vbg_auxiliary(self, verb: Token) -> bool:
+        """
+        - input: verb (Token) ... verb token
+        - output: bool
+        VBG タグの aux/aux:pass トークン (being, having 等) を持つか判定する。
+        gerund-passive (e.g., "being involved")・完了動名詞 (e.g., "having eaten") を検出する。
+        copula 構文では VBG aux が cop と同じ head に付くため，sibling も確認する
+        (e.g., "having been in the building": 'having' → aux of 'building', 'been' → cop of 'building')
+        """
+        for child in verb.children:
+            if child.dep_ in ("aux", "aux:pass") and child.tag_ == "VBG":
+                return True
+        for sibling in verb.head.children:
+            if (
+                sibling != verb
+                and sibling.dep_ in ("aux", "aux:pass")
+                and sibling.tag_ == "VBG"
+                and sibling.i < verb.i
+            ):
+                return True
+        return False
+
     def is_finite_clause(self, verb: Token) -> bool:
         """
         - input: verb (Token) ... verb token
@@ -561,7 +643,13 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         Returns True if the verb is a finite clause.
         Specifically, the following conditions are checked:
         1. The dependency label of the given verb is ccomp.
-        2. The given verb has a dependent token whose dependency label is:
+        2. If the given verb is a bare infinitive (VB), it is treated as non-finite
+           (ECT construction, e.g., "I saw him break") UNLESS it has either:
+           - a finite auxiliary dependent (dep_ in ("aux", "aux:pass") with tag_ in
+             ("MD", "VBD", "VBP", "VBZ")), or
+           - a complementizer dependent (dep_ == "mark" with text in {"that", "if", "whether"}).
+           In those exceptional cases the VB is treated as finite.
+        3. The given verb has a dependent token whose dependency label is:
             - nsubj,
             - nsubj:pass,
             - nsubj:outer,
@@ -574,6 +662,21 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         if verb.dep_ != "ccomp":
             return False
 
+        # VB (bare infinitive) は原則として有限節にはなれない（ECT 構文の ccomp に対応）。
+        # ただし，有限形 aux (MD/VBD/VBP/VBZ) または従属接続詞 (that/if/whether) がある場合は
+        # 有限節内の動詞として扱う（例: "he can speak" や "that he speak"）。
+        if verb.tag_ == "VB":
+            has_finite_aux = any(
+                child.dep_ in ("aux", "aux:pass") and child.tag_ in ("MD", "VBD", "VBP", "VBZ")
+                for child in verb.children
+            )
+            has_complementizer = any(
+                child.dep_ == "mark" and child.text.lower() in {"that", "if", "whether"}
+                for child in verb.children
+            )
+            if not has_finite_aux and not has_complementizer:
+                return False
+
         for child in verb.children:
             if child.dep_ in ["nsubj", "nsubj:pass", "nsubj:outer", "csubj", "csubj:pass", "csubj:outer", "expl"]:
                 return True
@@ -584,19 +687,21 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
     def classify_verb_form(self, verb: Token) -> str:
         """
         - input: verb (Token) ... verb token
-        - output: "to-inf", "bare-inf", "that", "-ing", "-ed", ""
+        - output: "to-inf", "that", "bare-inf", "-ing", "-ed", ""
         Classifies the verb inflection as to-infinitive, gerund, past participle, or other.
+        NOTE: is_finite_clause を is_bare_infinitive より先に検査することで，
+        that 節内の助動詞 (e.g., "can speak") が bare-inf と誤分類されるのを防ぐ。
         """
         if self.is_to_infinitive(verb):
             return "to-inf"
 
-        if self.is_bare_infinitive(verb):
-            return "bare-inf"
-
         if self.is_finite_clause(verb):
             return "that"
 
-        if self.is_gerund(verb):
+        if self.is_bare_infinitive(verb):
+            return "bare-inf"
+
+        if self.is_gerund(verb) or self.has_vbg_auxiliary(verb):
             return "-ing"
 
         if self.is_past_participle(verb):
@@ -620,17 +725,32 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
                 copula_token = child
                 break
 
-        # 2. copula が存在しない場合は空文字を返す
+        # 2. copula が存在しない場合: "being"/"having" 等の VBG aux があれば "-ing"，なければ空文字を返す
         if copula_token is None:
+            if self.has_vbg_auxiliary(token):
+                return "-ing"
             return ""
 
-        # 4. copula の活用を判定
+        # 3. copula の活用を判定
         copula_form = self.classify_verb_form(copula_token)
 
         if copula_form == "":
             # copula の dep_ は cop であるため、is_finite_clause が False となる
             # is_gerund や is_past_participle も False となるため、copula_form は "" となる
             return "that"
+
+        # copula が bare-inf (VB) / -ed (VBN) / -ing (VBG) でも，
+        # head が有限形 aux を持つ場合は有限節 (that)
+        # e.g., "would be the best way" (MD aux) → that
+        # e.g., "had been in the room" (VBD aux) → that
+        # e.g., "is being silly" (VBZ aux) → that
+        # 一方，有限形 aux のない bare-inf/-ed/-ing はそのまま返す
+        # e.g., "Let him be a teacher" (no aux) → bare-inf
+        # e.g., "found the car been a teacher" (no aux) → -ed
+        if copula_form in ("bare-inf", "-ed", "-ing"):
+            for child in token.children:
+                if child.dep_ == "aux" and child.tag_ in ("MD", "VBD", "VBP", "VBZ"):
+                    return "that"
 
         return copula_form
 
@@ -648,6 +768,18 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
             if child.dep_ == "case":
                 return child.text
 
+        return ""
+
+    def extract_mark_preposition(self, token: Token) -> str:
+        """
+        - input: token (Token) ... token to check
+        - output: str
+        Returns the text of the first preposition that has a mark dependency relation with
+        the given token and whose tag is "IN". Returns an empty string if no such child exists.
+        """
+        for child in token.children:
+            if child.dep_ == "mark" and child.tag_ == "IN":
+                return child.text
         return ""
 
     def substitute_comp(self, vsf_string: str) -> str:
@@ -704,6 +836,71 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         vsf_string = self.substitute_iobj(vsf_string)
         return vsf_string
 
+    def is_invalid_dependency(self, token: Token) -> bool:
+        """
+        - input: token (Token) ... token to check
+        - output: bool
+        Returns True if the dependency label of the given token is invalid for VSF construction.
+        Specifically, this function returns True if self.valid_tag_set does NOT include the token's dependency label
+        """
+        return token.dep_ not in self.valid_tag_set
+
+    def _process_single_token(  # noqa: C901
+        self, token: Token, verb: Token
+    ) -> tuple[str, str] | None:
+        """
+        - input: token (Token), verb (Token)
+        - output: (vsf_label, tag) | None
+        Classifies a single token for VSF construction.
+        Returns None if the token should be skipped, otherwise (label, tag).
+        NOTE: is_dep_obl and is_prepositional_advcl must be evaluated before is_adverbial —
+        these tokens satisfy is_adverbial but must be included as obl[prep] rather than skipped.
+        """
+        if token == verb:
+            return (self.classify_verb_or_copula(verb), "")
+        if self.is_auxiliary_token(token):
+            return None
+        if self.is_dep_conj(token):
+            return None
+        if self.is_dep_obl(token):
+            return ("obl", self.extract_preposition(token))
+        if self.is_prepositional_advcl(token):
+            return ("obl", self.extract_mark_preposition(token))
+        if self.is_adverbial(token):
+            return None
+        if self.is_dep_compound_prt(token):
+            return ("compound:prt", token.text)
+        if self.is_complement_noun(token):
+            return ("ncomp", self.classify_nominal_adjectival_form(token))
+        if self.is_complement_adjective(token):
+            return ("adjcomp", self.classify_nominal_adjectival_form(token))
+        if self.is_complement_verb(token):
+            return ("comp", self.classify_verb_form(token))
+        if self.is_invalid_dependency(token):
+            return None
+        return (token.dep_, "")
+
+    def _find_covert_obj_from_complement_verb(
+        self, complement_verb: Token, verb_dependent_token_list: list[Token]
+    ) -> Token | None:
+        """
+        - input:
+            complement_verb (Token) ... complement verb token (xcomp or ccomp)
+            verb_dependent_token_list (list[Token]) ... current verb's dependent token list
+        - output: Token | None
+        ECT 構文（知覚動詞・使役動詞の非有限補語）において，補語動詞の nsubj 子を
+        「covert obj」として返す。以下の条件をすべて満たす場合に限り返す:
+        1. 補語動詞が有限節でない（is_finite_clause が False）
+        2. 補語動詞に nsubj または nsubj:pass の子が存在する
+        3. その子が verb_dependent_token_list に含まれていない（重複防止）
+        """
+        if self.is_finite_clause(complement_verb):
+            return None
+        for child in complement_verb.children:
+            if child.dep_ in ("nsubj", "nsubj:pass") and child not in verb_dependent_token_list:
+                return child
+        return None
+
     def construct_vsf_string(
         self, verb: Token, verb_dependent_token_list: list[Token]
     ) -> tuple[str, list[Token]] | tuple[None, None]:
@@ -715,90 +912,31 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         Constructs the VSF string.
         """
 
-        # 入力値の validation
         self.validate_verb_and_verb_dependent_token_list_pair(verb, verb_dependent_token_list)
 
-        # vsf構築の条件を満たすか検証
         if not self.is_eligible_for_vsf_construction(verb_dependent_token_list):
             return (None, None)
 
-        vsf_label_list = []
-        vsf_tag_list = []
+        vsf_label_list: list[str] = []
+        vsf_tag_list: list[str] = []
         vsf_token_list: list[Token] = []
-        complement_verb_tag = ""
+
         for token in verb_dependent_token_list:
-            # vsf構築対象の動詞への処理
-            if token == verb:
-                vsf_label = self.classify_verb_or_copula(verb)
-                vsf_label_list.append(vsf_label)
-                vsf_tag_list.append("")
-                vsf_token_list.append(token)
+            # ECT 構文の非有限補語動詞に対し，nsubj を covert obj として挿入
+            # token != verb: verb 自身が xcomp/ccomp dep を持つ場合に誤挿入しないよう除外
+            if self.is_complement_verb(token) and token != verb:
+                covert_obj = self._find_covert_obj_from_complement_verb(token, verb_dependent_token_list)
+                if covert_obj is not None:
+                    vsf_label_list.append("obj")
+                    vsf_tag_list.append("")
+                    vsf_token_list.append(covert_obj)
+
+            result = self._process_single_token(token, verb)
+            if result is None:
                 continue
-
-            # 「vsf構築対象の動詞」の隣接トークンへの処理
-            if self.is_auxiliary_token(token):  # 助動詞を除外
-                continue
-            if self.is_dep_conj(token):  # 等位接続詞を除外
-                continue
-
-            if self.is_dep_obl(token):  # obl の処理
-                prep_tag = self.extract_preposition(token)
-
-                vsf_label_list.append("obl")
-                vsf_tag_list.append(prep_tag)
-                vsf_token_list.append(token)
-                continue
-
-            if self.is_adverbial(token):  # 副詞節を除外 (obl は例外)
-                continue
-
-            if self.is_dep_compound_prt(token):  # compound:prt の処理
-                vsf_label_list.append("compound:prt")
-                vsf_tag_list.append(token.text)
-                vsf_token_list.append(token)
-                continue
-
-            # 名詞の xcomp, ccomp の処理
-            # (e.g., "I consider him a teacher." の "teacher") → comp
-            # (e.g., "I think that he is a teacher." の "teacher") → comp[that]
-            # (e.g., "I want to be a teacher." の "teacher") → comp[to-inf]
-            # (e.g., "Let him be a teacher." の "teacher") → comp[bare-inf]
-            # (e.g., "I enjoy being a teacher." の "teacher") → comp[-ing])
-            # (e.g., "I found the car been a teacher." の "teacher") → comp[-ed])
-            if self.is_complement_noun(token):
-                complement_noun_tag = self.classify_nominal_adjectival_form(token)
-
-                vsf_label_list.append("ncomp")
-                vsf_tag_list.append(complement_noun_tag)
-                vsf_token_list.append(token)
-                continue
-
-            # 形容詞の xcomp, ccomp の処理
-            # (e.g., "I consider him smart." の "smart") → comp
-            # (e.g., "I think that he is smart." の "smart") → comp[that]
-            # (e.g., "I want to be smart." の "smart") → comp[to-inf]
-            # (e.g., "Let him be smart." の "smart") → comp[bare-inf]
-            # (e.g., "I enjoy being smart." の "smart") → comp[-ing])
-            # (e.g., "I found the car been expensive." の "expensive") → comp[-ed])
-            if self.is_complement_adjective(token):
-                complement_adjective_tag = self.classify_nominal_adjectival_form(token)
-
-                vsf_label_list.append("adjcomp")
-                vsf_tag_list.append(complement_adjective_tag)
-                vsf_token_list.append(token)
-                continue
-
-            # 動詞の xcomp, ccomp の処理
-            if self.is_complement_verb(token):
-                complement_verb_tag = self.classify_verb_form(token)
-                vsf_label_list.append("comp")
-                vsf_tag_list.append(complement_verb_tag)
-                vsf_token_list.append(token)
-                continue
-
-            # その他のトークンの処理
-            vsf_label_list.append(token.dep_)
-            vsf_tag_list.append("")
+            label, tag = result
+            vsf_label_list.append(label)
+            vsf_tag_list.append(tag)
             vsf_token_list.append(token)
 
         vsf_string = self.get_vsf_string(vsf_label_list, vsf_tag_list)

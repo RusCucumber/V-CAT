@@ -11,6 +11,7 @@ VSF Freq Counter（動詞下位範疇化フレーム頻度カウンター）は�
 - **バッチ処理**: `MultiFileVSFProcessor`によりフォルダ内の複数`.txt`ファイルを一括処理し、token_table・freq_tableを生成
 - **インタラクティブGUI**: marimoベースのノートブックアプリケーション（`src/notebook.py`）。コンコーダンスビュー（`build_concordance_html`）により選択した構文の用例をHTML形式で表示
 - **LLMデータ品質パイプライン**: Claude APIによる自動アノテーション（`is_correct`/`is_fixed`ラベル付与）とOllamaローカルモデルによるVSF抽出エラー訂正の評価を行うスクリプト群（`scripts/`）
+- **エラー訂正パイプライン**: ルールベース検出 → LLMエラー検出 → LLMエラー訂正の3段階でtoken_tableのVSF抽出エラーを自動訂正する（`VerbConstructionCorrector`、メインパッケージ内に統合）
 
 ## Target Use Cases
 

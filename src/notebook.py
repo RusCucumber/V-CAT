@@ -113,6 +113,8 @@ def _(mo):
     return
 
 
+# TODO: min frequency が 0 以外の場合、delta p の計算値が正しくない可能性があることを説明文に明記する
+# TODO: もしくは 0 以外が設定されたとき動的に、計算値が正しくない可能性があることを警告表示する
 @app.cell
 def _(mo):
     mo.md(r"""
@@ -169,6 +171,7 @@ def pipeline(mo, max_length_slider, min_frequency_input, normalization_unit_inpu
         BasicVerbConstructionTokenTableBuilder,
         BasicVSFFrequencyTableMaker,
         BasicVSFFrequencyTableSummarizer,
+        DeltaPCalculator,
         TxtFileDocumentLoader,
         VerbTypeTaggedVSFConstructor,
     )
@@ -200,6 +203,7 @@ def pipeline(mo, max_length_slider, min_frequency_input, normalization_unit_inpu
             token_table_builder=token_table_builder,
             freq_table_maker=freq_table_maker,
             freq_table_summarizer=freq_table_summarizer,
+            association_calculator=DeltaPCalculator(),
         )
 
     # min_frequency が 0 のとき None（フィルタなし）として扱う。

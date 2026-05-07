@@ -13,13 +13,20 @@
 
 ### Pipeline
 **Location**: `src/vsf_freq_counter/pipeline/`  
-**Purpose**: 処理ステージごとのモジュール（文書ロード・VSF構築・頻度集計・集約・トークンテーブル構築）  
-**Example**: `document_loader.py`、`vsf_constructor.py`、`vsf_frequency_table_maker.py`、`vsf_frequency_table_summarizer.py`、`verb_construction_token_table_builder.py`（動詞・構文・トークン対応テーブルを構築）
+**Purpose**: 処理ステージごとのモジュール（文書ロード・VSF構築・頻度集計・集約・トークンテーブル構築・エラー訂正）  
+**Example**: `document_loader.py`、`vsf_constructor.py`、`vsf_frequency_table_maker.py`、`vsf_frequency_table_summarizer.py`、`verb_construction_token_table_builder.py`（動詞・構文・トークン対応テーブルを構築）、`verb_construction_corrector.py`（エラー訂正パイプライン統合）
 
 ### VSF Constructor Modules
 **Location**: `src/vsf_freq_counter/pipeline/vsf_constructor_modules/`  
 **Purpose**: VSF構築パイプラインの内部コンポーネント（parser・verb_detector・vsf_string_constructor等）  
 **Example**: `EnUdL1CombinedTrfParser`（Parser抽象クラスの具体実装）
+
+### Verb Construction Correction Modules
+**Location**: `src/vsf_freq_counter/pipeline/verb_construction_correction_modules/`  
+**Purpose**: VSF抽出エラーを3段階で検出・訂正するサブパイプライン。`verb_construction_corrector.py`から利用される  
+**Pattern**: RuleBasedDetector（ホワイトリスト検証）→ LLMErrorDetector（Ollamaで`is_correct`判定）→ LLMErrorCorrector（Ollamaで`is_fixed`訂正）の順に実行  
+**Example**: `WhitelistRuleBasedDetector`、`OllamaLLMErrorDetector`（`OllamaDetectionConfig`）、`OllamaLLMErrorCorrector`（`OllamaCorrectionConfig`）  
+**Data flow**: `_build_indexed_columns()` で indexed_token/indexed_sentence_token を生成 → 各ステージ処理 → `_restore_columns()` で tokens/token_ids を復元
 
 ### Pipeline Orchestrator
 **Location**: `src/vsf_freq_counter/pipeline/multi_file_vsf_processor.py`  
@@ -44,7 +51,7 @@
 ### Prompts
 **Location**: `src/prompts/`  
 **Purpose**: LLMへのシステムプロンプトをMarkdownファイルとして管理  
-**Example**: `annotation_system_prompt.md`（VSF構文タグ自動アノテーション用）
+**Example**: `annotation_system_prompt.md`（Claude APIアノテーション用）、`error_detection_system_prompt.md`（Ollamaエラー検出用）、`error_correction_system_prompt.md`（Ollamaエラー訂正用）
 
 ### Data Quality Scripts
 **Location**: `scripts/`  
@@ -53,6 +60,7 @@
 **Sub-directories**:
 - `scripts/build_llm_dataset/` — データ収集から学習データ作成まで（01〜07）。Claude APIを使ってtoken_tableに`is_correct`/`is_fixed`ラベルを付与
 - `scripts/val_eval_dataset_for_llm_cleaning/` — OllamaローカルモデルをCSVバッチで評価し、accuracy/F1をタイムスタンプ付きで`data/processed/val_eval_results/`に保存
+- `scripts/evaluate_llm_modules/` — メインパッケージの`verb_construction_correction_modules`を対象にしたLLMモジュール評価スクリプト群（`.sh` + `.py`）
 
 ### Tests
 **Location**: `tests/`  
