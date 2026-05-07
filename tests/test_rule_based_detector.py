@@ -2,6 +2,7 @@ import pandas as pd
 import pytest
 
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import (
+    WhitelistOblRuleBasedDetector,
     WhitelistRuleBasedDetector,
     _split_syntax_elements,
 )
@@ -262,3 +263,96 @@ class TestWhitelistRuleBasedDetectorIntegration:
         result_detect = detector.detect(sample_df)
         result_call = detector(sample_df)
         pd.testing.assert_frame_equal(result_detect, result_call)
+
+
+@pytest.fixture
+def obl_detector() -> WhitelistOblRuleBasedDetector:
+    return WhitelistOblRuleBasedDetector()
+
+
+class TestWhitelistOblRuleBasedDetectorIsInvalid:
+    """WhitelistOblRuleBasedDetector._is_invalid() のユニットテスト"""
+
+    # obl なし — 有効ケース
+    @pytest.mark.parametrize(
+        "construction",
+        [
+            pytest.param("v", id="v_only"),
+            pytest.param("vcop", id="vcop_only"),
+            pytest.param("v-obj", id="v_obj"),
+            pytest.param("v-comp[bare-inf]", id="v_comp_bare_inf"),
+            pytest.param("v-compound:prt[up]", id="v_compound_prt_up"),
+        ],
+    )
+    def test_valid_no_obl(self, obl_detector: WhitelistOblRuleBasedDetector, construction: str) -> None:
+        assert obl_detector._is_invalid(construction) is False
+
+    # obl 含む — 無効ケース
+    @pytest.mark.parametrize(
+        "construction",
+        [
+            pytest.param("v-obl[to]", id="obl_to"),
+            pytest.param("v-obl[for]", id="obl_for"),
+            pytest.param("v-obj-obl[to]", id="v_obj_obl_to"),
+            pytest.param("v-obl[to]-comp[bare-inf]", id="obl_comp"),
+        ],
+    )
+    def test_invalid_has_obl(self, obl_detector: WhitelistOblRuleBasedDetector, construction: str) -> None:
+        assert obl_detector._is_invalid(construction) is True
+
+    # 親クラスの whitelist 違反も引き続き無効
+    @pytest.mark.parametrize(
+        "construction",
+        [
+            pytest.param("v-nsubj", id="unknown_nsubj"),
+            pytest.param("v-comp[about]", id="comp_invalid_tag"),
+        ],
+    )
+    def test_invalid_parent_whitelist(self, obl_detector: WhitelistOblRuleBasedDetector, construction: str) -> None:
+        assert obl_detector._is_invalid(construction) is True
+
+
+class TestWhitelistOblRuleBasedDetectorIntegration:
+    """WhitelistOblRuleBasedDetector.detect() インテグレーションテスト"""
+
+    SAMPLE_CONSTRUCTIONS = [
+        ("v-obj", False),             # 有効: obl なし
+        ("v-comp[bare-inf]", False),  # 有効: obl なし
+        ("v-compound:prt[up]", False),# 有効: compound:prt は obl を含まない
+        ("v-obl[to]", True),          # 無効: obl 含む
+        ("v-obj-obl[to]", True),      # 無効: obl 含む
+        ("v-nsubj", True),            # 無効: 親クラス whitelist 違反
+    ]
+
+    @pytest.fixture
+    def sample_df(self) -> pd.DataFrame:
+        constructions, _ = zip(*self.SAMPLE_CONSTRUCTIONS)
+        return pd.DataFrame({"construction": list(constructions)})
+
+    @pytest.fixture
+    def expected_flags(self) -> list[bool]:
+        _, flags = zip(*self.SAMPLE_CONSTRUCTIONS)
+        return list(flags)
+
+    def test_detect_adds_is_rule_error_column(self, sample_df: pd.DataFrame) -> None:
+        result = WhitelistOblRuleBasedDetector().detect(sample_df)
+        assert "_is_rule_error" in result.columns
+
+    def test_detect_is_rule_error_values(
+        self, sample_df: pd.DataFrame, expected_flags: list[bool]
+    ) -> None:
+        result = WhitelistOblRuleBasedDetector().detect(sample_df)
+        assert list(result["_is_rule_error"]) == expected_flags
+
+    def test_detect_preserves_row_count(self, sample_df: pd.DataFrame) -> None:
+        result = WhitelistOblRuleBasedDetector().detect(sample_df)
+        assert len(result) == len(sample_df)
+
+    def test_detect_does_not_modify_input(self, sample_df: pd.DataFrame) -> None:
+        original_columns = list(sample_df.columns)
+        WhitelistOblRuleBasedDetector().detect(sample_df)
+        assert list(sample_df.columns) == original_columns
+
+    def test_call_alias_equals_detect(self, sample_df: pd.DataFrame) -> None:
+        detector = WhitelistOblRuleBasedDetector()
+        pd.testing.assert_frame_equal(detector.detect(sample_df), detector(sample_df))
