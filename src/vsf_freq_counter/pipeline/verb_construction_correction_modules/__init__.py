@@ -1,3 +1,7 @@
+from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
+    PMIBasedOblRemover,
+    RuleBasedCorrector,
+)
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import (
     RuleBasedDetector,
     WhitelistRuleBasedDetector,
@@ -6,4 +10,6 @@ from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_d
 __all__ = [
     "RuleBasedDetector",
     "WhitelistRuleBasedDetector",
+    "RuleBasedCorrector",
+    "PMIBasedOblRemover",
 ]
