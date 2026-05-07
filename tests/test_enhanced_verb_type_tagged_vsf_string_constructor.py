@@ -167,7 +167,7 @@ def test_extract_preposition(nlp, vsf_string_constructor):
     prep_token.dep_ = "case"
     prep_token.head = head_token
 
-    assert vsf_string_constructor.extract_preposition(head_token) == "PREP"
+    assert vsf_string_constructor.extract_preposition(head_token) == "prep"
 
     # 前置詞が複数存在する場合
     doc = Doc(vocab=nlp.vocab, words=["PREP1", "PREP2", "TEST"], spaces=[True, True, False])
@@ -184,8 +184,8 @@ def test_extract_preposition(nlp, vsf_string_constructor):
 
     extracted_prep = vsf_string_constructor.extract_preposition(head_token)
 
-    assert extracted_prep == "PREP1"
-    assert extracted_prep != "PREP2"
+    assert extracted_prep == "prep1"
+    assert extracted_prep != "prep2"
 
     # 前置詞が存在しない場合
     doc = Doc(vocab=nlp.vocab, words=["NON_PREP", "TEST"], spaces=[True, False])
@@ -870,6 +870,15 @@ def test_extract_mark_preposition(nlp, vsf_string_constructor):
     """extract_mark_preposition: mark(IN) 子から前置詞テキストを抽出"""
     # mark(IN) 子あり → 前置詞テキストを返す
     doc = Doc(vocab=nlp.vocab, words=["for", "ADVCL"], spaces=[True, False])
+    mark_token = doc[0]
+    advcl_token = doc[1]
+    mark_token.dep_ = "mark"
+    mark_token.tag_ = "IN"
+    mark_token.head = advcl_token
+    assert vsf_string_constructor.extract_mark_preposition(advcl_token) == "for"
+
+    # mark(IN) が大文字/混在文字の場合も小文字化して返す
+    doc = Doc(vocab=nlp.vocab, words=["FoR", "ADVCL"], spaces=[True, False])
     mark_token = doc[0]
     advcl_token = doc[1]
     mark_token.dep_ = "mark"
