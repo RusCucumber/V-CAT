@@ -122,6 +122,11 @@ def _normalize_prep(token: str) -> str:
     return token
 
 
+# TODO: 処理を以下のように変更
+# 1. 動詞と同じ span に前置詞がある場合 (i.e., word 属性の値に [v] が含まれ、そこに obl が指す前置詞も含まれるとき; e.g., "[v] accuse of raping") → その前置詞は core として残す
+# 2. verb-construction で obl が指す名詞・形容詞・動詞が entity group ARG0-4 に属する場合 → その前置詞は core として残す (例: 入力文が I accused him of the crime. のとき、accuse の verb-construction は "v-obj-obl[of]" となり、indexed_token は {1: "accuse", 2: "him", 4: "crime"} である。このとき、of 自体は ARG0-4 のタグが付かないが、of の目的語である crime は ARG0-4 のタグが付くため、of は core として残す。現在の実装では of に ARG0-4 のタグが付与されるかどうかで判定しているため、of 自体にタグが付与されないと obl として削除されてしまう)
+# NOTE: 2 のケースは、理想的には BERT SRL のインデックスと、verb-construction のインデックスをアライメントし、文字列一致ではなくインデックスベースで判定するのが望ましい。→ BERT SRL は句読点を直前のトークンに結合する傾向があるが、verb-construction のインデックスは句読点を分割している (i.e., COCA の text のまま); ただし、句読点以外にもトークンに結合される語がある可能性があるため、単純に句読点だけを考慮するのは不十分な可能性。
+# 知りたい情報は、indexed_sentence_token ベースで、どの span が ARG0-4 に属するか。これを抽出する補助関数を実装し、上記の 1, 2 に基づいた _is_prep_core_srl の修正を行う
 def _is_prep_core_srl(entities: list[dict], prep: str) -> bool:
     """SRL entities 中で prep の最初の語が ARG0-4 に属するかを返す。"""
     for entity in entities:
@@ -314,6 +319,8 @@ class BertSrlOblRemover(LLMErrorCorrector):
         verb_token = indexed_sentence_token.get(verb_idx)
         if verb_token is None:
             return None
+
+        # NOTE: sentence から verb_token を探すのではなく、indexed_sentence_token に [V] を挿入してから sentence を再構築する方法を取る → 複数の同一動詞トークンがあっても正確にマークできる
         return _insert_v_marker(sentence, verb_token)
 
     def _run_srl_batch(self, marked_sentences: list[str | None]) -> list[list[dict] | None]:
