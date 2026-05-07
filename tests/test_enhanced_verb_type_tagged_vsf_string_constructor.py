@@ -877,6 +877,15 @@ def test_extract_mark_preposition(nlp, vsf_string_constructor):
     mark_token.head = advcl_token
     assert vsf_string_constructor.extract_mark_preposition(advcl_token) == "for"
 
+    # mark(IN) が大文字/混在文字の場合も小文字化して返す
+    doc = Doc(vocab=nlp.vocab, words=["FoR", "ADVCL"], spaces=[True, False])
+    mark_token = doc[0]
+    advcl_token = doc[1]
+    mark_token.dep_ = "mark"
+    mark_token.tag_ = "IN"
+    mark_token.head = advcl_token
+    assert vsf_string_constructor.extract_mark_preposition(advcl_token) == "for"
+
     # mark(WRB) 子のみ → 空文字を返す
     mark_token.tag_ = "WRB"
     assert vsf_string_constructor.extract_mark_preposition(advcl_token) == ""
