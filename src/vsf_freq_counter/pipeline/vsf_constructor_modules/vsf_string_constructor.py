@@ -758,7 +758,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         """
         - input: token (Token) ... token to check
         - output: str
-        Returns the preposition that has a case dependency relation with the given token.
+        Returns the lowercased preposition that has a case dependency relation with the given token.
         If there are multiple prepositions, returns the most left one.
         If there is no such preposition, returns an empty string.
         """
