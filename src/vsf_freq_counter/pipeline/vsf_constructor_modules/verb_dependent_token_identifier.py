@@ -118,7 +118,11 @@ class RightwardVerbDependentTokenIdentifier(VerbDependentTokenIdentifier):
             and verb.conjuncts
             and (conjunct_verb := self._find_first_conjunct_verb_with_rights(verb)) is not None
         ):
-            adjacent_right_token_list = self.identify_eligible_adjacent_tokens(conjunct_verb.rights)
+            adjacent_right_token_list = []
+            for t in self.identify_eligible_adjacent_tokens(conjunct_verb.rights):
+                if t.dep_ in _COORDINATION_DEP:
+                    continue
+                adjacent_right_token_list.append(t)
 
         return [verb] + adjacent_right_token_list
 

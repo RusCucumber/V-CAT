@@ -297,6 +297,9 @@ class BatchProcessingMultiFileVSFProcessor(MultiFileVSFProcessor):
                 vsf_string = [item[0] for item in vsf_result_list]
                 vsf_tokens = [item[1] for item in vsf_result_list]
 
+                if len(vsf_string) == 1 and len(vsf_tokens) == 1 and vsf_string[0] is None and vsf_tokens[0] is None:
+                    continue
+
                 token_df = self._token_table_builder.build_verb_construction_token_table(
                     verb_list, vsf_string, vsf_tokens
                 )
