@@ -10,6 +10,7 @@ from vsf_freq_counter.common.eval import int_safe_literal_list_eval, str_safe_li
 from vsf_freq_counter.common.value_checker import validate_all_lengths_same
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import LLMErrorCorrector
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_detector import LLMErrorDetector
+from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import RuleBasedCorrector
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import RuleBasedDetector
 
 _REQUIRED_COLUMNS = frozenset(
@@ -65,6 +66,10 @@ class VerbConstructionCorrector(metaclass=ABCMeta):
 
     @property
     @abstractmethod
+    def rule_based_corrector(self) -> RuleBasedCorrector: ...
+
+    @property
+    @abstractmethod
     def llm_error_detector(self) -> LLMErrorDetector: ...
 
     @property
@@ -85,20 +90,26 @@ class VerbConstructionCorrector(metaclass=ABCMeta):
         return self.correct(input_path, output_path)
 
 
-class OllamaVerbConstructionCorrector(VerbConstructionCorrector):
+class BasicVerbConstructionCorrector(VerbConstructionCorrector):
     def __init__(
         self,
         rule_based_detector: RuleBasedDetector,
+        rule_based_corrector: RuleBasedCorrector,
         llm_error_detector: LLMErrorDetector,
         llm_error_corrector: LLMErrorCorrector,
     ) -> None:
         self._rule_based_detector = rule_based_detector
+        self._rule_based_corrector = rule_based_corrector
         self._llm_error_detector = llm_error_detector
         self._llm_error_corrector = llm_error_corrector
 
     @property
     def rule_based_detector(self) -> RuleBasedDetector:
         return self._rule_based_detector
+
+    @property
+    def rule_based_corrector(self) -> RuleBasedCorrector:
+        return self._rule_based_corrector
 
     @property
     def llm_error_detector(self) -> LLMErrorDetector:
@@ -119,11 +130,19 @@ class OllamaVerbConstructionCorrector(VerbConstructionCorrector):
 
         df = self._rule_based_detector.detect(df)
         n_rule_errors = int(df["_is_rule_error"].sum())
-        print(f"[1/3] Rule-based detection: {n_rule_errors} errors detected out of {len(df)} rows")
+        print(f"[1/4] Rule-based detection: {n_rule_errors} errors detected out of {len(df)} rows")
 
         df = self._llm_error_detector.detect(df)
+        n_llm_errors = len(df) - int(df["is_correct"].sum())
+        print(f"[2/4] LLM-based detection: {n_llm_errors} errors detected out of {len(df)} rows")
 
         df = self._llm_error_corrector.correct(df)
+        n_llm_fixed = int(df["is_fixed"].sum())
+        print(f"[3/4] LLM-based correction: {n_llm_fixed} errors fixed out of {n_llm_errors} detected errors")
+
+        df = self._rule_based_corrector.correct(df)
+        n_rule_fixed = int(df["is_fixed"].sum()) - n_llm_fixed
+        print(f"[4/4] Rule-based correction: {n_rule_fixed} errors fixed out of {n_rule_errors} detected errors")
 
         df = _restore_columns(df)
         df = df[_OUTPUT_COLUMNS]
@@ -148,12 +167,16 @@ def main() -> None:
         OllamaDetectionConfig,
         OllamaLLMErrorDetector,
     )
+    from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
+        OvertaggedElementRemover,
+    )
     from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import (
         WhitelistRuleBasedDetector,
     )
 
-    corrector = OllamaVerbConstructionCorrector(
+    corrector = BasicVerbConstructionCorrector(
         rule_based_detector=WhitelistRuleBasedDetector(),
+        rule_based_corrector=OvertaggedElementRemover(),
         llm_error_detector=OllamaLLMErrorDetector(OllamaDetectionConfig()),
         llm_error_corrector=OllamaLLMErrorCorrector(OllamaCorrectionConfig()),
     )

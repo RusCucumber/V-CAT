@@ -1,4 +1,4 @@
-"""VerbConstructionCorrector の _build_indexed_columns / _restore_columns / OllamaVerbConstructionCorrector ユニットテスト"""
+"""VerbConstructionCorrector の _build_indexed_columns / _restore_columns / BasicVerbConstructionCorrector ユニットテスト"""
 
 from __future__ import annotations
 
@@ -18,12 +18,16 @@ from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_de
     OllamaDetectionConfig,
     OllamaLLMErrorDetector,
 )
+from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
+    OvertaggedElementRemover,
+    RuleBasedCorrector,
+)
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import (
     RuleBasedDetector,
     WhitelistRuleBasedDetector,
 )
 from vsf_freq_counter.pipeline.verb_construction_corrector import (
-    OllamaVerbConstructionCorrector,
+    BasicVerbConstructionCorrector,
     _build_indexed_columns,
     _restore_columns,
 )
@@ -76,6 +80,30 @@ class _MockRuleBasedDetector(RuleBasedDetector):
         return df
 
 
+class _MockRuleBasedCorrector(RuleBasedCorrector):
+    def correct(self, freq_table: pd.DataFrame) -> pd.DataFrame:
+        return freq_table.copy()
+
+
+class _ErrorMarkingLLMErrorDetector(LLMErrorDetector):
+    """全行を is_correct=0 にするモック LLM 検出器。"""
+
+    def detect(self, df: pd.DataFrame) -> pd.DataFrame:
+        df = df.copy()
+        df["is_correct"] = 0
+        return df
+
+
+class _FixingRuleBasedCorrector(RuleBasedCorrector):
+    """is_correct==0 の行をすべて is_fixed=1 にするモック。"""
+
+    def correct(self, freq_table: pd.DataFrame) -> pd.DataFrame:
+        df = freq_table.copy()
+        df["is_fixed"] = 0
+        df.loc[df["is_correct"] == 0, "is_fixed"] = 1
+        return df
+
+
 class _MockLLMErrorDetector(LLMErrorDetector):
     def detect(self, df: pd.DataFrame) -> pd.DataFrame:
         df = df.copy()
@@ -90,9 +118,10 @@ class _MockLLMErrorCorrector(LLMErrorCorrector):
         return df
 
 
-def _make_corrector() -> OllamaVerbConstructionCorrector:
-    return OllamaVerbConstructionCorrector(
+def _make_corrector() -> BasicVerbConstructionCorrector:
+    return BasicVerbConstructionCorrector(
         rule_based_detector=_MockRuleBasedDetector(),
+        rule_based_corrector=_MockRuleBasedCorrector(),
         llm_error_detector=_MockLLMErrorDetector(),
         llm_error_corrector=_MockLLMErrorCorrector(),
     )
@@ -295,11 +324,11 @@ class TestRoundTrip:
 
 
 # --------------------------------------------------------------------------- #
-# OllamaVerbConstructionCorrector のテスト（タスク 4.2）
+# BasicVerbConstructionCorrector のテスト（タスク 4.2）
 # --------------------------------------------------------------------------- #
 
 
-class TestOllamaVerbConstructionCorrectorValidation:
+class TestBasicVerbConstructionCorrectorValidation:
     """入力バリデーションのテスト"""
 
     def test_raises_value_error_on_missing_column(self, tmp_path) -> None:
@@ -322,7 +351,7 @@ class TestOllamaVerbConstructionCorrectorValidation:
         assert isinstance(result, pd.DataFrame)
 
 
-class TestOllamaVerbConstructionCorrectorOutput:
+class TestBasicVerbConstructionCorrectorOutput:
     """出力形式のテスト"""
 
     def test_output_has_10_columns(self, tmp_path) -> None:
@@ -391,22 +420,34 @@ class TestOllamaVerbConstructionCorrectorOutput:
         assert set(result["is_fixed"].unique()).issubset({0, 1})
 
 
-class TestOllamaVerbConstructionCorrectorProperties:
+class TestBasicVerbConstructionCorrectorProperties:
     """@property アクセサのテスト"""
 
     def test_rule_based_detector_property(self) -> None:
         rbd = _MockRuleBasedDetector()
-        corrector = OllamaVerbConstructionCorrector(
+        corrector = BasicVerbConstructionCorrector(
             rule_based_detector=rbd,
+            rule_based_corrector=_MockRuleBasedCorrector(),
             llm_error_detector=_MockLLMErrorDetector(),
             llm_error_corrector=_MockLLMErrorCorrector(),
         )
         assert corrector.rule_based_detector is rbd
 
+    def test_rule_based_corrector_property(self) -> None:
+        rbc = _MockRuleBasedCorrector()
+        corrector = BasicVerbConstructionCorrector(
+            rule_based_detector=_MockRuleBasedDetector(),
+            rule_based_corrector=rbc,
+            llm_error_detector=_MockLLMErrorDetector(),
+            llm_error_corrector=_MockLLMErrorCorrector(),
+        )
+        assert corrector.rule_based_corrector is rbc
+
     def test_llm_error_detector_property(self) -> None:
         led = _MockLLMErrorDetector()
-        corrector = OllamaVerbConstructionCorrector(
+        corrector = BasicVerbConstructionCorrector(
             rule_based_detector=_MockRuleBasedDetector(),
+            rule_based_corrector=_MockRuleBasedCorrector(),
             llm_error_detector=led,
             llm_error_corrector=_MockLLMErrorCorrector(),
         )
@@ -414,12 +455,97 @@ class TestOllamaVerbConstructionCorrectorProperties:
 
     def test_llm_error_corrector_property(self) -> None:
         lec = _MockLLMErrorCorrector()
-        corrector = OllamaVerbConstructionCorrector(
+        corrector = BasicVerbConstructionCorrector(
             rule_based_detector=_MockRuleBasedDetector(),
+            rule_based_corrector=_MockRuleBasedCorrector(),
             llm_error_detector=_MockLLMErrorDetector(),
             llm_error_corrector=lec,
         )
         assert corrector.llm_error_corrector is lec
+
+
+# --------------------------------------------------------------------------- #
+# rule_based_corrector のパイプライン統合テスト
+# --------------------------------------------------------------------------- #
+
+
+class TestBasicVerbConstructionCorrectorRuleBasedCorrection:
+    """rule_based_corrector が correct() パイプラインに組み込まれていることを検証する"""
+
+    def test_rule_based_corrector_invoked(self, tmp_path) -> None:
+        """rule_based_corrector.correct() がパイプライン内で正確に 1 回呼び出される"""
+        call_count: list[int] = [0]
+
+        class _SpyRuleBasedCorrector(RuleBasedCorrector):
+            def correct(self, df: pd.DataFrame) -> pd.DataFrame:
+                call_count[0] += 1
+                return df.copy()
+
+        corrector = BasicVerbConstructionCorrector(
+            rule_based_detector=_MockRuleBasedDetector(),
+            rule_based_corrector=_SpyRuleBasedCorrector(),
+            llm_error_detector=_MockLLMErrorDetector(),
+            llm_error_corrector=_MockLLMErrorCorrector(),
+        )
+        corrector.correct(_write_input_csv(tmp_path), tmp_path / "out.csv")
+        assert call_count[0] == 1
+
+    def test_rule_based_corrector_receives_is_correct_and_is_fixed(self, tmp_path) -> None:
+        """rule_based_corrector に渡される df に is_correct, is_fixed 列が存在する"""
+        received: list[pd.DataFrame] = []
+
+        class _CapturingRuleBasedCorrector(RuleBasedCorrector):
+            def correct(self, df: pd.DataFrame) -> pd.DataFrame:
+                received.append(df.copy())
+                return df.copy()
+
+        corrector = BasicVerbConstructionCorrector(
+            rule_based_detector=_MockRuleBasedDetector(),
+            rule_based_corrector=_CapturingRuleBasedCorrector(),
+            llm_error_detector=_MockLLMErrorDetector(),
+            llm_error_corrector=_MockLLMErrorCorrector(),
+        )
+        corrector.correct(_write_input_csv(tmp_path), tmp_path / "out.csv")
+        assert len(received) == 1
+        assert "is_correct" in received[0].columns
+        assert "is_fixed" in received[0].columns
+
+    def test_is_fixed_from_rule_based_corrector_in_output(self, tmp_path) -> None:
+        """rule_based_corrector が設定した is_fixed=1 が出力に反映される"""
+        rows = [_sample_row(verb=v) for v in ["run", "talk"]]
+        path = _write_input_csv(tmp_path, rows)
+        corrector = BasicVerbConstructionCorrector(
+            rule_based_detector=_MockRuleBasedDetector(),
+            rule_based_corrector=_FixingRuleBasedCorrector(),
+            llm_error_detector=_ErrorMarkingLLMErrorDetector(),
+            llm_error_corrector=_MockLLMErrorCorrector(),
+        )
+        result = corrector.correct(path, tmp_path / "out.csv")
+        assert list(result["is_fixed"]) == [1, 1]
+
+    def test_rule_based_corrector_no_fix_when_all_correct(self, tmp_path) -> None:
+        """全行 is_correct=1 のとき _FixingRuleBasedCorrector は is_fixed=0 のまま"""
+        path = _write_input_csv(tmp_path)
+        corrector = BasicVerbConstructionCorrector(
+            rule_based_detector=_MockRuleBasedDetector(),
+            rule_based_corrector=_FixingRuleBasedCorrector(),
+            llm_error_detector=_MockLLMErrorDetector(),  # all correct=1
+            llm_error_corrector=_MockLLMErrorCorrector(),
+        )
+        result = corrector.correct(path, tmp_path / "out.csv")
+        assert list(result["is_fixed"]) == [0]
+
+    def test_rule_based_corrector_output_passes_through_output_columns(self, tmp_path) -> None:
+        """rule_based_corrector の後も出力列は _OUTPUT_COLUMNS に絞られる"""
+        path = _write_input_csv(tmp_path)
+        corrector = BasicVerbConstructionCorrector(
+            rule_based_detector=_MockRuleBasedDetector(),
+            rule_based_corrector=_FixingRuleBasedCorrector(),
+            llm_error_detector=_ErrorMarkingLLMErrorDetector(),
+            llm_error_corrector=_MockLLMErrorCorrector(),
+        )
+        result = corrector.correct(path, tmp_path / "out.csv")
+        assert list(result.columns) == _OUTPUT_COLS
 
 
 # --------------------------------------------------------------------------- #
@@ -430,7 +556,7 @@ class TestOllamaVerbConstructionCorrectorProperties:
 _E2E_ROWS = [
     {
         "verb": "see",
-        "construction": "v-obj",          # valid, LLM: is_correct=1
+        "construction": "v-obj",  # valid, LLM: is_correct=1
         "tokens": "['see', 'him']",
         "token_ids": "[1, 2]",
         "sentence": "I see him.",
@@ -440,7 +566,7 @@ _E2E_ROWS = [
     },
     {
         "verb": "bad",
-        "construction": "v-nsubj",         # rule error → is_correct=0 auto
+        "construction": "v-nsubj",  # rule error → is_correct=0 auto
         "tokens": "['bad']",
         "token_ids": "[1]",
         "sentence": "I bad.",
@@ -465,9 +591,7 @@ _E2E_DETECTION_CONTENT = '{"results": [1, 0]}'
 
 # 訂正バッチ: is_correct=0 の row1, row2 が batch row_id 0,1 で渡される
 _E2E_CORRECTION_CONTENT = (
-    "row_id,construction,indexed_token\n"
-    "0,v-obj,\"{1: 'bad'}\"\n"
-    "1,v-comp[-ing],\"{15: 'keep', 17: 'waiting'}\""
+    "row_id,construction,indexed_token\n0,v-obj,\"{1: 'bad'}\"\n1,v-comp[-ing],\"{15: 'keep', 17: 'waiting'}\""
 )
 
 
@@ -504,9 +628,10 @@ def e2e_input_csv(tmp_path: Path) -> Path:
     return path
 
 
-def _make_e2e_corrector(detection_prompt: Path, correction_prompt: Path) -> OllamaVerbConstructionCorrector:
-    return OllamaVerbConstructionCorrector(
+def _make_e2e_corrector(detection_prompt: Path, correction_prompt: Path) -> BasicVerbConstructionCorrector:
+    return BasicVerbConstructionCorrector(
         rule_based_detector=WhitelistRuleBasedDetector(),
+        rule_based_corrector=OvertaggedElementRemover(),
         llm_error_detector=OllamaLLMErrorDetector(
             OllamaDetectionConfig(max_retries=0, batch_size=5, system_prompt_path=detection_prompt)
         ),
@@ -557,9 +682,11 @@ class TestE2EFullPipeline:
     def test_is_fixed_values(
         self, e2e_input_csv: Path, tmp_path: Path, e2e_detection_prompt: Path, e2e_correction_prompt: Path
     ) -> None:
-        # row0: skipped (is_correct=1)=0, row1: corrected=1, row2: corrected=1
+        # OvertaggedElementRemover は is_fixed をリセットしてから自身の修正分だけ 1 にする。
+        # LLM 修正後の construction (v-obj, v-comp[-ing]) はどちらも verb arg が 1 つのみで
+        # overtag 削減の対象外なので、全行 is_fixed=0 となる。
         result = self._run(e2e_input_csv, tmp_path, e2e_detection_prompt, e2e_correction_prompt)
-        assert list(result["is_fixed"]) == [0, 1, 1]
+        assert list(result["is_fixed"]) == [0, 0, 0]
 
     def test_internal_columns_not_in_output(
         self, e2e_input_csv: Path, tmp_path: Path, e2e_detection_prompt: Path, e2e_correction_prompt: Path
@@ -583,7 +710,7 @@ class TestE2EFullPipeline:
         self, e2e_input_csv: Path, tmp_path: Path, e2e_detection_prompt: Path, e2e_correction_prompt: Path
     ) -> None:
         result = self._run(e2e_input_csv, tmp_path, e2e_detection_prompt, e2e_correction_prompt)
-        assert result.iloc[1]["construction"] == "v-obj"        # row1 corrected
+        assert result.iloc[1]["construction"] == "v-obj"  # row1 corrected
         assert result.iloc[2]["construction"] == "v-comp[-ing]"  # row2 corrected
 
     def test_tokens_restored_from_indexed_token(
