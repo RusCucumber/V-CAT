@@ -279,7 +279,12 @@ class BertSrlConfig:
     batch_size: int = 8
 
 
-class BertSrlOblRemover(LLMErrorCorrector):
+class BertSrlCorrector(LLMErrorCorrector):
+    """
+    Remove redundant verb arguments (e.g., adjuncts and duplicated core arguments)
+    from constructions using a BERT-based SRL model.
+    """
+
     def __init__(self, config: BertSrlConfig) -> None:
         self._config = config
         self._pipe = _build_pipeline(config.model, config.device)
