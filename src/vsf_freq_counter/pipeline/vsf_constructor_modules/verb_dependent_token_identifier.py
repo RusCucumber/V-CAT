@@ -98,6 +98,7 @@ class RightwardVerbDependentTokenIdentifier(VerbDependentTokenIdentifier):
             if conjunct.tag_ not in _VERB_XPOS:
                 continue
 
+            # If no non-punctuation, non-coordination right is found, continue to the next conjunct.
             for right in conjunct.rights:
                 if self.is_punctuation(right):
                     continue

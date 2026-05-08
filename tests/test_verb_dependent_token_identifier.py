@@ -240,7 +240,7 @@ def chained_coord_doc(nlp):
     xpos  = ["VBP", "CC", "VBP", "CC", "VBP", "PRP"]
     dep   = ["ROOT", "cc", "conj", "cc", "conj", "obj"]
     lemma = ["amaze", "and", "scare", "and", "terrify", "they"]
-    head  = [0, 0, 0, 2, 2, 4]
+    head  = [0, 0, 0, 2, 2, 4]  # head[0]=0 is self-reference for ROOT
     for idx, token in enumerate(doc):
         token.tag_   = xpos[idx]
         token.dep_   = dep[idx]
