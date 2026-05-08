@@ -97,8 +97,8 @@ class _ErrorMarkingLLMErrorDetector(LLMErrorDetector):
 class _FixingRuleBasedCorrector(RuleBasedCorrector):
     """is_correct==0 の行をすべて is_fixed=1 にするモック。"""
 
-    def correct(self, df: pd.DataFrame) -> pd.DataFrame:
-        df = df.copy()
+    def correct(self, freq_table: pd.DataFrame) -> pd.DataFrame:
+        df = freq_table.copy()
         df["is_fixed"] = 0
         df.loc[df["is_correct"] == 0, "is_fixed"] = 1
         return df
