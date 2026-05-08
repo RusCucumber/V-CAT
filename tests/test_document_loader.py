@@ -2,7 +2,11 @@ from pathlib import Path
 
 import pytest
 
-from vsf_freq_counter.pipeline.document_loader import InvalidExtensionError, TxtFileDocumentLoader
+from vsf_freq_counter.pipeline.document_loader import (
+    COCATxtFileDocumentLoader,
+    InvalidExtensionError,
+    TxtFileDocumentLoader,
+)
 
 
 @pytest.fixture
@@ -174,3 +178,56 @@ def test_load_document(document_loader):
     with pytest.raises(InvalidExtensionError) as excinfo:
         document_loader.load_document(doc_str_raw_6)
         assert "is invalid extension. Use .txt file." in str(excinfo.value)
+
+
+def test_load_document_without_concat(tmp_path):
+    doc_content = (
+        "He helps me solve this problem.\n"
+        "He helps me solve this problem!\n"
+        "He helps me solve this problem?\n"
+        "\n"
+        "I enjoy    reading books.\n"
+        "You stopped to drink coffee\n"
+        "I had to study math.\n"
+        " I live in Tokyo."
+    )
+
+    doc_file = tmp_path / "sample.txt"
+    doc_file.write_text(doc_content)
+
+    loader = TxtFileDocumentLoader(concat_sentences=False)
+    result = loader.load_document(doc_file)
+
+    expected = [
+        "He helps me solve this problem.",
+        "He helps me solve this problem!",
+        "He helps me solve this problem?",
+        "I enjoy reading books.",
+        "You stopped to drink coffee.",
+        "I had to study math.",
+        "I live in Tokyo.",
+    ]
+
+    assert result == expected
+
+
+def test_coca_load_document_without_concat(tmp_path):
+    doc_content = """@@text_id_001 <p> He helps me solve this problem.
+@@text_id_002 <h> I enjoy    reading books.
+@@text_id_003 <p> @ @ @ @ @ @ @ @ @ @ stopped to drink coffee
+@@text_id_004 <p> I had to study math"""
+
+    doc_file = tmp_path / "coca_sample.txt"
+    doc_file.write_text(doc_content)
+
+    loader = COCATxtFileDocumentLoader(concat_sentences=False)
+    result = loader.load_document(doc_file)
+
+    expected = [
+        "He helps me solve this problem.",
+        "I enjoy reading books.",
+        "X stopped to drink coffee.",
+        "I had to study math.",
+    ]
+
+    assert result == expected
