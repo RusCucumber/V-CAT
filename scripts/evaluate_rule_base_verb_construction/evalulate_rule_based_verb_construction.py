@@ -53,11 +53,53 @@ def _(GT_PATH, INPUT_PATH, gt_df, input_df, mo):
 
 
 @app.cell
-def _(gt_df, input_df, pd):
+def _(gt_df, input_df, pd, mo):
     eval_df = input_df.copy()
     eval_df["gt_construction"] = gt_df.set_index("_row_idx")["construction"].values
     eval_df["is_match"] = eval_df["construction"] == eval_df["gt_construction"]
-    return (eval_df,)
+
+    def _categorize(row):
+        pred = "" if pd.isna(row.get("construction")) else str(row.get("construction"))
+        gt = "" if pd.isna(row.get("gt_construction")) else str(row.get("gt_construction"))
+
+        if pred == gt:
+            return "exact_match"
+
+        pred_parts = [p for p in pred.split("-") if p]
+        gt_parts = [g for g in gt.split("-") if g]
+
+        pred_set = set(pred_parts)
+        gt_set = set(gt_parts)
+
+        if pred_set.issuperset(gt_set) and pred_set != gt_set:
+            return "pred_extra"
+        if pred_set.issubset(gt_set) and pred_set != gt_set:
+            return "pred_missing"
+        return "other"
+
+    eval_df = eval_df.copy()
+    eval_df["comparison_category"] = eval_df.apply(_categorize, axis=1)
+
+    order = ["exact_match", "pred_extra", "pred_missing", "other"]
+    counts = eval_df["comparison_category"].value_counts().reindex(order, fill_value=0)
+
+    table_df = pd.DataFrame(
+        {
+            "category_key": order,
+            "日本語": [
+                "完全一致",
+                "予測に余計な要素が含まれる",
+                "予測に要素が少ない",
+                "それ以外",
+            ],
+            "count": [int(counts[k]) for k in order],
+        }
+    )
+
+    mo.md("## construction 比較カテゴリ集計")
+    mo.ui.dataframe(table_df)
+
+    return eval_df, table_df
 
 
 @app.cell
