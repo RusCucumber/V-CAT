@@ -101,17 +101,6 @@ class OllamaCorrectionConfig:
     system_prompt_path: Path = field(default_factory=lambda: Path("src/prompts/error_correction_system_prompt.md"))
 
 
-def _insert_v_marker(sentence: str, verb_token: str) -> str | None:
-    """文中の verb_token の直前に [V] を挿入して返す。見つからなければ None。"""
-    pattern = re.compile(r"\b" + re.escape(verb_token) + r"\b", re.IGNORECASE)
-    m = pattern.search(sentence)
-    if m is None:
-        return None
-    before = sentence[: m.start()].rstrip()
-    after = sentence[m.start() :]
-    sep = " " if before else ""
-    return f"{before}{sep}[V] {after}".strip()
-
 
 def _normalize_prep(token: str) -> str:
     """前置詞トークンを正規化する（小文字化、サフィックス除去）。"""
@@ -292,7 +281,7 @@ class BertSrlOblRemover(LLMErrorCorrector):
         orig_indices = list(error_df.index)
 
         marked_sentences: list[str | None] = [
-            self._mark_verb(row["sentence"], row["indexed_token"], row["indexed_sentence_token"])
+            self._mark_verb(row["indexed_token"], row["indexed_sentence_token"])
             for _, row in error_df.iterrows()
         ]
 
@@ -311,17 +300,17 @@ class BertSrlOblRemover(LLMErrorCorrector):
 
     def _mark_verb(
         self,
-        sentence: str,
         indexed_token: dict[int, str],
         indexed_sentence_token: dict[int, str],
     ) -> str | None:
         verb_idx = min(indexed_token.keys())
-        verb_token = indexed_sentence_token.get(verb_idx)
-        if verb_token is None:
+        if verb_idx not in indexed_sentence_token:
             return None
 
-        # NOTE: sentence から verb_token を探すのではなく、indexed_sentence_token に [V] を挿入してから sentence を再構築する方法を取る → 複数の同一動詞トークンがあっても正確にマークできる
-        return _insert_v_marker(sentence, verb_token)
+        parts = []
+        for idx, token in sorted(indexed_sentence_token.items()):
+            parts.append(f"[V] {token}" if idx == verb_idx else token)
+        return " ".join(parts)
 
     def _run_srl_batch(self, marked_sentences: list[str | None]) -> list[list[dict] | None]:
         results: list[list[dict] | None] = [None] * len(marked_sentences)

@@ -15,7 +15,6 @@ from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_co
     OllamaCorrectionConfig,
     OllamaLLMErrorCorrector,
     _convert_indexed_token_str,
-    _insert_v_marker,
     _is_prep_core_srl,
     _normalize_prep,
     _parse_correction_csv,
@@ -174,9 +173,7 @@ class TestConvertIndexedTokenStr:
 # --------------------------------------------------------------------------- #
 
 _NORMAL_CORRECTION_CSV = (
-    "row_id,construction,indexed_token\n"
-    "0,v-obj,\"{1: 'see', 2: 'him'}\"\n"
-    "1,v-obj,\"{3: 'break'}\""
+    "row_id,construction,indexed_token\n0,v-obj,\"{1: 'see', 2: 'him'}\"\n1,v-obj,\"{3: 'break'}\""
 )
 
 
@@ -344,9 +341,7 @@ class TestOllamaLLMErrorCorrectorRetryAndFallback:
             result = corrector.correct(sample_df)
         assert list(result["is_fixed"]) == [1, 0, 1]
 
-    def test_fallback_on_max_retries_exceeded(
-        self, config: OllamaCorrectionConfig, sample_df: pd.DataFrame
-    ) -> None:
+    def test_fallback_on_max_retries_exceeded(self, config: OllamaCorrectionConfig, sample_df: pd.DataFrame) -> None:
         # config.max_retries=1 → 試行合計 2 回すべて失敗
         bad_resp = MagicMock()
         bad_resp.json.return_value = {"message": {"content": "invalid csv"}}
@@ -373,14 +368,9 @@ class TestOllamaLLMErrorCorrectorRetryAndFallback:
             }
         )
         resp1 = _make_correction_response(
-            "row_id,construction,indexed_token\n"
-            "0,v-obj,\"{0: 'w0'}\"\n"
-            "1,v-obj,\"{1: 'w1'}\""
+            "row_id,construction,indexed_token\n0,v-obj,\"{0: 'w0'}\"\n1,v-obj,\"{1: 'w1'}\""
         )
-        resp2 = _make_correction_response(
-            "row_id,construction,indexed_token\n"
-            "0,v-obj,\"{2: 'w2'}\""
-        )
+        resp2 = _make_correction_response("row_id,construction,indexed_token\n0,v-obj,\"{2: 'w2'}\"")
         with patch("httpx.post", side_effect=[resp1, resp2]) as mock_post:
             corrector = OllamaLLMErrorCorrector(cfg)
             result = corrector.correct(df)
@@ -391,9 +381,7 @@ class TestOllamaLLMErrorCorrectorRetryAndFallback:
 class TestOllamaLLMErrorCorrectorEdgeCases:
     """OllamaLLMErrorCorrector: エッジケース"""
 
-    def test_indexed_token_json_keys_normalized(
-        self, config: OllamaCorrectionConfig, sample_df: pd.DataFrame
-    ) -> None:
+    def test_indexed_token_json_keys_normalized(self, config: OllamaCorrectionConfig, sample_df: pd.DataFrame) -> None:
         """LLM が JSON スタイル文字列キー（{"1": "see"}）を返した場合に int に正規化する。"""
         json_key_csv = (
             "row_id,construction,indexed_token\n"
@@ -410,11 +398,7 @@ class TestOllamaLLMErrorCorrectorEdgeCases:
         self, config: OllamaCorrectionConfig, sample_df: pd.DataFrame
     ) -> None:
         """indexed_token が変換できない行は is_fixed=0 で元の値を保持する。"""
-        bad_token_csv = (
-            "row_id,construction,indexed_token\n"
-            "0,v-obj,not_a_dict\n"
-            "1,v-obj,\"{3: 'break'}\""
-        )
+        bad_token_csv = "row_id,construction,indexed_token\n0,v-obj,not_a_dict\n1,v-obj,\"{3: 'break'}\""
         with patch("httpx.post", return_value=_make_correction_response(bad_token_csv)):
             corrector = OllamaLLMErrorCorrector(config)
             result = corrector.correct(sample_df)
@@ -504,26 +488,6 @@ class TestOllamaLLMErrorCorrectorHttpError:
 _MODULE = "vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector"
 
 
-# --- _insert_v_marker -------------------------------------------------------
-
-
-class TestInsertVMarker:
-    def test_inserts_before_verb(self) -> None:
-        result = _insert_v_marker("I saw him break the vase.", "saw")
-        assert result == "I [V] saw him break the vase."
-
-    def test_inserts_correctly_at_sentence_start(self) -> None:
-        result = _insert_v_marker("Broke the window.", "Broke")
-        assert result == "[V] Broke the window."
-
-    def test_case_insensitive(self) -> None:
-        result = _insert_v_marker("She BROKE the vase.", "broke")
-        assert result == "She [V] BROKE the vase."
-
-    def test_verb_not_found_returns_none(self) -> None:
-        assert _insert_v_marker("I saw him.", "run") is None
-
-
 # --- _normalize_prep / _is_prep_core_srl ------------------------------------
 
 
@@ -607,9 +571,7 @@ def _make_mock_pipe(side_effect: object) -> MagicMock:
 class TestBertSrlOblRemoverNormalCase:
     """BertSrlOblRemover: 正常ケース"""
 
-    def test_correct_adds_is_fixed_column(
-        self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame
-    ) -> None:
+    def test_correct_adds_is_fixed_column(self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame) -> None:
         # batch_size=2, error rows=2 → 1 回のバッチ呼び出しで両行の結果を返す
         pipe = _make_mock_pipe(
             [
@@ -630,8 +592,8 @@ class TestBertSrlOblRemoverNormalCase:
         pipe = _make_mock_pipe(
             [
                 [
-                    [{"entity_group": "ARG1", "word": "to him"}],      # row 0: core
-                    [{"entity_group": "ARGM-LOC", "word": "in there"}], # row 2: adjunct
+                    [{"entity_group": "ARG1", "word": "to him"}],  # row 0: core
+                    [{"entity_group": "ARGM-LOC", "word": "in there"}],  # row 2: adjunct
                 ]
             ]
         )
@@ -663,18 +625,14 @@ class TestBertSrlOblRemoverNormalCase:
         assert result.iloc[2]["construction"] == "v-obl[in]"
         assert list(result["is_fixed"]) == [0, 0, 0]
 
-    def test_correct_preserves_row_count(
-        self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame
-    ) -> None:
+    def test_correct_preserves_row_count(self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame) -> None:
         pipe = _make_mock_pipe([[[], []]])
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
             corrector = BertSrlOblRemover(srl_config)
             result = corrector.correct(obl_sample_df)
         assert len(result) == len(obl_sample_df)
 
-    def test_correct_does_not_modify_input_df(
-        self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame
-    ) -> None:
+    def test_correct_does_not_modify_input_df(self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame) -> None:
         original_constructions = list(obl_sample_df["construction"])
         pipe = _make_mock_pipe(
             [
@@ -690,9 +648,7 @@ class TestBertSrlOblRemoverNormalCase:
         assert list(obl_sample_df["construction"]) == original_constructions
         assert "is_fixed" not in obl_sample_df.columns
 
-    def test_call_alias_equals_correct(
-        self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame
-    ) -> None:
+    def test_call_alias_equals_correct(self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame) -> None:
         # correct() と __call__() それぞれ 1 回バッチ呼び出し → 計 2 アイテム
         pipe = _make_mock_pipe(
             [
@@ -737,9 +693,7 @@ class TestBertSrlOblRemoverSkip:
         pipe.assert_not_called()
         assert list(result["is_fixed"]) == [0]
 
-    def test_verb_not_in_indexed_sentence_token_skips_row(
-        self, srl_config: BertSrlConfig
-    ) -> None:
+    def test_verb_not_in_indexed_sentence_token_skips_row(self, srl_config: BertSrlConfig) -> None:
         """indexed_sentence_token に verb_idx がない行は is_fixed=0 のまま。"""
         df = pd.DataFrame(
             {
@@ -758,16 +712,14 @@ class TestBertSrlOblRemoverSkip:
         assert result.iloc[0]["is_fixed"] == 0
         assert result.iloc[0]["construction"] == "v-obl[to]"
 
-    def test_verb_not_found_in_sentence_string_skips_row(
-        self, srl_config: BertSrlConfig
-    ) -> None:
+    def test_verb_not_found_in_sentence_string_skips_row(self, srl_config: BertSrlConfig) -> None:
         """indexed_sentence_token の verb_token が sentence に存在しない場合は is_fixed=0。"""
         df = pd.DataFrame(
             {
                 "verb": ["talk"],
                 "construction": ["v-obl[to]"],
                 "indexed_token": [{1: "talk", 2: "to"}],
-                "indexed_sentence_token": [{0: "She", 1: "XXXXXX", 2: "to", 3: "him"}],
+                "indexed_sentence_token": [{0: "She", 2: "to", 3: "him"}],
                 "sentence": ["She talked to him."],
                 "is_correct": [0],
             }
@@ -778,9 +730,7 @@ class TestBertSrlOblRemoverSkip:
             result = corrector.correct(df)
         assert result.iloc[0]["is_fixed"] == 0
 
-    def test_no_obl_in_construction_is_fixed_stays_0(
-        self, srl_config: BertSrlConfig
-    ) -> None:
+    def test_no_obl_in_construction_is_fixed_stays_0(self, srl_config: BertSrlConfig) -> None:
         """obl を含まない construction は SRL で entity が返っても is_fixed=0。"""
         df = pd.DataFrame(
             {
@@ -806,9 +756,7 @@ class TestBertSrlOblRemoverSkip:
 class TestBertSrlOblRemoverBatch:
     """BertSrlOblRemover: バッチ処理"""
 
-    def test_batch_processing_calls_pipeline_multiple_times(
-        self, srl_config: BertSrlConfig
-    ) -> None:
+    def test_batch_processing_calls_pipeline_multiple_times(self, srl_config: BertSrlConfig) -> None:
         """batch_size=1 で is_correct=0 が 3 行 → 3 回呼び出し"""
         cfg = BertSrlConfig(model="test-model", device=-1, batch_size=1)
         df = pd.DataFrame(
@@ -846,9 +794,7 @@ class TestBertSrlOblRemoverBatch:
         assert result.iloc[2]["is_fixed"] == 1
         assert result.iloc[2]["construction"] == "v"
 
-    def test_batch_results_aligned_with_input_rows(
-        self, srl_config: BertSrlConfig
-    ) -> None:
+    def test_batch_results_aligned_with_input_rows(self, srl_config: BertSrlConfig) -> None:
         """batch_size=2 で 4 行 → 2 バッチ、結果が正しいインデックスに対応する。"""
         cfg = BertSrlConfig(model="test-model", device=-1, batch_size=2)
         df = pd.DataFrame(
