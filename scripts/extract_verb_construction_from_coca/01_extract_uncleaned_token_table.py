@@ -24,7 +24,7 @@ def main() -> None:
 
     constructor = BatchProcessingVerbTypeTaggedVSFConstructor(batch_size=128)
     processor = BatchProcessingMultiFileVSFProcessor(
-        document_loader=COCATxtFileDocumentLoader(concat_sentences=False),
+        document_loader=COCATxtFileDocumentLoader(concat_sentences=False, simple_sentence_splitting=True),
         vsf_constructor=constructor,
         token_table_builder=BasicVerbConstructionTokenTableBuilder(),
         freq_table_maker=BasicVSFFrequencyTableMaker(min_frequency=None, normalization_unit=1_000_000),
