@@ -91,6 +91,9 @@ class RightwardVerbDependentTokenIdentifier(VerbDependentTokenIdentifier):
         """Judge whether the rightward tokens of the verb are empty or only coordination tokens."""
 
         for child in verb.rights:
+            if self.is_punctuation(child):
+                continue
+
             if child.dep_ not in _COORDINATION_DEP:
                 return False
         return True
