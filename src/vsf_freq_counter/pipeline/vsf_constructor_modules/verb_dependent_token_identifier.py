@@ -6,7 +6,7 @@ from spacy.tokens import Token
 from vsf_freq_counter.common.type_checker import validate_collection_of_str
 
 _VERB_XPOS = frozenset({"VB", "VBD", "VBG", "VBN", "VBP", "VBZ"})
-_COORDINATION_DEP = frozenset({"conj", "cc", "punct", "discourse"})
+_COORDINATION_DEP = frozenset({"conj", "cc"})
 
 
 class VerbDependentTokenIdentifier(metaclass=ABCMeta):
