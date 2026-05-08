@@ -16,9 +16,12 @@ class DocumentLoader(metaclass=ABCMeta):
 
 
 class TxtFileDocumentLoader(DocumentLoader):
-    def __init__(self, max_length: int = 1000000, eos_punctuation: list[str] = [".", "!", "?"]):
+    def __init__(
+        self, max_length: int = 1000000, eos_punctuation: list[str] = [".", "!", "?"], concat_sentences: bool = True
+    ):
         self.__max_length = max_length
         self.__eos_punctuation = eos_punctuation
+        self.__concat_sentences = concat_sentences
 
     def to_path(self, doc_txt_path: str | os.PathLike) -> Path:
         if isinstance(doc_txt_path, (str, os.PathLike)):
@@ -88,18 +91,25 @@ class TxtFileDocumentLoader(DocumentLoader):
         doc_str_raw = doc_txt_path.read_text()
 
         sentence_list = self.doc_2_sentence_list(doc_str_raw)
+
+        if not self.__concat_sentences:
+            return sentence_list
+
         doc_list = self.concat_sentences(sentence_list)
 
         return doc_list
 
 
 class COCATxtFileDocumentLoader(DocumentLoader):
-    def __init__(self, max_length: int = 1000000, eos_punctuation: list[str] = [".", "!", "?"]):
+    def __init__(
+        self, max_length: int = 1000000, eos_punctuation: list[str] = [".", "!", "?"], concat_sentences: bool = True
+    ):
         self.__max_length = max_length
         self.__eos_punctuation = eos_punctuation
         self.__tags = ["<p>", "<h>"]
         self.__anonymized_tag = "@ @ @ @ @ @ @ @ @ @"
         self.__text_id_regex = re.compile(r"@@\S+")
+        self.__concat_sentences = concat_sentences
 
     def to_path(self, doc_txt_path: str | os.PathLike) -> Path:
         if isinstance(doc_txt_path, (str, os.PathLike)):
@@ -189,6 +199,10 @@ class COCATxtFileDocumentLoader(DocumentLoader):
         doc_str_raw = doc_txt_path.read_text()
 
         sentence_list = self.doc_2_sentence_list(doc_str_raw)
+
+        if not self.__concat_sentences:
+            return sentence_list
+
         doc_list = self.concat_sentences(sentence_list)
 
         return doc_list
