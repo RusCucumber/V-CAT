@@ -1035,3 +1035,75 @@ class TestBertSrlOblRemoverTodoCases:
             result = corrector.correct(df)
         assert result.iloc[0]["is_fixed"] == 0
         assert result.iloc[0]["construction"] == "v-obj-obl[of]"
+
+
+# --- TestBertSrlOblRemoverDeduplication ------------------------------------
+
+
+class TestBertSrlOblRemoverDeduplication:
+    """BertSrlOblRemover: 同一 ARGn ラベルの重複トークン除去"""
+
+    def test_same_arg_label_tokens_deduplicated(self, srl_config: BertSrlConfig) -> None:
+        """B & B のように複数トークンが同一 ARG1 スパンに属する場合、2 番目以降を除去する。
+
+        marked: "We [V] recommend B & B to anyone"
+        We:[0,2) [V]recommend:[3,16) B:[17,18) &:[19,20) B:[21,22) to:[23,25) anyone:[26,32)
+        """
+        df = pd.DataFrame(
+            {
+                "verb": ["recommend"],
+                "construction": ["v-obj-obj-obj-obl[to]"],
+                "indexed_token": [{1: "recommend", 2: "B", 3: "&", 4: "B", 6: "anyone"}],
+                "indexed_sentence_token": [
+                    {0: "We", 1: "recommend", 2: "B", 3: "&", 4: "B", 5: "to", 6: "anyone"}
+                ],
+                "sentence": ["We recommend B & B to anyone."],
+                "is_correct": [0],
+            }
+        )
+        pipe = MagicMock(
+            return_value=[
+                [
+                    {"entity_group": "ARG0", "word": "[V] recommend", "start": 3, "end": 16},
+                    {"entity_group": "ARG1", "word": "B & B", "start": 17, "end": 22},
+                    {"entity_group": "ARG2", "word": "anyone", "start": 26, "end": 32},
+                ]
+            ]
+        )
+        with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
+            corrector = BertSrlOblRemover(srl_config)
+            result = corrector.correct(df)
+        assert result.iloc[0]["is_fixed"] == 1
+        assert result.iloc[0]["construction"] == "v-obj-obl[to]"
+        assert result.iloc[0]["indexed_token"] == {1: "recommend", 2: "B", 6: "anyone"}
+
+    def test_no_duplicate_arg_labels_unchanged(self, srl_config: BertSrlConfig) -> None:
+        """各トークンが異なる ARGn ラベルを持つ場合、construction は変化しない。
+
+        marked: "I [V] saw him"
+        I:[0,1) [V]saw:[2,9) him:[10,13)
+        """
+        df = pd.DataFrame(
+            {
+                "verb": ["see"],
+                "construction": ["v-obj"],
+                "indexed_token": [{1: "saw", 2: "him"}],
+                "indexed_sentence_token": [{0: "I", 1: "saw", 2: "him"}],
+                "sentence": ["I saw him."],
+                "is_correct": [0],
+            }
+        )
+        pipe = MagicMock(
+            return_value=[
+                [
+                    {"entity_group": "ARG0", "word": "[V] saw", "start": 2, "end": 9},
+                    {"entity_group": "ARG1", "word": "him", "start": 10, "end": 13},
+                ]
+            ]
+        )
+        with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
+            corrector = BertSrlOblRemover(srl_config)
+            result = corrector.correct(df)
+        assert result.iloc[0]["is_fixed"] == 0
+        assert result.iloc[0]["construction"] == "v-obj"
+        assert result.iloc[0]["indexed_token"] == {1: "saw", 2: "him"}

@@ -305,14 +305,15 @@ class BertSrlOblRemover(LLMErrorCorrector):
             entities = srl_results[i]
             if entities is None:
                 continue
-            new_construction = self._apply_srl(
+            new_construction, new_indexed_token = self._apply_srl(
                 str(row["construction"]),
                 entities,
                 row["indexed_token"],
                 row["indexed_sentence_token"],
             )
-            if new_construction != row["construction"]:
+            if new_construction != str(row["construction"]) or new_indexed_token != dict(row["indexed_token"]):
                 df.at[orig_idx, "construction"] = new_construction
+                df.at[orig_idx, "indexed_token"] = new_indexed_token
                 df.at[orig_idx, "is_fixed"] = 1
 
         return df
@@ -353,17 +354,27 @@ class BertSrlOblRemover(LLMErrorCorrector):
         entities: list[dict],
         indexed_token: dict[int, str],
         indexed_sentence_token: dict[int, str],
-    ) -> str:
+    ) -> tuple[str, dict[int, str]]:
         verb_idx = min(indexed_token.keys())
         token_labels = _align_srl_to_token_indices(entities, indexed_sentence_token, verb_idx)
         parts = _ELEMENT_RE.findall(construction)
         sorted_keys = sorted(indexed_token.keys())
-        kept = []
+        seen_arg_parts: set[tuple[str, str]] = set()
+        kept_parts: list[str] = []
+        kept_keys: list[int] = []
         for i, part in enumerate(parts):
             if i >= len(sorted_keys):
-                kept.append(part)
+                kept_parts.append(part)
                 continue
-            labels = token_labels.get(sorted_keys[i], set())
-            if any(_CORE_ARG_RE.match(lbl) or lbl == "V" for lbl in labels):
-                kept.append(part)
-        return "-".join(kept)
+            tok_key = sorted_keys[i]
+            labels = token_labels.get(tok_key, set())
+            core_args = {lbl for lbl in labels if _CORE_ARG_RE.match(lbl)}
+            if "V" not in labels and not core_args:
+                continue  # adjunct
+            if "V" not in labels and all((arg, part) in seen_arg_parts for arg in core_args):
+                continue  # 同一 (ARGn, tag) ペアが既出 → 重複
+            kept_parts.append(part)
+            kept_keys.append(tok_key)
+            for arg in core_args:
+                seen_arg_parts.add((arg, part))
+        return "-".join(kept_parts), {k: indexed_token[k] for k in kept_keys}
