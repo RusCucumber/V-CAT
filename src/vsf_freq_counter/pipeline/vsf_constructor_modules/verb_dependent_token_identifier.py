@@ -88,6 +88,8 @@ class RightwardVerbDependentTokenIdentifier(VerbDependentTokenIdentifier):
         return adjacent_token_list
 
     def _has_only_coordination_rights(self, verb: Token) -> bool:
+        """Judge whether the rightward tokens of the verb are empty or only coordination tokens."""
+
         for child in verb.rights:
             if child.dep_ not in _COORDINATION_DEP:
                 return False
@@ -98,13 +100,11 @@ class RightwardVerbDependentTokenIdentifier(VerbDependentTokenIdentifier):
             if conjunct.tag_ not in _VERB_XPOS:
                 continue
 
-            # If no non-punctuation, non-coordination right is found, continue to the next conjunct.
-            for right in conjunct.rights:
-                if self.is_punctuation(right):
-                    continue
-
-                if right.dep_ not in _COORDINATION_DEP:
-                    return conjunct
+            # If the conjunct verb has no rightward tokens or only coordination tokens,
+            # -> skip it and check the next conjunct verb
+            if self._has_only_coordination_rights(conjunct):
+                continue
+            return conjunct
         return None
 
     def identify_verb_dependent_tokens(self, verb: Token) -> list[Token]:
