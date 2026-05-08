@@ -581,8 +581,8 @@ class TestAlignSrlToTokenIndices:
         assert result[1] == {"V", "ARG0"}
 
     def test_entity_word_containing_v_marker_adds_v_label(self) -> None:
-        # entity_group が "V" でなくても word に "[V]" が含まれれば "V" ラベルが付与される
-        entities = [{"entity_group": "ARG0", "word": "[V] talked", "start": 4, "end": 14}]
+        # entity_group が "V" でなくても word に "[ v ]" が含まれれば "V" ラベルが付与される
+        entities = [{"entity_group": "ARG0", "word": "[ v ] talked", "start": 4, "end": 14}]
         result = _align_srl_to_token_indices(entities, self._IST, self._VERB_IDX)
         assert result[1] == {"ARG0", "V"}
         assert result[0] == set()
@@ -670,7 +670,7 @@ class TestBertSrlOblRemoverNormalCase:
         pipe = _make_mock_pipe(
             [
                 [
-                    [_ROW0_V_ENTITY, _ROW0_ARG1_ENTITY],   # row 0: to は ARG1 → core → keep
+                    [_ROW0_V_ENTITY, _ROW0_ARG1_ENTITY],  # row 0: to は ARG1 → core → keep
                     [_ROW2_V_ENTITY, _ROW2_ARGMLOC_ENTITY],  # row 2: in は ARGM-LOC → adjunct → remove
                 ]
             ]
@@ -820,10 +820,14 @@ class TestBertSrlOblRemoverSkip:
                 "is_correct": [0],
             }
         )
-        pipe = MagicMock(return_value=[[
-            {"entity_group": "ARG0", "word": "[V] saw", "start": 2, "end": 9},
-            {"entity_group": "ARG1", "word": "him", "start": 10, "end": 13},
-        ]])
+        pipe = MagicMock(
+            return_value=[
+                [
+                    {"entity_group": "ARG0", "word": "[V] saw", "start": 2, "end": 9},
+                    {"entity_group": "ARG1", "word": "him", "start": 10, "end": 13},
+                ]
+            ]
+        )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
             corrector = BertSrlOblRemover(srl_config)
             result = corrector.correct(df)
@@ -859,12 +863,24 @@ class TestBertSrlOblRemoverBatch:
         # "She [V] v3ed on it":  She:[0,3) [V]v3ed:[4,12) on:[13,15) it:[16,18)
         pipe = MagicMock(
             side_effect=[
-                [[{"entity_group": "ARG0", "word": "[V] v1ed", "start": 4, "end": 12},
-                  {"entity_group": "ARGM-LOC", "start": 13, "end": 19}]],  # to adjunct
-                [[{"entity_group": "ARG0", "word": "[V] v2ed", "start": 4, "end": 12},
-                  {"entity_group": "ARG1", "start": 13, "end": 21}]],       # in core
-                [[{"entity_group": "ARG0", "word": "[V] v3ed", "start": 4, "end": 12},
-                  {"entity_group": "ARGM-LOC", "start": 13, "end": 18}]],  # on adjunct
+                [
+                    [
+                        {"entity_group": "ARG0", "word": "[V] v1ed", "start": 4, "end": 12},
+                        {"entity_group": "ARGM-LOC", "start": 13, "end": 19},
+                    ]
+                ],  # to adjunct
+                [
+                    [
+                        {"entity_group": "ARG0", "word": "[V] v2ed", "start": 4, "end": 12},
+                        {"entity_group": "ARG1", "start": 13, "end": 21},
+                    ]
+                ],  # in core
+                [
+                    [
+                        {"entity_group": "ARG0", "word": "[V] v3ed", "start": 4, "end": 12},
+                        {"entity_group": "ARGM-LOC", "start": 13, "end": 18},
+                    ]
+                ],  # on adjunct
             ]
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
@@ -915,17 +931,25 @@ class TestBertSrlOblRemoverBatch:
             side_effect=[
                 # バッチ 1: row 0, 1
                 [
-                    [{"entity_group": "ARG0", "word": "[V] v1ed", "start": 2, "end": 10},
-                     {"entity_group": "ARGM-LOC", "start": 11, "end": 15}],  # to adjunct
-                    [{"entity_group": "ARG0", "word": "[V] v2ed", "start": 2, "end": 10},
-                     {"entity_group": "ARG1", "start": 11, "end": 15}],       # in core
+                    [
+                        {"entity_group": "ARG0", "word": "[V] v1ed", "start": 2, "end": 10},
+                        {"entity_group": "ARGM-LOC", "start": 11, "end": 15},
+                    ],  # to adjunct
+                    [
+                        {"entity_group": "ARG0", "word": "[V] v2ed", "start": 2, "end": 10},
+                        {"entity_group": "ARG1", "start": 11, "end": 15},
+                    ],  # in core
                 ],
                 # バッチ 2: row 2, 3
                 [
-                    [{"entity_group": "ARG0", "word": "[V] v3ed", "start": 2, "end": 10},
-                     {"entity_group": "ARGM-LOC", "start": 11, "end": 15}],  # on adjunct
-                    [{"entity_group": "ARG0", "word": "[V] v4ed", "start": 2, "end": 10},
-                     {"entity_group": "ARG1", "start": 11, "end": 15}],       # by core
+                    [
+                        {"entity_group": "ARG0", "word": "[V] v3ed", "start": 2, "end": 10},
+                        {"entity_group": "ARGM-LOC", "start": 11, "end": 15},
+                    ],  # on adjunct
+                    [
+                        {"entity_group": "ARG0", "word": "[V] v4ed", "start": 2, "end": 10},
+                        {"entity_group": "ARG1", "start": 11, "end": 15},
+                    ],  # by core
                 ],
             ]
         )
@@ -963,12 +987,16 @@ class TestBertSrlOblRemoverTodoCases:
                 "is_correct": [0],
             }
         )
-        pipe = MagicMock(return_value=[[
-            {"entity_group": "ARG0", "word": "I", "start": 0, "end": 1},
-            {"entity_group": "ARG0", "word": "[V] accused", "start": 2, "end": 13},
-            {"entity_group": "ARG1", "word": "him", "start": 14, "end": 17},
-            {"entity_group": "ARG2", "word": "crime", "start": 21, "end": 26},  # "of" は含まない
-        ]])
+        pipe = MagicMock(
+            return_value=[
+                [
+                    {"entity_group": "ARG0", "word": "I", "start": 0, "end": 1},
+                    {"entity_group": "ARG0", "word": "[V] accused", "start": 2, "end": 13},
+                    {"entity_group": "ARG1", "word": "him", "start": 14, "end": 17},
+                    {"entity_group": "ARG2", "word": "crime", "start": 21, "end": 26},  # "of" は含まない
+                ]
+            ]
+        )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
             corrector = BertSrlOblRemover(srl_config)
             result = corrector.correct(df)
@@ -993,11 +1021,15 @@ class TestBertSrlOblRemoverTodoCases:
             }
         )
         # V スパンが "of" を含む（動詞複合体として扱われる）
-        pipe = MagicMock(return_value=[[
-            {"entity_group": "ARG0", "word": "She", "start": 0, "end": 3},
-            {"entity_group": "ARG0", "word": "[V] accused of raping", "start": 4, "end": 29},
-            {"entity_group": "ARG1", "word": "him", "start": 16, "end": 19},
-        ]])
+        pipe = MagicMock(
+            return_value=[
+                [
+                    {"entity_group": "ARG0", "word": "She", "start": 0, "end": 3},
+                    {"entity_group": "ARG0", "word": "[V] accused of raping", "start": 4, "end": 29},
+                    {"entity_group": "ARG1", "word": "him", "start": 16, "end": 19},
+                ]
+            ]
+        )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
             corrector = BertSrlOblRemover(srl_config)
             result = corrector.correct(df)
