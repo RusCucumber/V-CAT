@@ -90,7 +90,7 @@ class VerbConstructionCorrector(metaclass=ABCMeta):
         return self.correct(input_path, output_path)
 
 
-class OllamaVerbConstructionCorrector(VerbConstructionCorrector):
+class BasicVerbConstructionCorrector(VerbConstructionCorrector):
     def __init__(
         self,
         rule_based_detector: RuleBasedDetector,
@@ -171,7 +171,7 @@ def main() -> None:
         WhitelistRuleBasedDetector,
     )
 
-    corrector = OllamaVerbConstructionCorrector(
+    corrector = BasicVerbConstructionCorrector(
         rule_based_detector=WhitelistRuleBasedDetector(),
         llm_error_detector=OllamaLLMErrorDetector(OllamaDetectionConfig()),
         llm_error_corrector=OllamaLLMErrorCorrector(OllamaCorrectionConfig()),
