@@ -10,6 +10,7 @@ from vsf_freq_counter.common.eval import int_safe_literal_list_eval, str_safe_li
 from vsf_freq_counter.common.value_checker import validate_all_lengths_same
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import LLMErrorCorrector
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_detector import LLMErrorDetector
+from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import RuleBasedCorrector
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import RuleBasedDetector
 
 _REQUIRED_COLUMNS = frozenset(
@@ -65,6 +66,10 @@ class VerbConstructionCorrector(metaclass=ABCMeta):
 
     @property
     @abstractmethod
+    def rule_based_corrector(self) -> RuleBasedCorrector: ...
+
+    @property
+    @abstractmethod
     def llm_error_detector(self) -> LLMErrorDetector: ...
 
     @property
@@ -89,16 +94,22 @@ class OllamaVerbConstructionCorrector(VerbConstructionCorrector):
     def __init__(
         self,
         rule_based_detector: RuleBasedDetector,
+        rule_based_corrector: RuleBasedCorrector,
         llm_error_detector: LLMErrorDetector,
         llm_error_corrector: LLMErrorCorrector,
     ) -> None:
         self._rule_based_detector = rule_based_detector
+        self._rule_based_corrector = rule_based_corrector
         self._llm_error_detector = llm_error_detector
         self._llm_error_corrector = llm_error_corrector
 
     @property
     def rule_based_detector(self) -> RuleBasedDetector:
         return self._rule_based_detector
+
+    @property
+    def rule_based_corrector(self) -> RuleBasedCorrector:
+        return self._rule_based_corrector
 
     @property
     def llm_error_detector(self) -> LLMErrorDetector:

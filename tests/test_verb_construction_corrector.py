@@ -18,6 +18,10 @@ from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_de
     OllamaDetectionConfig,
     OllamaLLMErrorDetector,
 )
+from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
+    OvertaggedElementRemover,
+    RuleBasedCorrector,
+)
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import (
     RuleBasedDetector,
     WhitelistRuleBasedDetector,
@@ -76,6 +80,11 @@ class _MockRuleBasedDetector(RuleBasedDetector):
         return df
 
 
+class _MockRuleBasedCorrector(RuleBasedCorrector):
+    def correct(self, freq_table: pd.DataFrame) -> pd.DataFrame:
+        return freq_table.copy()
+
+
 class _MockLLMErrorDetector(LLMErrorDetector):
     def detect(self, df: pd.DataFrame) -> pd.DataFrame:
         df = df.copy()
@@ -93,6 +102,7 @@ class _MockLLMErrorCorrector(LLMErrorCorrector):
 def _make_corrector() -> OllamaVerbConstructionCorrector:
     return OllamaVerbConstructionCorrector(
         rule_based_detector=_MockRuleBasedDetector(),
+        rule_based_corrector=_MockRuleBasedCorrector(),
         llm_error_detector=_MockLLMErrorDetector(),
         llm_error_corrector=_MockLLMErrorCorrector(),
     )
@@ -398,15 +408,27 @@ class TestOllamaVerbConstructionCorrectorProperties:
         rbd = _MockRuleBasedDetector()
         corrector = OllamaVerbConstructionCorrector(
             rule_based_detector=rbd,
+            rule_based_corrector=_MockRuleBasedCorrector(),
             llm_error_detector=_MockLLMErrorDetector(),
             llm_error_corrector=_MockLLMErrorCorrector(),
         )
         assert corrector.rule_based_detector is rbd
 
+    def test_rule_based_corrector_property(self) -> None:
+        rbc = _MockRuleBasedCorrector()
+        corrector = OllamaVerbConstructionCorrector(
+            rule_based_detector=_MockRuleBasedDetector(),
+            rule_based_corrector=rbc,
+            llm_error_detector=_MockLLMErrorDetector(),
+            llm_error_corrector=_MockLLMErrorCorrector(),
+        )
+        assert corrector.rule_based_corrector is rbc
+
     def test_llm_error_detector_property(self) -> None:
         led = _MockLLMErrorDetector()
         corrector = OllamaVerbConstructionCorrector(
             rule_based_detector=_MockRuleBasedDetector(),
+            rule_based_corrector=_MockRuleBasedCorrector(),
             llm_error_detector=led,
             llm_error_corrector=_MockLLMErrorCorrector(),
         )
@@ -416,6 +438,7 @@ class TestOllamaVerbConstructionCorrectorProperties:
         lec = _MockLLMErrorCorrector()
         corrector = OllamaVerbConstructionCorrector(
             rule_based_detector=_MockRuleBasedDetector(),
+            rule_based_corrector=_MockRuleBasedCorrector(),
             llm_error_detector=_MockLLMErrorDetector(),
             llm_error_corrector=lec,
         )
@@ -507,6 +530,7 @@ def e2e_input_csv(tmp_path: Path) -> Path:
 def _make_e2e_corrector(detection_prompt: Path, correction_prompt: Path) -> OllamaVerbConstructionCorrector:
     return OllamaVerbConstructionCorrector(
         rule_based_detector=WhitelistRuleBasedDetector(),
+        rule_based_corrector=OvertaggedElementRemover(),
         llm_error_detector=OllamaLLMErrorDetector(
             OllamaDetectionConfig(max_retries=0, batch_size=5, system_prompt_path=detection_prompt)
         ),
