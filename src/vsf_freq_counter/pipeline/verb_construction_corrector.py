@@ -167,12 +167,16 @@ def main() -> None:
         OllamaDetectionConfig,
         OllamaLLMErrorDetector,
     )
+    from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
+        OvertaggedElementRemover,
+    )
     from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import (
         WhitelistRuleBasedDetector,
     )
 
     corrector = BasicVerbConstructionCorrector(
         rule_based_detector=WhitelistRuleBasedDetector(),
+        rule_based_corrector=OvertaggedElementRemover(),
         llm_error_detector=OllamaLLMErrorDetector(OllamaDetectionConfig()),
         llm_error_corrector=OllamaLLMErrorCorrector(OllamaCorrectionConfig()),
     )
