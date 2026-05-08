@@ -95,7 +95,11 @@ class RightwardVerbDependentTokenIdentifier(VerbDependentTokenIdentifier):
 
     def _find_first_conjunct_verb_with_rights(self, verb: Token) -> Token | None:
         for conjunct in verb.conjuncts:
-            if conjunct.tag_ in _VERB_XPOS and list(conjunct.rights):
+            if conjunct.tag_ not in _VERB_XPOS:
+                continue
+
+            conjunct_rights = self.identify_eligible_adjacent_tokens(conjunct.rights)
+            if any(right.dep_ not in _COORDINATION_DEP for right in conjunct_rights):
                 return conjunct
         return None
 
