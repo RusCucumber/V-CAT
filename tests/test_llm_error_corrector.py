@@ -11,7 +11,7 @@ import pytest
 
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import (
     BertSrlConfig,
-    BertSrlOblRemover,
+    BertSrlCorrector,
     OllamaCorrectionConfig,
     OllamaLLMErrorCorrector,
     _align_srl_to_token_indices,
@@ -482,7 +482,7 @@ class TestOllamaLLMErrorCorrectorHttpError:
 
 
 # --------------------------------------------------------------------------- #
-# BertSrlOblRemover のテスト
+# BertSrlCorrector のテスト
 # --------------------------------------------------------------------------- #
 
 _MODULE = "vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector"
@@ -590,7 +590,7 @@ class TestAlignSrlToTokenIndices:
         assert result[3] == set()
 
 
-# --- fixtures for BertSrlOblRemover -----------------------------------------
+# --- fixtures for BertSrlCorrector -----------------------------------------
 
 
 @pytest.fixture
@@ -631,7 +631,7 @@ def _make_mock_pipe(side_effect: object) -> MagicMock:
     return mock
 
 
-# --- TestBertSrlOblRemoverNormalCase ----------------------------------------
+# --- TestBertSrlCorrectorNormalCase ----------------------------------------
 
 # obl_sample_df row 0: "She [V] talked to him"
 #   She:[0,3)  [V] talked:[4,14)  to:[15,17)  him:[18,21)
@@ -647,8 +647,8 @@ _ROW2_ARG1_ENTITY = {"entity_group": "ARG1", "word": "in there", "start": 12, "e
 _ROW2_ARGMLOC_ENTITY = {"entity_group": "ARGM-LOC", "word": "in there", "start": 12, "end": 20}
 
 
-class TestBertSrlOblRemoverNormalCase:
-    """BertSrlOblRemover: 正常ケース"""
+class TestBertSrlCorrectorNormalCase:
+    """BertSrlCorrector: 正常ケース"""
 
     def test_correct_adds_is_fixed_column(self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame) -> None:
         pipe = _make_mock_pipe(
@@ -660,7 +660,7 @@ class TestBertSrlOblRemoverNormalCase:
             ]
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
-            corrector = BertSrlOblRemover(srl_config)
+            corrector = BertSrlCorrector(srl_config)
             result = corrector.correct(obl_sample_df)
         assert "is_fixed" in result.columns
 
@@ -676,7 +676,7 @@ class TestBertSrlOblRemoverNormalCase:
             ]
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
-            corrector = BertSrlOblRemover(srl_config)
+            corrector = BertSrlCorrector(srl_config)
             result = corrector.correct(obl_sample_df)
         # row 0: obl[to] は core → 変更なし → is_fixed=0
         assert result.iloc[0]["is_fixed"] == 0
@@ -697,7 +697,7 @@ class TestBertSrlOblRemoverNormalCase:
             ]
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
-            corrector = BertSrlOblRemover(srl_config)
+            corrector = BertSrlCorrector(srl_config)
             result = corrector.correct(obl_sample_df)
         assert result.iloc[0]["construction"] == "v-obl[to]"
         assert result.iloc[2]["construction"] == "v-obl[in]"
@@ -706,7 +706,7 @@ class TestBertSrlOblRemoverNormalCase:
     def test_correct_preserves_row_count(self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame) -> None:
         pipe = _make_mock_pipe([[[], []]])
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
-            corrector = BertSrlOblRemover(srl_config)
+            corrector = BertSrlCorrector(srl_config)
             result = corrector.correct(obl_sample_df)
         assert len(result) == len(obl_sample_df)
 
@@ -721,7 +721,7 @@ class TestBertSrlOblRemoverNormalCase:
             ]
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
-            corrector = BertSrlOblRemover(srl_config)
+            corrector = BertSrlCorrector(srl_config)
             corrector.correct(obl_sample_df)
         assert list(obl_sample_df["construction"]) == original_constructions
         assert "is_fixed" not in obl_sample_df.columns
@@ -740,17 +740,17 @@ class TestBertSrlOblRemoverNormalCase:
             ]
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
-            corrector = BertSrlOblRemover(srl_config)
+            corrector = BertSrlCorrector(srl_config)
             result_correct = corrector.correct(obl_sample_df.copy())
             result_call = corrector(obl_sample_df.copy())
         pd.testing.assert_frame_equal(result_correct, result_call)
 
 
-# --- TestBertSrlOblRemoverSkip ----------------------------------------------
+# --- TestBertSrlCorrectorSkip ----------------------------------------------
 
 
-class TestBertSrlOblRemoverSkip:
-    """BertSrlOblRemover: スキップケース"""
+class TestBertSrlCorrectorSkip:
+    """BertSrlCorrector: スキップケース"""
 
     def test_all_correct_no_pipeline_call(self, srl_config: BertSrlConfig) -> None:
         df = pd.DataFrame(
@@ -765,7 +765,7 @@ class TestBertSrlOblRemoverSkip:
         )
         pipe = MagicMock()
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
-            corrector = BertSrlOblRemover(srl_config)
+            corrector = BertSrlCorrector(srl_config)
             result = corrector.correct(df)
         pipe.assert_not_called()
         assert list(result["is_fixed"]) == [0]
@@ -784,7 +784,7 @@ class TestBertSrlOblRemoverSkip:
         )
         pipe = MagicMock(return_value=[[]])
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
-            corrector = BertSrlOblRemover(srl_config)
+            corrector = BertSrlCorrector(srl_config)
             result = corrector.correct(df)
         assert result.iloc[0]["is_fixed"] == 0
         assert result.iloc[0]["construction"] == "v-obl[to]"
@@ -803,7 +803,7 @@ class TestBertSrlOblRemoverSkip:
         )
         pipe = MagicMock(return_value=[[]])
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
-            corrector = BertSrlOblRemover(srl_config)
+            corrector = BertSrlCorrector(srl_config)
             result = corrector.correct(df)
         assert result.iloc[0]["is_fixed"] == 0
 
@@ -829,17 +829,17 @@ class TestBertSrlOblRemoverSkip:
             ]
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
-            corrector = BertSrlOblRemover(srl_config)
+            corrector = BertSrlCorrector(srl_config)
             result = corrector.correct(df)
         assert result.iloc[0]["is_fixed"] == 0
         assert result.iloc[0]["construction"] == "v-obj"
 
 
-# --- TestBertSrlOblRemoverBatch ---------------------------------------------
+# --- TestBertSrlCorrectorBatch ---------------------------------------------
 
 
-class TestBertSrlOblRemoverBatch:
-    """BertSrlOblRemover: バッチ処理"""
+class TestBertSrlCorrectorBatch:
+    """BertSrlCorrector: バッチ処理"""
 
     def test_batch_processing_calls_pipeline_multiple_times(self, srl_config: BertSrlConfig) -> None:
         """batch_size=1 で is_correct=0 が 3 行 → 3 回呼び出し"""
@@ -884,7 +884,7 @@ class TestBertSrlOblRemoverBatch:
             ]
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
-            corrector = BertSrlOblRemover(cfg)
+            corrector = BertSrlCorrector(cfg)
             result = corrector.correct(df)
         assert pipe.call_count == 3
         # to は adjunct → 削除
@@ -954,7 +954,7 @@ class TestBertSrlOblRemoverBatch:
             ]
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
-            corrector = BertSrlOblRemover(cfg)
+            corrector = BertSrlCorrector(cfg)
             result = corrector.correct(df)
         assert pipe.call_count == 2
         assert result.iloc[0]["is_fixed"] == 1  # to adjunct
@@ -963,11 +963,11 @@ class TestBertSrlOblRemoverBatch:
         assert result.iloc[3]["is_fixed"] == 0  # by core
 
 
-# --- TestBertSrlOblRemoverTodoCases ----------------------------------------
+# --- TestBertSrlCorrectorTodoCases ----------------------------------------
 
 
-class TestBertSrlOblRemoverTodoCases:
-    """BertSrlOblRemover: 旧実装の TODO ケース（インデックスベース実装で解消）"""
+class TestBertSrlCorrectorTodoCases:
+    """BertSrlCorrector: 旧実装の TODO ケース（インデックスベース実装で解消）"""
 
     def test_obl_head_in_arg_span_kept(self, srl_config: BertSrlConfig) -> None:
         """obl の head トークン（前置詞でない）が ARG スパンにある場合、obl は core として保持される。
@@ -998,7 +998,7 @@ class TestBertSrlOblRemoverTodoCases:
             ]
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
-            corrector = BertSrlOblRemover(srl_config)
+            corrector = BertSrlCorrector(srl_config)
             result = corrector.correct(df)
         assert result.iloc[0]["is_fixed"] == 0
         assert result.iloc[0]["construction"] == "v-obj-obl[of]"
@@ -1031,17 +1031,17 @@ class TestBertSrlOblRemoverTodoCases:
             ]
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
-            corrector = BertSrlOblRemover(srl_config)
+            corrector = BertSrlCorrector(srl_config)
             result = corrector.correct(df)
         assert result.iloc[0]["is_fixed"] == 0
         assert result.iloc[0]["construction"] == "v-obj-obl[of]"
 
 
-# --- TestBertSrlOblRemoverDeduplication ------------------------------------
+# --- TestBertSrlCorrectorDeduplication ------------------------------------
 
 
-class TestBertSrlOblRemoverDeduplication:
-    """BertSrlOblRemover: 同一 ARGn ラベルの重複トークン除去"""
+class TestBertSrlCorrectorDeduplication:
+    """BertSrlCorrector: 同一 ARGn ラベルの重複トークン除去"""
 
     def test_same_arg_label_tokens_deduplicated(self, srl_config: BertSrlConfig) -> None:
         """B & B のように複数トークンが同一 ARG1 スパンに属する場合、2 番目以降を除去する。
@@ -1054,9 +1054,7 @@ class TestBertSrlOblRemoverDeduplication:
                 "verb": ["recommend"],
                 "construction": ["v-obj-obj-obj-obl[to]"],
                 "indexed_token": [{1: "recommend", 2: "B", 3: "&", 4: "B", 6: "anyone"}],
-                "indexed_sentence_token": [
-                    {0: "We", 1: "recommend", 2: "B", 3: "&", 4: "B", 5: "to", 6: "anyone"}
-                ],
+                "indexed_sentence_token": [{0: "We", 1: "recommend", 2: "B", 3: "&", 4: "B", 5: "to", 6: "anyone"}],
                 "sentence": ["We recommend B & B to anyone."],
                 "is_correct": [0],
             }
@@ -1071,7 +1069,7 @@ class TestBertSrlOblRemoverDeduplication:
             ]
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
-            corrector = BertSrlOblRemover(srl_config)
+            corrector = BertSrlCorrector(srl_config)
             result = corrector.correct(df)
         assert result.iloc[0]["is_fixed"] == 1
         assert result.iloc[0]["construction"] == "v-obj-obl[to]"
@@ -1102,7 +1100,7 @@ class TestBertSrlOblRemoverDeduplication:
             ]
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
-            corrector = BertSrlOblRemover(srl_config)
+            corrector = BertSrlCorrector(srl_config)
             result = corrector.correct(df)
         assert result.iloc[0]["is_fixed"] == 0
         assert result.iloc[0]["construction"] == "v-obj"
