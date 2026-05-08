@@ -211,6 +211,44 @@ def test_load_document_without_concat(tmp_path):
     assert result == expected
 
 
+@pytest.mark.parametrize(("sentence_raw", "expected"), [
+    ("He helps me .", ["He helps me"]),
+    ("He helps me . I enjoy reading .", ["He helps me", "I enjoy reading"]),
+    ("XXXX ! ! !", ["XXXX"]),
+    ("The price is 1.25 .", ["The price is 1.25"]),
+    ("Did he come ? Yes he did .", ["Did he come", "Yes he did"]),
+])
+def test_coca_split_sentence_simple(sentence_raw, expected):
+    loader = COCATxtFileDocumentLoader(simple_sentence_splitting=True)
+    result = loader.split_sentence_simple(sentence_raw)
+    assert result == expected
+
+
+def test_coca_load_document_with_simple_sentence_splitting(tmp_path):
+    doc_content = (
+        "@@text_id_001 <p> He helps me . I enjoy reading .\n"
+        "@@text_id_002 <p> XXXX ! ! !\n"
+        "@@text_id_003 <p> The price is 1.25 .\n"
+        "@@text_id_004 <p> @ @ @ @ @ @ @ @ @ @ stopped to drink coffee"
+    )
+
+    doc_file = tmp_path / "coca_sample.txt"
+    doc_file.write_text(doc_content)
+
+    loader = COCATxtFileDocumentLoader(concat_sentences=False, simple_sentence_splitting=True)
+    result = loader.load_document(doc_file)
+
+    expected = [
+        "He helps me.",
+        "I enjoy reading.",
+        "XXXX.",
+        "The price is 1.25.",
+        "X stopped to drink coffee.",
+    ]
+
+    assert result == expected
+
+
 def test_coca_load_document_without_concat(tmp_path):
     doc_content = """@@text_id_001 <p> He helps me solve this problem.
 @@text_id_002 <h> I enjoy    reading books.
