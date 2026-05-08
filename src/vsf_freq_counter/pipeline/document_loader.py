@@ -17,7 +17,10 @@ class DocumentLoader(metaclass=ABCMeta):
 
 class TxtFileDocumentLoader(DocumentLoader):
     def __init__(
-        self, max_length: int = 1000000, eos_punctuation: list[str] = [".", "!", "?"], concat_sentences: bool = True
+        self,
+        max_length: int = 1000000,
+        eos_punctuation: tuple[str, ...] = (".", "!", "?"),
+        concat_sentences: bool = True,
     ):
         self.__max_length = max_length
         self.__eos_punctuation = eos_punctuation
@@ -102,7 +105,10 @@ class TxtFileDocumentLoader(DocumentLoader):
 
 class COCATxtFileDocumentLoader(DocumentLoader):
     def __init__(
-        self, max_length: int = 1000000, eos_punctuation: list[str] = [".", "!", "?"], concat_sentences: bool = True
+        self,
+        max_length: int = 1000000,
+        eos_punctuation: tuple[str, ...] = (".", "!", "?"),
+        concat_sentences: bool = True,
     ):
         self.__max_length = max_length
         self.__eos_punctuation = eos_punctuation
