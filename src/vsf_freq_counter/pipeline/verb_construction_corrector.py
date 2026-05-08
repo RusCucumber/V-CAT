@@ -130,11 +130,19 @@ class OllamaVerbConstructionCorrector(VerbConstructionCorrector):
 
         df = self._rule_based_detector.detect(df)
         n_rule_errors = int(df["_is_rule_error"].sum())
-        print(f"[1/3] Rule-based detection: {n_rule_errors} errors detected out of {len(df)} rows")
+        print(f"[1/4] Rule-based detection: {n_rule_errors} errors detected out of {len(df)} rows")
 
         df = self._llm_error_detector.detect(df)
+        n_llm_errors = len(df) - int(df["is_correct"].sum())
+        print(f"[2/4] LLM-based detection: {n_llm_errors} errors detected out of {len(df)} rows")
 
         df = self._llm_error_corrector.correct(df)
+        n_llm_fixed = int(df["is_fixed"].sum())
+        print(f"[3/4] LLM-based correction: {n_llm_fixed} errors fixed out of {n_llm_errors} detected errors")
+
+        df = self._rule_based_corrector.correct(df)
+        n_rule_fixed = int(df["is_fixed"].sum()) - n_llm_fixed
+        print(f"[4/4] Rule-based correction: {n_rule_fixed} errors fixed out of {n_rule_errors} detected errors")
 
         df = _restore_columns(df)
         df = df[_OUTPUT_COLUMNS]
