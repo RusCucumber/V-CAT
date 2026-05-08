@@ -868,7 +868,7 @@ class VerbTypeTaggedVSFStringConstuctor(VSFStringConstructor):
         if self.is_adverbial(token):
             return None
         if self.is_dep_compound_prt(token):
-            return ("compound:prt", token.text)
+            return ("compound:prt", token.text.lower())
         if self.is_complement_noun(token):
             return ("ncomp", self.classify_nominal_adjectival_form(token))
         if self.is_complement_adjective(token):
