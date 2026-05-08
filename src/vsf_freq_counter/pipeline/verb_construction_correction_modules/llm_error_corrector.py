@@ -16,6 +16,9 @@ import pandas as pd
 _OLLAMA_CHAT_PATH = "/api/chat"
 _REQUIRED_CSV_COLUMNS = {"row_id", "construction", "indexed_token"}
 
+_ELEMENT_RE = re.compile(r"[\w:]+(?:\[[^\]]*\])?")
+_CORE_ARG_RE = re.compile(r"^ARG\d+$")
+
 
 def _parse_correction_csv(raw: str, n_expected: int) -> pd.DataFrame | None:
     """LLM が返す row_id, construction, indexed_token の 3 列 CSV を解析・検証する。
@@ -95,6 +98,53 @@ class OllamaCorrectionConfig:
     timeout: float = 300.0
     batch_size: int = 5
     system_prompt_path: Path = field(default_factory=lambda: Path("src/prompts/error_correction_system_prompt.md"))
+
+
+def _build_token_char_spans(
+    indexed_sentence_token: dict[int, str],
+    verb_idx: int,
+) -> list[tuple[int, int, int]]:
+    """marked sentence における各トークンの (token_idx, char_start, char_end) を返す。
+
+    動詞トークンは '[V] ' プレフィックスを含むスパンとして計算する。
+    """
+    spans = []
+    pos = 0
+    for idx, token in sorted(indexed_sentence_token.items()):
+        full_text = f"[V] {token}" if idx == verb_idx else token
+        spans.append((idx, pos, pos + len(full_text)))
+        pos += len(full_text) + 1
+    return spans
+
+
+def _align_srl_to_token_indices(
+    entities: list[dict],
+    indexed_sentence_token: dict[int, str],
+    verb_idx: int,
+) -> dict[int, set[str]]:
+    """SRL エンティティの文字スパンを indexed_sentence_token のインデックスにマップする。
+
+    Returns: {token_idx: set[entity_group_label]}
+    """
+    token_spans = _build_token_char_spans(indexed_sentence_token, verb_idx)
+    token_labels: dict[int, set[str]] = {idx: set() for idx, _, _ in token_spans}
+    for entity in entities:
+        e_start = entity.get("start", 0)
+        e_end = entity.get("end", 0)
+        label = entity.get("entity_group", "")
+        has_v_marker = "[ v ]" in entity.get("word", "")
+        for tok_idx, t_start, t_end in token_spans:
+            if max(e_start, t_start) < min(e_end, t_end):
+                token_labels[tok_idx].add(label)
+                if has_v_marker:
+                    token_labels[tok_idx].add("V")
+    return token_labels
+
+
+def _build_pipeline(model: str, device: int) -> object:
+    from transformers import pipeline as hf_pipeline  # noqa: PLC0415
+
+    return hf_pipeline("token-classification", model=model, device=device)
 
 
 class LLMErrorCorrector(metaclass=ABCMeta):
@@ -220,3 +270,116 @@ class OllamaLLMErrorCorrector(LLMErrorCorrector):
                 print(f"  [WARN] CSV parse failed (attempt {n}), retrying in {2**attempt}s...", file=sys.stderr)
                 time.sleep(2**attempt)
         return None
+
+
+@dataclass
+class BertSrlConfig:
+    model: str = "dannashao/bert-base-uncased-finetuned-advanced-srl_arg"
+    device: int = -1
+    batch_size: int = 8
+
+
+class BertSrlCorrector(LLMErrorCorrector):
+    """
+    Remove redundant verb arguments (e.g., adjuncts and duplicated core arguments)
+    from constructions using a BERT-based SRL model.
+    """
+
+    def __init__(self, config: BertSrlConfig) -> None:
+        self._config = config
+        self._pipe = _build_pipeline(config.model, config.device)
+
+    def correct(self, df: pd.DataFrame) -> pd.DataFrame:
+        df = df.copy()
+        df["is_fixed"] = 0
+
+        error_mask = df["is_correct"] == 0
+        if not error_mask.any():
+            return df
+
+        error_df = df.loc[error_mask]
+        orig_indices = list(error_df.index)
+
+        marked_sentences: list[str | None] = [
+            self._mark_verb(row["indexed_token"], row["indexed_sentence_token"]) for _, row in error_df.iterrows()
+        ]
+
+        srl_results = self._run_srl_batch(marked_sentences)
+
+        for i, (orig_idx, (_, row)) in enumerate(zip(orig_indices, error_df.iterrows())):
+            entities = srl_results[i]
+            if entities is None:
+                continue
+            new_construction, new_indexed_token = self._apply_srl(
+                str(row["construction"]),
+                entities,
+                row["indexed_token"],
+                row["indexed_sentence_token"],
+            )
+            if new_construction != str(row["construction"]) or new_indexed_token != dict(row["indexed_token"]):
+                df.at[orig_idx, "construction"] = new_construction
+                df.at[orig_idx, "indexed_token"] = new_indexed_token
+                df.at[orig_idx, "is_fixed"] = 1
+
+        return df
+
+    def _mark_verb(
+        self,
+        indexed_token: dict[int, str],
+        indexed_sentence_token: dict[int, str],
+    ) -> str | None:
+        verb_idx = min(indexed_token.keys())
+        if verb_idx not in indexed_sentence_token:
+            return None
+
+        parts = []
+        for idx, token in sorted(indexed_sentence_token.items()):
+            parts.append(f"[V] {token}" if idx == verb_idx else token)
+        return " ".join(parts)
+
+    def _run_srl_batch(self, marked_sentences: list[str | None]) -> list[list[dict] | None]:
+        results: list[list[dict] | None] = [None] * len(marked_sentences)
+        valid = [(i, s) for i, s in enumerate(marked_sentences) if s is not None]
+        if not valid:
+            return results
+
+        valid_indices, valid_sents = zip(*valid)
+
+        for batch_start in range(0, len(valid_sents), self._config.batch_size):
+            batch = list(valid_sents[batch_start : batch_start + self._config.batch_size])
+            batch_results = self._pipe(batch, aggregation_strategy="simple")
+            for j, result in enumerate(batch_results):
+                results[valid_indices[batch_start + j]] = result
+
+        return results
+
+    def _apply_srl(
+        self,
+        construction: str,
+        entities: list[dict],
+        indexed_token: dict[int, str],
+        indexed_sentence_token: dict[int, str],
+    ) -> tuple[str, dict[int, str]]:
+        verb_idx = min(indexed_token.keys())
+        token_labels = _align_srl_to_token_indices(entities, indexed_sentence_token, verb_idx)
+        parts = _ELEMENT_RE.findall(construction)
+        sorted_keys = sorted(indexed_token.keys())
+        seen_arg_parts: set[tuple[str, str]] = set()
+        kept_parts: list[str] = []
+        kept_keys: list[int] = []
+        for i, part in enumerate(parts):
+            if i >= len(sorted_keys):
+                kept_parts.append(part)
+                continue
+            tok_key = sorted_keys[i]
+            labels = token_labels.get(tok_key, set())
+            core_args = {lbl for lbl in labels if _CORE_ARG_RE.match(lbl)}
+            if "V" not in labels and not core_args:
+                continue  # adjunct
+            if "V" not in labels and all((arg, part) in seen_arg_parts for arg in core_args):
+                continue  # 同一 (ARGn, tag) ペアが既出 → 重複
+            kept_parts.append(part)
+            kept_keys.append(tok_key)
+            for arg in core_args:
+                seen_arg_parts.add((arg, part))
+        return "-".join(kept_parts), {k: indexed_token[k] for k in kept_keys}
