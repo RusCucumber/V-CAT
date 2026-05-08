@@ -30,7 +30,35 @@ class VSFConstructor(metaclass=ABCMeta):
 
     @property
     @abstractmethod
-    def parser(self) -> Parser | BatchProcessingParser:
+    def parser(self) -> Parser:
+        raise NotImplementedError
+
+    @property
+    @abstractmethod
+    def verb_detector(self) -> VerbDetector:
+        raise NotImplementedError
+
+    @property
+    @abstractmethod
+    def verb_dependent_token_identifier(self) -> VerbDependentTokenIdentifier:
+        raise NotImplementedError
+
+    @property
+    @abstractmethod
+    def vsf_string_constructor(self) -> VSFStringConstructor:
+        raise NotImplementedError
+
+
+class BatchVSFConstructor(metaclass=ABCMeta):
+    @abstractmethod
+    def construct_batch(
+        self, docs: list[str]
+    ) -> list[tuple[list[Token], list[tuple[str, list[Token]] | tuple[None, None]]]]:
+        raise NotImplementedError
+
+    @property
+    @abstractmethod
+    def parser(self) -> BatchProcessingParser:
         raise NotImplementedError
 
     @property
@@ -125,7 +153,7 @@ class VerbTypeTaggedVSFConstructor(VSFConstructor):
         return verb_list, vsf_result_list
 
 
-class BatchProcessingVerbTypeTaggedVSFConstructor(VSFConstructor):
+class BatchProcessingVerbTypeTaggedVSFConstructor(BatchVSFConstructor):
     def __init__(
         self,
         batch_size: int = 32,
@@ -140,36 +168,31 @@ class BatchProcessingVerbTypeTaggedVSFConstructor(VSFConstructor):
         self._vsf_string_constructor = VerbTypeTaggedVSFStringConstuctor()
 
     @property
-    def parser(self):
+    def parser(self) -> BatchProcessingEnUdL1CombinedTrfParser:
         return self._parser
 
     @property
-    def verb_detector(self):
+    def verb_detector(self) -> TargetVerbDetector:
         return self._verb_detector
 
     @property
-    def verb_dependent_token_identifier(self):
+    def verb_dependent_token_identifier(self) -> RightwardVerbDependentTokenIdentifier:
         return self._verb_dependent_token_identifier
 
     @property
-    def vsf_string_constructor(self):
+    def vsf_string_constructor(self) -> VerbTypeTaggedVSFStringConstuctor:
         return self._vsf_string_constructor
 
-    def construct(self, docs: list[str]) -> tuple[list[Token], list[tuple[str, list[Token]] | tuple[None, None]]]:
+    def construct_batch(
+        self, docs: list[str]
+    ) -> list[tuple[list[Token], list[tuple[str, list[Token]] | tuple[None, None]]]]:
         doc_parsed_list = self.parser(docs)
 
-        verb_list = []
-        verb_dependent_tokens_list = []
-        vsf_result_list = []
-
-        # TODO: この実装では、token ライフタイムが construct() 内に限定されてしまうため、要修正
+        results = []
         for doc_parsed in doc_parsed_list:
             _verb_list = self.verb_detector(doc_parsed)
             _verb_dependent_tokens_list = self._verb_dependent_token_identifier(_verb_list)
             _vsf_result_list = self.vsf_string_constructor(_verb_list, _verb_dependent_tokens_list)
+            results.append((_verb_list, _vsf_result_list))
 
-            verb_list.extend(_verb_list)
-            verb_dependent_tokens_list.extend(_verb_dependent_tokens_list)
-            vsf_result_list.extend(_vsf_result_list)
-
-        return verb_list, vsf_result_list
+        return results

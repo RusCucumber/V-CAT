@@ -4,7 +4,11 @@ import pytest
 import spacy
 from spacy.tokens import Doc, Token
 
-from vsf_freq_counter.pipeline.vsf_constructor import RefinedTAASSCVACConstructor, VSFConstructor
+from vsf_freq_counter.pipeline.vsf_constructor import (
+    BatchProcessingVerbTypeTaggedVSFConstructor,
+    RefinedTAASSCVACConstructor,
+    VSFConstructor,
+)
 
 
 @pytest.fixture(scope="module")
@@ -46,6 +50,17 @@ def expectations():
     ]
 
     return verb_list, vsf_string_list
+
+
+@pytest.fixture(scope="module")
+def batch_vsf_constructor():
+    return BatchProcessingVerbTypeTaggedVSFConstructor()
+
+
+@pytest.fixture(scope="module")
+def sample_batch_documents():
+    # 既存テストの 3 文を個別ドキュメントとして分割
+    return ["I ate sushi.", "I eat rice everyday.", "I have to eat rice."]
 
 
 def test_vsf_constructor_abstract_return_type_annotation():
@@ -91,3 +106,48 @@ def test_vsf_constructor(vsf_constructor, sample_document, expectations):
 
     vsf_string_list_result_str = [item[0] for item in vsf_string_list_result]
     assert vsf_string_list_expect == vsf_string_list_result_str
+
+
+# ── BatchProcessingVerbTypeTaggedVSFConstructor テスト ──────────────────────
+
+def test_batch_construct_returns_per_doc_list(batch_vsf_constructor, sample_batch_documents):
+    """construct_batch() がドキュメントごとの結果リストを返すことを検証する"""
+    results = batch_vsf_constructor.construct_batch(sample_batch_documents)
+
+    assert isinstance(results, list)
+    assert len(results) == len(sample_batch_documents)
+
+    for verb_list, vsf_result_list in results:
+        assert isinstance(verb_list, list)
+        assert isinstance(vsf_result_list, list)
+        assert len(verb_list) == len(vsf_result_list)
+        for item in vsf_result_list:
+            assert isinstance(item, tuple)
+            assert len(item) == 2
+
+
+def test_batch_construct_token_lifetime(batch_vsf_constructor, sample_batch_documents):
+    """construct_batch() 返却後も Token が有効であることを検証する"""
+    results = batch_vsf_constructor.construct_batch(sample_batch_documents)
+
+    # 結果を保持したまま Token にアクセスできる（Doc が GC されていない）
+    for verb_list, vsf_result_list in results:
+        for verb in verb_list:
+            _ = verb.text
+        for vsf_str, vsf_tokens in vsf_result_list:
+            if vsf_tokens is not None:
+                for tok in vsf_tokens:
+                    _ = tok.text
+
+
+def test_batch_construct_verb_counts(batch_vsf_constructor, sample_batch_documents):
+    """各ドキュメントの動詞数が正しいことを検証する"""
+    # "I ate sushi." → 1 verb (ate)
+    # "I eat rice everyday." → 1 verb (eat)
+    # "I have to eat rice." → 2 verbs (have, eat)
+    expected_verb_counts = [1, 1, 2]
+
+    results = batch_vsf_constructor.construct_batch(sample_batch_documents)
+
+    for (verb_list, _), expected_count in zip(results, expected_verb_counts):
+        assert len(verb_list) == expected_count
