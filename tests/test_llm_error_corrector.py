@@ -14,9 +14,9 @@ from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_co
     BertSrlOblRemover,
     OllamaCorrectionConfig,
     OllamaLLMErrorCorrector,
+    _align_srl_to_token_indices,
+    _build_token_char_spans,
     _convert_indexed_token_str,
-    _is_prep_core_srl,
-    _normalize_prep,
     _parse_correction_csv,
 )
 
@@ -488,40 +488,106 @@ class TestOllamaLLMErrorCorrectorHttpError:
 _MODULE = "vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector"
 
 
-# --- _normalize_prep / _is_prep_core_srl ------------------------------------
+# --- _build_token_char_spans ------------------------------------------------
 
 
-class TestNormalizePrepAndIsPrepCoreSrl:
-    def test_normalize_prep_already_simple(self) -> None:
-        assert _normalize_prep("to") == "to"
+class TestBuildTokenCharSpans:
+    """_build_token_char_spans() のユニットテスト"""
 
-    def test_normalize_prep_strips_suffix_after_hyphen(self) -> None:
-        assert _normalize_prep("to-inf") == "to"
+    def test_verb_in_middle(self) -> None:
+        # "She [V] talked to him"
+        # She:[0,3) [V] talked:[4,14) to:[15,17) him:[18,21)
+        result = _build_token_char_spans({0: "She", 1: "talked", 2: "to", 3: "him"}, verb_idx=1)
+        assert result == [(0, 0, 3), (1, 4, 14), (2, 15, 17), (3, 18, 21)]
 
-    def test_normalize_prep_strips_suffix_after_colon(self) -> None:
-        assert _normalize_prep("in:loc") == "in"
+    def test_verb_at_start(self) -> None:
+        # "[V] go home"
+        # [V] go:[0,6) home:[7,11)
+        result = _build_token_char_spans({0: "go", 1: "home"}, verb_idx=0)
+        assert result == [(0, 0, 6), (1, 7, 11)]
 
-    def test_normalize_prep_lowercase(self) -> None:
-        assert _normalize_prep("  IN  ") == "in"
+    def test_single_verb_token(self) -> None:
+        # "[V] run" = 7 chars
+        result = _build_token_char_spans({0: "run"}, verb_idx=0)
+        assert result == [(0, 0, 7)]
 
-    def test_is_prep_core_srl_arg0_returns_true(self) -> None:
-        entities = [{"entity_group": "ARG0", "word": "John"}]
-        assert _is_prep_core_srl(entities, "john") is True
+    def test_non_verb_tokens_no_prefix(self) -> None:
+        # "I [V] go"
+        # I:[0,1) [V] go:[2,8)
+        result = _build_token_char_spans({0: "I", 1: "go"}, verb_idx=1)
+        assert result == [(0, 0, 1), (1, 2, 8)]
 
-    def test_is_prep_core_srl_arg1_returns_true(self) -> None:
-        entities = [{"entity_group": "ARG1", "word": "to school and back"}]
-        assert _is_prep_core_srl(entities, "to") is True
+    def test_sorted_by_token_index(self) -> None:
+        # indices not contiguous: 0, 2, 5
+        result = _build_token_char_spans({5: "there", 0: "Go", 2: "over"}, verb_idx=0)
+        # sorted order: 0, 2, 5
+        # [V] Go:[0,6) over:[7,11) there:[12,17)
+        assert result == [(0, 0, 6), (2, 7, 11), (5, 12, 17)]
 
-    def test_is_prep_core_srl_argm_returns_false(self) -> None:
-        entities = [{"entity_group": "ARGM-LOC", "word": "in the park"}]
-        assert _is_prep_core_srl(entities, "in") is False
 
-    def test_is_prep_core_srl_no_matching_prep_returns_false(self) -> None:
-        entities = [{"entity_group": "ARG1", "word": "to school"}]
-        assert _is_prep_core_srl(entities, "in") is False
+# --- _align_srl_to_token_indices --------------------------------------------
 
-    def test_is_prep_core_srl_empty_entities_returns_false(self) -> None:
-        assert _is_prep_core_srl([], "to") is False
+
+class TestAlignSrlToTokenIndices:
+    """_align_srl_to_token_indices() のユニットテスト"""
+
+    # "She [V] talked to him": She:[0,3) [V]talked:[4,14) to:[15,17) him:[18,21)
+    _IST = {0: "She", 1: "talked", 2: "to", 3: "him"}
+    _VERB_IDX = 1
+
+    def test_entity_covers_single_token(self) -> None:
+        entities = [{"entity_group": "V", "start": 4, "end": 14}]
+        result = _align_srl_to_token_indices(entities, self._IST, self._VERB_IDX)
+        assert result[0] == set()
+        assert result[1] == {"V"}
+        assert result[2] == set()
+        assert result[3] == set()
+
+    def test_entity_covers_multiple_tokens(self) -> None:
+        entities = [{"entity_group": "ARG1", "start": 15, "end": 21}]
+        result = _align_srl_to_token_indices(entities, self._IST, self._VERB_IDX)
+        assert "ARG1" in result[2]
+        assert "ARG1" in result[3]
+        assert "ARG1" not in result[0]
+        assert "ARG1" not in result[1]
+
+    def test_multiple_entities_assigned_separately(self) -> None:
+        entities = [
+            {"entity_group": "V", "start": 4, "end": 14},
+            {"entity_group": "ARG1", "start": 15, "end": 21},
+        ]
+        result = _align_srl_to_token_indices(entities, self._IST, self._VERB_IDX)
+        assert result[1] == {"V"}
+        assert result[2] == {"ARG1"}
+        assert result[3] == {"ARG1"}
+
+    def test_entity_without_start_end_assigns_no_labels(self) -> None:
+        # start/end なし → graceful degradation、ラベル付与なし
+        entities = [{"entity_group": "ARG1", "word": "talked"}]
+        result = _align_srl_to_token_indices(entities, self._IST, self._VERB_IDX)
+        assert all(labels == set() for labels in result.values())
+
+    def test_empty_entities_all_labels_empty(self) -> None:
+        result = _align_srl_to_token_indices([], self._IST, self._VERB_IDX)
+        assert all(labels == set() for labels in result.values())
+
+    def test_overlapping_entities_accumulate_labels(self) -> None:
+        # 同一トークンに複数エンティティが重なる場合
+        entities = [
+            {"entity_group": "V", "start": 4, "end": 14},
+            {"entity_group": "ARG0", "start": 4, "end": 14},
+        ]
+        result = _align_srl_to_token_indices(entities, self._IST, self._VERB_IDX)
+        assert result[1] == {"V", "ARG0"}
+
+    def test_entity_word_containing_v_marker_adds_v_label(self) -> None:
+        # entity_group が "V" でなくても word に "[V]" が含まれれば "V" ラベルが付与される
+        entities = [{"entity_group": "ARG0", "word": "[V] talked", "start": 4, "end": 14}]
+        result = _align_srl_to_token_indices(entities, self._IST, self._VERB_IDX)
+        assert result[1] == {"ARG0", "V"}
+        assert result[0] == set()
+        assert result[2] == set()
+        assert result[3] == set()
 
 
 # --- fixtures for BertSrlOblRemover -----------------------------------------
@@ -567,17 +633,29 @@ def _make_mock_pipe(side_effect: object) -> MagicMock:
 
 # --- TestBertSrlOblRemoverNormalCase ----------------------------------------
 
+# obl_sample_df row 0: "She [V] talked to him"
+#   She:[0,3)  [V] talked:[4,14)  to:[15,17)  him:[18,21)
+# obl_sample_df row 2: "He [V] went in there"
+#   He:[0,2)  [V] went:[3,11)  in:[12,14)  there:[15,20)
+
+_ROW0_V_ENTITY = {"entity_group": "ARG0", "word": "[V] talked", "start": 4, "end": 14}
+_ROW0_ARG1_ENTITY = {"entity_group": "ARG1", "word": "to him", "start": 15, "end": 21}
+_ROW0_ARGMLOC_ENTITY = {"entity_group": "ARGM-LOC", "word": "to him", "start": 15, "end": 21}
+
+_ROW2_V_ENTITY = {"entity_group": "ARG0", "word": "[V] went", "start": 3, "end": 11}
+_ROW2_ARG1_ENTITY = {"entity_group": "ARG1", "word": "in there", "start": 12, "end": 20}
+_ROW2_ARGMLOC_ENTITY = {"entity_group": "ARGM-LOC", "word": "in there", "start": 12, "end": 20}
+
 
 class TestBertSrlOblRemoverNormalCase:
     """BertSrlOblRemover: 正常ケース"""
 
     def test_correct_adds_is_fixed_column(self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame) -> None:
-        # batch_size=2, error rows=2 → 1 回のバッチ呼び出しで両行の結果を返す
         pipe = _make_mock_pipe(
             [
                 [
-                    [{"entity_group": "ARG1", "word": "to him"}],
-                    [{"entity_group": "ARGM-LOC", "word": "in there"}],
+                    [_ROW0_V_ENTITY, _ROW0_ARG1_ENTITY],
+                    [_ROW2_V_ENTITY, _ROW2_ARGMLOC_ENTITY],
                 ]
             ]
         )
@@ -592,8 +670,8 @@ class TestBertSrlOblRemoverNormalCase:
         pipe = _make_mock_pipe(
             [
                 [
-                    [{"entity_group": "ARG1", "word": "to him"}],  # row 0: core
-                    [{"entity_group": "ARGM-LOC", "word": "in there"}],  # row 2: adjunct
+                    [_ROW0_V_ENTITY, _ROW0_ARG1_ENTITY],   # row 0: to は ARG1 → core → keep
+                    [_ROW2_V_ENTITY, _ROW2_ARGMLOC_ENTITY],  # row 2: in は ARGM-LOC → adjunct → remove
                 ]
             ]
         )
@@ -613,8 +691,8 @@ class TestBertSrlOblRemoverNormalCase:
         pipe = _make_mock_pipe(
             [
                 [
-                    [{"entity_group": "ARG1", "word": "to him"}],
-                    [{"entity_group": "ARG1", "word": "in the office"}],
+                    [_ROW0_V_ENTITY, _ROW0_ARG1_ENTITY],
+                    [_ROW2_V_ENTITY, _ROW2_ARG1_ENTITY],  # in は ARG1 → core → keep
                 ]
             ]
         )
@@ -637,8 +715,8 @@ class TestBertSrlOblRemoverNormalCase:
         pipe = _make_mock_pipe(
             [
                 [
-                    [{"entity_group": "ARGM-LOC", "word": "to him"}],
-                    [{"entity_group": "ARGM-LOC", "word": "in there"}],
+                    [_ROW0_V_ENTITY, _ROW0_ARGMLOC_ENTITY],
+                    [_ROW2_V_ENTITY, _ROW2_ARGMLOC_ENTITY],
                 ]
             ]
         )
@@ -649,16 +727,15 @@ class TestBertSrlOblRemoverNormalCase:
         assert "is_fixed" not in obl_sample_df.columns
 
     def test_call_alias_equals_correct(self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame) -> None:
-        # correct() と __call__() それぞれ 1 回バッチ呼び出し → 計 2 アイテム
         pipe = _make_mock_pipe(
             [
                 [
-                    [{"entity_group": "ARGM-LOC", "word": "to him"}],
-                    [{"entity_group": "ARGM-LOC", "word": "in there"}],
+                    [_ROW0_V_ENTITY, _ROW0_ARGMLOC_ENTITY],
+                    [_ROW2_V_ENTITY, _ROW2_ARGMLOC_ENTITY],
                 ],
                 [
-                    [{"entity_group": "ARGM-LOC", "word": "to him"}],
-                    [{"entity_group": "ARGM-LOC", "word": "in there"}],
+                    [_ROW0_V_ENTITY, _ROW0_ARGMLOC_ENTITY],
+                    [_ROW2_V_ENTITY, _ROW2_ARGMLOC_ENTITY],
                 ],
             ]
         )
@@ -712,14 +789,14 @@ class TestBertSrlOblRemoverSkip:
         assert result.iloc[0]["is_fixed"] == 0
         assert result.iloc[0]["construction"] == "v-obl[to]"
 
-    def test_verb_not_found_in_sentence_string_skips_row(self, srl_config: BertSrlConfig) -> None:
-        """indexed_sentence_token の verb_token が sentence に存在しない場合は is_fixed=0。"""
+    def test_verb_idx_missing_from_indexed_sentence_token_skips_row(self, srl_config: BertSrlConfig) -> None:
+        """indexed_sentence_token から verb_idx が欠落している行は is_fixed=0 のまま。"""
         df = pd.DataFrame(
             {
                 "verb": ["talk"],
                 "construction": ["v-obl[to]"],
                 "indexed_token": [{1: "talk", 2: "to"}],
-                "indexed_sentence_token": [{0: "She", 2: "to", 3: "him"}],
+                "indexed_sentence_token": [{0: "She", 2: "to", 3: "him"}],  # index 1 が欠落
                 "sentence": ["She talked to him."],
                 "is_correct": [0],
             }
@@ -731,7 +808,8 @@ class TestBertSrlOblRemoverSkip:
         assert result.iloc[0]["is_fixed"] == 0
 
     def test_no_obl_in_construction_is_fixed_stays_0(self, srl_config: BertSrlConfig) -> None:
-        """obl を含まない construction は SRL で entity が返っても is_fixed=0。"""
+        """obl を含まない construction は、全要素が core スパンにあれば is_fixed=0。"""
+        # "I [V] saw him": I:[0,1) [V]saw:[2,9) him:[10,13)
         df = pd.DataFrame(
             {
                 "verb": ["see"],
@@ -742,7 +820,10 @@ class TestBertSrlOblRemoverSkip:
                 "is_correct": [0],
             }
         )
-        pipe = MagicMock(return_value=[[{"entity_group": "ARGM-TMP", "word": "saw"}]])
+        pipe = MagicMock(return_value=[[
+            {"entity_group": "ARG0", "word": "[V] saw", "start": 2, "end": 9},
+            {"entity_group": "ARG1", "word": "him", "start": 10, "end": 13},
+        ]])
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
             corrector = BertSrlOblRemover(srl_config)
             result = corrector.correct(df)
@@ -773,11 +854,17 @@ class TestBertSrlOblRemoverBatch:
                 "is_correct": [0, 0, 0],
             }
         )
+        # "She [V] v1ed to him": She:[0,3) [V]v1ed:[4,12) to:[13,15) him:[16,19)
+        # "She [V] v2ed in there": She:[0,3) [V]v2ed:[4,12) in:[13,15) there:[16,21)
+        # "She [V] v3ed on it":  She:[0,3) [V]v3ed:[4,12) on:[13,15) it:[16,18)
         pipe = MagicMock(
             side_effect=[
-                [[{"entity_group": "ARGM-LOC", "word": "to him"}]],
-                [[{"entity_group": "ARG1", "word": "in there"}]],
-                [[{"entity_group": "ARGM-LOC", "word": "on it"}]],
+                [[{"entity_group": "ARG0", "word": "[V] v1ed", "start": 4, "end": 12},
+                  {"entity_group": "ARGM-LOC", "start": 13, "end": 19}]],  # to adjunct
+                [[{"entity_group": "ARG0", "word": "[V] v2ed", "start": 4, "end": 12},
+                  {"entity_group": "ARG1", "start": 13, "end": 21}]],       # in core
+                [[{"entity_group": "ARG0", "word": "[V] v3ed", "start": 4, "end": 12},
+                  {"entity_group": "ARGM-LOC", "start": 13, "end": 18}]],  # on adjunct
             ]
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
@@ -822,17 +909,23 @@ class TestBertSrlOblRemoverBatch:
                 "is_correct": [0, 0, 0, 0],
             }
         )
+        # "A [V] v1ed to x": A:[0,1) [V]v1ed:[2,10) to:[11,13) x:[14,15)
+        # all rows same structure (v1ed/v2ed/v3ed/v4ed are 4chars each)
         pipe = MagicMock(
             side_effect=[
                 # バッチ 1: row 0, 1
                 [
-                    [{"entity_group": "ARGM-LOC", "word": "to x"}],
-                    [{"entity_group": "ARG1", "word": "in x"}],
+                    [{"entity_group": "ARG0", "word": "[V] v1ed", "start": 2, "end": 10},
+                     {"entity_group": "ARGM-LOC", "start": 11, "end": 15}],  # to adjunct
+                    [{"entity_group": "ARG0", "word": "[V] v2ed", "start": 2, "end": 10},
+                     {"entity_group": "ARG1", "start": 11, "end": 15}],       # in core
                 ],
                 # バッチ 2: row 2, 3
                 [
-                    [{"entity_group": "ARGM-LOC", "word": "on x"}],
-                    [{"entity_group": "ARG1", "word": "by x"}],
+                    [{"entity_group": "ARG0", "word": "[V] v3ed", "start": 2, "end": 10},
+                     {"entity_group": "ARGM-LOC", "start": 11, "end": 15}],  # on adjunct
+                    [{"entity_group": "ARG0", "word": "[V] v4ed", "start": 2, "end": 10},
+                     {"entity_group": "ARG1", "start": 11, "end": 15}],       # by core
                 ],
             ]
         )
@@ -844,3 +937,69 @@ class TestBertSrlOblRemoverBatch:
         assert result.iloc[1]["is_fixed"] == 0  # in core
         assert result.iloc[2]["is_fixed"] == 1  # on adjunct
         assert result.iloc[3]["is_fixed"] == 0  # by core
+
+
+# --- TestBertSrlOblRemoverTodoCases ----------------------------------------
+
+
+class TestBertSrlOblRemoverTodoCases:
+    """BertSrlOblRemover: 旧実装の TODO ケース（インデックスベース実装で解消）"""
+
+    def test_obl_head_in_arg_span_kept(self, srl_config: BertSrlConfig) -> None:
+        """obl の head トークン（前置詞でない）が ARG スパンにある場合、obl は core として保持される。
+
+        旧実装では ARG エンティティの先頭語が前置詞と一致しないため誤って削除されていた。
+        例: "I accused him of crime" で ARG2="crime" (not "of crime")
+        """
+        # "I [V] accused him of crime"
+        # I:[0,1) [V]accused:[2,13) him:[14,17) of:[18,20) crime:[21,26)
+        df = pd.DataFrame(
+            {
+                "verb": ["accuse"],
+                "construction": ["v-obj-obl[of]"],
+                "indexed_token": [{1: "accused", 2: "him", 4: "crime"}],
+                "indexed_sentence_token": [{0: "I", 1: "accused", 2: "him", 3: "of", 4: "crime"}],
+                "sentence": ["I accused him of crime."],
+                "is_correct": [0],
+            }
+        )
+        pipe = MagicMock(return_value=[[
+            {"entity_group": "ARG0", "word": "I", "start": 0, "end": 1},
+            {"entity_group": "ARG0", "word": "[V] accused", "start": 2, "end": 13},
+            {"entity_group": "ARG1", "word": "him", "start": 14, "end": 17},
+            {"entity_group": "ARG2", "word": "crime", "start": 21, "end": 26},  # "of" は含まない
+        ]])
+        with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
+            corrector = BertSrlOblRemover(srl_config)
+            result = corrector.correct(df)
+        assert result.iloc[0]["is_fixed"] == 0
+        assert result.iloc[0]["construction"] == "v-obj-obl[of]"
+
+    def test_obl_prep_in_v_span_kept(self, srl_config: BertSrlConfig) -> None:
+        """前置詞が動詞と同じ V スパンに含まれる場合、obl は core として保持される。
+
+        例: "She accused him of raping" で V="[V] accused of raping"（動詞複合体）
+        """
+        # "She [V] accused him of raping"
+        # She:[0,3) [V]accused:[4,15) him:[16,19) of:[20,22) raping:[23,29)
+        df = pd.DataFrame(
+            {
+                "verb": ["accuse"],
+                "construction": ["v-obj-obl[of]"],
+                "indexed_token": [{1: "accused", 2: "him", 3: "of"}],
+                "indexed_sentence_token": [{0: "She", 1: "accused", 2: "him", 3: "of", 4: "raping"}],
+                "sentence": ["She accused him of raping."],
+                "is_correct": [0],
+            }
+        )
+        # V スパンが "of" を含む（動詞複合体として扱われる）
+        pipe = MagicMock(return_value=[[
+            {"entity_group": "ARG0", "word": "She", "start": 0, "end": 3},
+            {"entity_group": "ARG0", "word": "[V] accused of raping", "start": 4, "end": 29},
+            {"entity_group": "ARG1", "word": "him", "start": 16, "end": 19},
+        ]])
+        with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
+            corrector = BertSrlOblRemover(srl_config)
+            result = corrector.correct(df)
+        assert result.iloc[0]["is_fixed"] == 0
+        assert result.iloc[0]["construction"] == "v-obj-obl[of]"

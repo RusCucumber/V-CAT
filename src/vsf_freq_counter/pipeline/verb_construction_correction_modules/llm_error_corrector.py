@@ -16,7 +16,6 @@ import pandas as pd
 _OLLAMA_CHAT_PATH = "/api/chat"
 _REQUIRED_CSV_COLUMNS = {"row_id", "construction", "indexed_token"}
 
-_OBL_ELEMENT_RE = re.compile(r"^obl\[([^\]]+)\]$")
 _ELEMENT_RE = re.compile(r"[\w:]+(?:\[[^\]]*\])?")
 _CORE_ARG_RE = re.compile(r"^ARG\d+$")
 
@@ -101,29 +100,45 @@ class OllamaCorrectionConfig:
     system_prompt_path: Path = field(default_factory=lambda: Path("src/prompts/error_correction_system_prompt.md"))
 
 
+def _build_token_char_spans(
+    indexed_sentence_token: dict[int, str],
+    verb_idx: int,
+) -> list[tuple[int, int, int]]:
+    """marked sentence における各トークンの (token_idx, char_start, char_end) を返す。
 
-def _normalize_prep(token: str) -> str:
-    """前置詞トークンを正規化する（小文字化、サフィックス除去）。"""
-    token = token.strip().lower()
-    for sep in ("-", ":", ","):
-        if sep in token:
-            token = token.split(sep, 1)[0]
-    return token
+    動詞トークンは '[V] ' プレフィックスを含むスパンとして計算する。
+    """
+    spans = []
+    pos = 0
+    for idx, token in sorted(indexed_sentence_token.items()):
+        full_text = f"[V] {token}" if idx == verb_idx else token
+        spans.append((idx, pos, pos + len(full_text)))
+        pos += len(full_text) + 1
+    return spans
 
 
-# TODO: 処理を以下のように変更
-# 1. 動詞と同じ span に前置詞がある場合 (i.e., word 属性の値に [v] が含まれ、そこに obl が指す前置詞も含まれるとき; e.g., "[v] accuse of raping") → その前置詞は core として残す
-# 2. verb-construction で obl が指す名詞・形容詞・動詞が entity group ARG0-4 に属する場合 → その前置詞は core として残す (例: 入力文が I accused him of the crime. のとき、accuse の verb-construction は "v-obj-obl[of]" となり、indexed_token は {1: "accuse", 2: "him", 4: "crime"} である。このとき、of 自体は ARG0-4 のタグが付かないが、of の目的語である crime は ARG0-4 のタグが付くため、of は core として残す。現在の実装では of に ARG0-4 のタグが付与されるかどうかで判定しているため、of 自体にタグが付与されないと obl として削除されてしまう)
-# NOTE: 2 のケースは、理想的には BERT SRL のインデックスと、verb-construction のインデックスをアライメントし、文字列一致ではなくインデックスベースで判定するのが望ましい。→ BERT SRL は句読点を直前のトークンに結合する傾向があるが、verb-construction のインデックスは句読点を分割している (i.e., COCA の text のまま); ただし、句読点以外にもトークンに結合される語がある可能性があるため、単純に句読点だけを考慮するのは不十分な可能性。
-# 知りたい情報は、indexed_sentence_token ベースで、どの span が ARG0-4 に属するか。これを抽出する補助関数を実装し、上記の 1, 2 に基づいた _is_prep_core_srl の修正を行う
-def _is_prep_core_srl(entities: list[dict], prep: str) -> bool:
-    """SRL entities 中で prep の最初の語が ARG0-4 に属するかを返す。"""
+def _align_srl_to_token_indices(
+    entities: list[dict],
+    indexed_sentence_token: dict[int, str],
+    verb_idx: int,
+) -> dict[int, set[str]]:
+    """SRL エンティティの文字スパンを indexed_sentence_token のインデックスにマップする。
+
+    Returns: {token_idx: set[entity_group_label]}
+    """
+    token_spans = _build_token_char_spans(indexed_sentence_token, verb_idx)
+    token_labels: dict[int, set[str]] = {idx: set() for idx, _, _ in token_spans}
     for entity in entities:
-        first_word = entity.get("word", "").strip().lower().split()[0] if entity.get("word", "").strip() else ""
-        if first_word == prep:
-            if _CORE_ARG_RE.match(entity.get("entity_group", "")):
-                return True
-    return False
+        e_start = entity.get("start", 0)
+        e_end = entity.get("end", 0)
+        label = entity.get("entity_group", "")
+        has_v_marker = "[ v ]" in entity.get("word", "")
+        for tok_idx, t_start, t_end in token_spans:
+            if max(e_start, t_start) < min(e_end, t_end):
+                token_labels[tok_idx].add(label)
+                if has_v_marker:
+                    token_labels[tok_idx].add("V")
+    return token_labels
 
 
 def _build_pipeline(model: str, device: int) -> object:
@@ -281,8 +296,7 @@ class BertSrlOblRemover(LLMErrorCorrector):
         orig_indices = list(error_df.index)
 
         marked_sentences: list[str | None] = [
-            self._mark_verb(row["indexed_token"], row["indexed_sentence_token"])
-            for _, row in error_df.iterrows()
+            self._mark_verb(row["indexed_token"], row["indexed_sentence_token"]) for _, row in error_df.iterrows()
         ]
 
         srl_results = self._run_srl_batch(marked_sentences)
@@ -291,7 +305,12 @@ class BertSrlOblRemover(LLMErrorCorrector):
             entities = srl_results[i]
             if entities is None:
                 continue
-            new_construction = self._apply_srl(str(row["construction"]), entities)
+            new_construction = self._apply_srl(
+                str(row["construction"]),
+                entities,
+                row["indexed_token"],
+                row["indexed_sentence_token"],
+            )
             if new_construction != row["construction"]:
                 df.at[orig_idx, "construction"] = new_construction
                 df.at[orig_idx, "is_fixed"] = 1
@@ -328,15 +347,23 @@ class BertSrlOblRemover(LLMErrorCorrector):
 
         return results
 
-    def _apply_srl(self, construction: str, entities: list[dict]) -> str:
+    def _apply_srl(
+        self,
+        construction: str,
+        entities: list[dict],
+        indexed_token: dict[int, str],
+        indexed_sentence_token: dict[int, str],
+    ) -> str:
+        verb_idx = min(indexed_token.keys())
+        token_labels = _align_srl_to_token_indices(entities, indexed_sentence_token, verb_idx)
         parts = _ELEMENT_RE.findall(construction)
+        sorted_keys = sorted(indexed_token.keys())
         kept = []
-        for part in parts:
-            m = _OBL_ELEMENT_RE.match(part)
-            if m is None:
+        for i, part in enumerate(parts):
+            if i >= len(sorted_keys):
                 kept.append(part)
-            else:
-                prep = _normalize_prep(m.group(1))
-                if _is_prep_core_srl(entities, prep):
-                    kept.append(part)
+                continue
+            labels = token_labels.get(sorted_keys[i], set())
+            if any(_CORE_ARG_RE.match(lbl) or lbl == "V" for lbl in labels):
+                kept.append(part)
         return "-".join(kept)
