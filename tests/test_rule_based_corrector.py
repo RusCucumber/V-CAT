@@ -1,4 +1,4 @@
-"""RuleBasedCorrector / PMIBasedOblRemover のユニットテスト"""
+"""RuleBasedCorrector / PMIBasedOblRemover / OvertaggedElementRemover のユニットテスト"""
 
 from __future__ import annotations
 
@@ -11,6 +11,11 @@ import pytest
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
     PMIBasedOblRemover,
     RuleBasedCorrector,
+)
+from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
+    OvertaggedElementRemover,
+    _apply_overtag_reduction,
+    _get_base_type,
 )
 
 
@@ -465,3 +470,378 @@ class TestPMIBasedOblRemoverCallAlias:
         remover = PMIBasedOblRemover(threshold=0.0)
         df = _make_obl_freq_table()
         pd.testing.assert_frame_equal(remover.correct(df), remover(df))
+
+
+# ---------------------------------------------------------------------------
+# OvertaggedElementRemover テスト用フィクスチャ
+# ---------------------------------------------------------------------------
+
+
+def _make_correction_df(
+    constructions: list[str],
+    indexed_tokens: list[dict],
+    is_correct: list[int],
+    verbs: list[str] | None = None,
+) -> pd.DataFrame:
+    n = len(constructions)
+    return pd.DataFrame(
+        {
+            "verb": verbs if verbs is not None else ["go"] * n,
+            "construction": constructions,
+            "indexed_token": indexed_tokens,
+            "is_correct": is_correct,
+        }
+    )
+
+
+# ---------------------------------------------------------------------------
+# Task A: _get_base_type 単体テスト
+# ---------------------------------------------------------------------------
+
+
+class TestGetBaseType:
+    def test_element_without_bracket(self):
+        assert _get_base_type("obj") == "obj"
+
+    def test_element_with_simple_bracket(self):
+        assert _get_base_type("obl[in]") == "obl"
+
+    def test_element_with_hyphenated_bracket(self):
+        assert _get_base_type("comp[bare-inf]") == "comp"
+
+    def test_compound_prt(self):
+        assert _get_base_type("compound:prt") == "compound:prt"
+
+    def test_verb_element(self):
+        assert _get_base_type("v") == "v"
+
+    def test_comp_with_dash_prefix(self):
+        assert _get_base_type("comp[-ing]") == "comp"
+
+    def test_vcop(self):
+        assert _get_base_type("vcop") == "vcop"
+
+    def test_obl_with_preposition(self):
+        assert _get_base_type("obl[on]") == "obl"
+
+
+# ---------------------------------------------------------------------------
+# Task B: _apply_overtag_reduction — 変化なしケース
+# ---------------------------------------------------------------------------
+
+
+class TestApplyOvertagReductionNoChange:
+    def test_only_verb_element(self):
+        assert _apply_overtag_reduction(["v"]) == [0]
+
+    def test_one_verb_arg(self):
+        assert _apply_overtag_reduction(["v", "obj"]) == [0, 1]
+
+    def test_two_verb_args_same_type(self):
+        assert _apply_overtag_reduction(["v", "obl[in]", "obl[on]"]) == [0, 1, 2]
+
+    def test_two_verb_args_different_types(self):
+        assert _apply_overtag_reduction(["v", "obj", "comp"]) == [0, 1, 2]
+
+    def test_compound_prt_not_counted_as_verb_arg(self):
+        """compound:prt は verb arg にカウントしないため、obj+obl の2つで変化なし"""
+        result = _apply_overtag_reduction(["v", "compound:prt", "obj", "obl[in]"])
+        assert result == [0, 1, 2, 3]
+
+    def test_compound_prt_with_two_verb_args(self):
+        result = _apply_overtag_reduction(["v", "obj", "compound:prt", "comp"])
+        assert result == [0, 1, 2, 3]
+
+    def test_empty_elements(self):
+        assert _apply_overtag_reduction([]) == []
+
+    def test_vcop_not_a_verb_arg(self):
+        """vcop は verb arg でないため、obj+comp の2つで変化なし"""
+        assert _apply_overtag_reduction(["vcop", "obj", "comp"]) == [0, 1, 2]
+
+
+# ---------------------------------------------------------------------------
+# Task C: _apply_overtag_reduction — Rule a（同一 base type）
+# ---------------------------------------------------------------------------
+
+
+class TestApplyOvertagReductionRuleA:
+    def test_three_obj_keeps_first_two(self):
+        """v-obj-obj-obj → v-obj-obj"""
+        result = _apply_overtag_reduction(["v", "obj", "obj", "obj"])
+        assert result == [0, 1, 2]
+
+    def test_four_obj_keeps_first_two(self):
+        """v-obj-obj-obj-obj → v-obj-obj"""
+        result = _apply_overtag_reduction(["v", "obj", "obj", "obj", "obj"])
+        assert result == [0, 1, 2]
+
+    def test_three_obl_with_brackets(self):
+        """v-obl[on]-obl[in]-obl[up] → v-obl[on]-obl[in]"""
+        result = _apply_overtag_reduction(["v", "obl[on]", "obl[in]", "obl[up]"])
+        assert result == [0, 1, 2]
+
+    def test_four_comp_with_brackets(self):
+        """v-comp[-ing]-comp[that]-comp-comp[bare-inf] → v-comp[-ing]-comp[that]"""
+        result = _apply_overtag_reduction(["v", "comp[-ing]", "comp[that]", "comp", "comp[bare-inf]"])
+        assert result == [0, 1, 2]
+
+    def test_verb_element_always_preserved(self):
+        result = _apply_overtag_reduction(["v", "obj", "obj", "obj"])
+        assert 0 in result
+
+    def test_compound_prt_preserved_in_rule_a(self):
+        """compound:prt は除去されない"""
+        result = _apply_overtag_reduction(["v", "obj", "compound:prt", "obj", "obj"])
+        # obj は3つ → Rule a: 最初の2つを保持 → idx 1, 3 を保持。compound:prt (idx 2) は常に保持
+        assert 0 in result  # v
+        assert 1 in result  # 1st obj
+        assert 2 in result  # compound:prt
+        assert 3 in result  # 2nd obj
+        assert 4 not in result  # 3rd obj は削除
+
+    def test_result_length_reduced(self):
+        result = _apply_overtag_reduction(["v", "obj", "obj", "obj"])
+        assert len(result) == 3  # v + 2 obj
+
+    def test_three_comp(self):
+        """v-comp-comp-comp → v-comp-comp"""
+        result = _apply_overtag_reduction(["v", "comp", "comp", "comp"])
+        assert result == [0, 1, 2]
+
+
+# ---------------------------------------------------------------------------
+# Task D: _apply_overtag_reduction — Rule b（異種 base type）
+# ---------------------------------------------------------------------------
+
+
+class TestApplyOvertagReductionRuleB:
+    def test_obj_obj_comp_comp(self):
+        """v-obj-obj-comp-comp → v-obj-comp"""
+        result = _apply_overtag_reduction(["v", "obj", "obj", "comp", "comp"])
+        assert result == [0, 1, 3]
+
+    def test_obj_obj_obl_obl(self):
+        """v-obj-obj-obl[in]-obl[on] → v-obj-obl[in]"""
+        result = _apply_overtag_reduction(["v", "obj", "obj", "obl[in]", "obl[on]"])
+        assert result == [0, 1, 3]
+
+    def test_obl_obl_comp_comp(self):
+        """v-obl[in]-obl[on]-comp-comp[that] → v-obl[in]-comp"""
+        result = _apply_overtag_reduction(["v", "obl[in]", "obl[on]", "comp", "comp[that]"])
+        assert result == [0, 1, 3]
+
+    def test_three_distinct_types_keeps_first_two(self):
+        """v-obj-comp-obl → v-obj-comp（3種 → 最初の2種のみ）"""
+        result = _apply_overtag_reduction(["v", "obj", "comp", "obl"])
+        assert result == [0, 1, 2]
+
+    def test_stops_after_two_distinct_types(self):
+        """v-obj-comp-obl[in]-obl[on] → v-obj-comp"""
+        result = _apply_overtag_reduction(["v", "obj", "comp", "obl[in]", "obl[on]"])
+        assert result == [0, 1, 2]
+
+    def test_result_has_exactly_two_verb_args(self):
+        result = _apply_overtag_reduction(["v", "obj", "obj", "comp", "comp"])
+        kept_elements = ["v", "obj", "obj", "comp", "comp"]
+        kept = [kept_elements[i] for i in result]
+        verb_args = [e for e in kept if _get_base_type(e) in {"obj", "comp", "obl"}]
+        assert len(verb_args) == 2
+
+    def test_order_preserved(self):
+        """保持するインデックスは昇順"""
+        result = _apply_overtag_reduction(["v", "obj", "obj", "comp", "comp"])
+        assert result == sorted(result)
+
+    def test_obj_comp_obl_with_duplicates(self):
+        """v-obj-obj-comp-obl → v-obj-comp"""
+        result = _apply_overtag_reduction(["v", "obj", "obj", "comp", "obl"])
+        assert result == [0, 1, 3]
+
+
+# ---------------------------------------------------------------------------
+# Task E: OvertaggedElementRemover — correct() 結合テスト
+# ---------------------------------------------------------------------------
+
+
+class TestOvertaggedElementRemoverCorrect:
+    def _make_df(self) -> pd.DataFrame:
+        return _make_correction_df(
+            constructions=[
+                "v-obj-comp",         # is_correct=1: 変化なし
+                "v-obj-obj-obj",      # Rule a: → v-obj-obj
+                "v-obj-obj-comp-comp",  # Rule b: → v-obj-comp
+                "v-obl[in]-obl[on]",  # verb args=2: 変化なし
+            ],
+            indexed_tokens=[
+                {1: "see", 2: "him", 3: "break"},
+                {1: "eat", 2: "a", 3: "b", 4: "c"},
+                {1: "put", 2: "it", 3: "x", 4: "y", 5: "z"},
+                {1: "go", 2: "in", 3: "on"},
+            ],
+            is_correct=[1, 0, 0, 0],
+            verbs=["see", "eat", "put", "go"],
+        )
+
+    def test_adds_is_fixed_column(self):
+        df = self._make_df()
+        result = OvertaggedElementRemover().correct(df)
+        assert "is_fixed" in result.columns
+
+    def test_is_correct_1_row_not_modified(self):
+        df = self._make_df()
+        result = OvertaggedElementRemover().correct(df)
+        assert result.iloc[0]["construction"] == "v-obj-comp"
+        assert result.iloc[0]["is_fixed"] == 0
+
+    def test_rule_a_construction_reduced(self):
+        df = self._make_df()
+        result = OvertaggedElementRemover().correct(df)
+        assert result.iloc[1]["construction"] == "v-obj-obj"
+        assert result.iloc[1]["is_fixed"] == 1
+
+    def test_rule_b_construction_reduced(self):
+        df = self._make_df()
+        result = OvertaggedElementRemover().correct(df)
+        assert result.iloc[2]["construction"] == "v-obj-comp"
+        assert result.iloc[2]["is_fixed"] == 1
+
+    def test_no_overtag_row_unchanged(self):
+        """verb args=2 の行は変化なし"""
+        df = self._make_df()
+        result = OvertaggedElementRemover().correct(df)
+        assert result.iloc[3]["construction"] == "v-obl[in]-obl[on]"
+        assert result.iloc[3]["is_fixed"] == 0
+
+    def test_row_count_preserved(self):
+        df = self._make_df()
+        result = OvertaggedElementRemover().correct(df)
+        assert len(result) == len(df)
+
+    def test_does_not_modify_input_df(self):
+        df = self._make_df()
+        original_constructions = df["construction"].tolist()
+        OvertaggedElementRemover().correct(df)
+        assert df["construction"].tolist() == original_constructions
+        assert "is_fixed" not in df.columns
+
+    def test_call_alias_equals_correct(self):
+        remover = OvertaggedElementRemover()
+        df = self._make_df()
+        pd.testing.assert_frame_equal(remover.correct(df), remover(df))
+
+    def test_all_is_correct_1_no_modification(self):
+        df = _make_correction_df(
+            constructions=["v-obj-obj-obj", "v-comp-comp-comp"],
+            indexed_tokens=[{1: "a", 2: "b", 3: "c", 4: "d"}, {1: "x", 2: "y", 3: "z", 4: "w"}],
+            is_correct=[1, 1],
+        )
+        result = OvertaggedElementRemover().correct(df)
+        assert result["is_fixed"].tolist() == [0, 0]
+        assert result["construction"].tolist() == ["v-obj-obj-obj", "v-comp-comp-comp"]
+
+
+# ---------------------------------------------------------------------------
+# Task F: OvertaggedElementRemover — indexed_token 同期テスト
+# ---------------------------------------------------------------------------
+
+
+class TestOvertaggedElementRemoverIndexedTokenSync:
+    def test_rule_a_token_keys_reduced(self):
+        """v-obj-obj-obj → v-obj-obj: indexed_token のキーが3つに減る"""
+        df = _make_correction_df(
+            constructions=["v-obj-obj-obj"],
+            indexed_tokens=[{1: "v_tok", 2: "a", 3: "b", 4: "c"}],
+            is_correct=[0],
+        )
+        result = OvertaggedElementRemover().correct(df)
+        it = result.iloc[0]["indexed_token"]
+        assert len(it) == 3
+        assert set(it.keys()) == {1, 2, 3}
+
+    def test_rule_b_token_keys_reduced(self):
+        """v-obj-obj-comp → v-obj-comp: インデックス 1, 2, 4 が保持される"""
+        df = _make_correction_df(
+            constructions=["v-obj-obj-comp"],
+            indexed_tokens=[{1: "v_tok", 2: "obj1", 3: "obj2", 4: "comp1"}],
+            is_correct=[0],
+        )
+        result = OvertaggedElementRemover().correct(df)
+        it = result.iloc[0]["indexed_token"]
+        assert len(it) == 3
+        assert set(it.keys()) == {1, 2, 4}
+
+    def test_compound_prt_key_preserved(self):
+        """compound:prt のキーは除去されない"""
+        df = _make_correction_df(
+            constructions=["v-obj-compound:prt-obj-obj"],
+            indexed_tokens=[{1: "v_tok", 2: "obj1", 3: "prt", 4: "obj2", 5: "obj3"}],
+            is_correct=[0],
+        )
+        result = OvertaggedElementRemover().correct(df)
+        it = result.iloc[0]["indexed_token"]
+        assert 3 in it  # compound:prt のキー
+
+    def test_token_values_unchanged(self):
+        """保持されるキーのトークン値は変わらない"""
+        df = _make_correction_df(
+            constructions=["v-obj-obj-obj"],
+            indexed_tokens=[{1: "see", 2: "him", 3: "dance", 4: "away"}],
+            is_correct=[0],
+        )
+        result = OvertaggedElementRemover().correct(df)
+        it = result.iloc[0]["indexed_token"]
+        assert it[1] == "see"
+        assert it[2] == "him"
+        assert it[3] == "dance"
+
+
+# ---------------------------------------------------------------------------
+# Task G: OvertaggedElementRemover — エッジケーステスト
+# ---------------------------------------------------------------------------
+
+
+class TestOvertaggedElementRemoverEdgeCases:
+    def test_construction_with_only_v(self):
+        df = _make_correction_df(
+            constructions=["v"],
+            indexed_tokens=[{1: "go"}],
+            is_correct=[0],
+        )
+        result = OvertaggedElementRemover().correct(df)
+        assert result.iloc[0]["construction"] == "v"
+        assert result.iloc[0]["is_fixed"] == 0
+
+    def test_compound_prt_not_counted_as_verb_arg(self):
+        """v-compound:prt-obj-comp は verb args=2 のため変化なし"""
+        df = _make_correction_df(
+            constructions=["v-compound:prt-obj-comp"],
+            indexed_tokens=[{1: "take", 2: "off", 3: "the", 4: "hat"}],
+            is_correct=[0],
+        )
+        result = OvertaggedElementRemover().correct(df)
+        assert result.iloc[0]["construction"] == "v-compound:prt-obj-comp"
+        assert result.iloc[0]["is_fixed"] == 0
+
+    def test_vcop_prefix_not_removed(self):
+        """vcop は verb arg でなく、除去対象にならない"""
+        df = _make_correction_df(
+            constructions=["vcop-obj-obj-obj"],
+            indexed_tokens=[{1: "be", 2: "a", 3: "b", 4: "c"}],
+            is_correct=[0],
+        )
+        result = OvertaggedElementRemover().correct(df)
+        assert result.iloc[0]["construction"].startswith("vcop")
+
+    def test_is_correct_0_with_two_verb_args_not_fixed(self):
+        """is_correct=0 でも verb args=2 なら is_fixed=0"""
+        df = _make_correction_df(
+            constructions=["v-obj-comp"],
+            indexed_tokens=[{1: "see", 2: "him", 3: "go"}],
+            is_correct=[0],
+        )
+        result = OvertaggedElementRemover().correct(df)
+        assert result.iloc[0]["is_fixed"] == 0
+
+    def test_is_subclass_of_rule_based_corrector(self):
+        assert issubclass(OvertaggedElementRemover, RuleBasedCorrector)

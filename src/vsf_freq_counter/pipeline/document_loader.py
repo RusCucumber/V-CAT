@@ -109,6 +109,7 @@ class COCATxtFileDocumentLoader(DocumentLoader):
         max_length: int = 1000000,
         eos_punctuation: tuple[str, ...] = (".", "!", "?"),
         concat_sentences: bool = True,
+        simple_sentence_splitting: bool = False,
     ):
         self.__max_length = max_length
         self.__eos_punctuation = eos_punctuation
@@ -116,6 +117,7 @@ class COCATxtFileDocumentLoader(DocumentLoader):
         self.__anonymized_tag = "@ @ @ @ @ @ @ @ @ @"
         self.__text_id_regex = re.compile(r"@@\S+")
         self.__concat_sentences = concat_sentences
+        self.__simple_sentence_splitting = simple_sentence_splitting
 
     def to_path(self, doc_txt_path: str | os.PathLike) -> Path:
         if isinstance(doc_txt_path, (str, os.PathLike)):
@@ -153,6 +155,11 @@ class COCATxtFileDocumentLoader(DocumentLoader):
 
         return sentence_clean
 
+    def split_sentence_simple(self, sentence_raw: str) -> list[str]:
+        sentence = sentence_raw.rstrip() + " "
+        parts = re.split(r" [.!?] ", sentence)
+        return [p.strip() for p in parts if len(p.strip()) > 1]
+
     def clean_sentence(self, sentence_raw: str) -> str:
         sentence_clean = sentence_raw.strip()
         sentence_clean = re.sub(r"\s{2,}", " ", sentence_clean)
@@ -164,22 +171,25 @@ class COCATxtFileDocumentLoader(DocumentLoader):
 
         return sentence_clean
 
+    def _preprocess_line(self, sentence_raw: str) -> str:
+        sentence = self.remove_text_id(sentence_raw)
+        sentence = self.remove_tags(sentence)
+        sentence = self.replace_anonymized_tag(sentence)
+        return sentence
+
+    def _line_to_sentences(self, sentence_raw: str) -> list[str]:
+        preprocessed = self._preprocess_line(sentence_raw)
+        if self.__simple_sentence_splitting:
+            return [self.clean_sentence(sub) for sub in self.split_sentence_simple(preprocessed)]
+        return [self.clean_sentence(preprocessed)]
+
     def doc_2_sentence_list(self, doc_str_raw: str) -> list[str]:
-        sentence_list_raw = doc_str_raw.splitlines()
-
-        sentence_list = []
-        for sentence_raw in sentence_list_raw:
-            if len(sentence_raw) == 0:
-                continue
-
-            sentence_clean = self.remove_text_id(sentence_raw)
-            sentence_clean = self.remove_tags(sentence_clean)
-            sentence_clean = self.replace_anonymized_tag(sentence_clean)
-            sentence_clean = self.clean_sentence(sentence_clean)
-
-            sentence_list.append(sentence_clean)
-
-        return sentence_list
+        return [
+            sentence
+            for line in doc_str_raw.splitlines()
+            if line
+            for sentence in self._line_to_sentences(line)
+        ]
 
     def concat_sentences(self, sentence_list: list[str]) -> list[str]:
         doc_list = []
