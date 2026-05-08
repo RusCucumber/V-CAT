@@ -5,6 +5,9 @@ from spacy.tokens import Token
 
 from vsf_freq_counter.common.type_checker import validate_collection_of_str
 
+_VERB_XPOS = frozenset({"VB", "VBD", "VBG", "VBN", "VBP", "VBZ"})
+_COORDINATION_DEP = frozenset({"conj", "cc"})
+
 
 class VerbDependentTokenIdentifier(metaclass=ABCMeta):
     @abstractmethod
@@ -84,12 +87,40 @@ class RightwardVerbDependentTokenIdentifier(VerbDependentTokenIdentifier):
 
         return adjacent_token_list
 
+    def _has_only_coordination_rights(self, verb: Token) -> bool:
+        """Judge whether the rightward tokens of the verb are empty or only coordination tokens."""
+
+        for child in verb.rights:
+            if self.is_punctuation(child):
+                continue
+
+            if child.dep_ not in _COORDINATION_DEP:
+                return False
+        return True
+
+    def _find_first_conjunct_verb_with_rights(self, verb: Token) -> Token | None:
+        for conjunct in verb.conjuncts:
+            if conjunct.tag_ not in _VERB_XPOS:
+                continue
+
+            # If the conjunct verb has no rightward tokens or only coordination tokens,
+            # -> skip it and check the next conjunct verb
+            if self._has_only_coordination_rights(conjunct):
+                continue
+            return conjunct
+        return None
+
     def identify_verb_dependent_tokens(self, verb: Token) -> list[Token]:
         adjacent_right_token_list = self.identify_eligible_adjacent_tokens(verb.rights)
 
-        verb_depndent_token_list = [verb] + adjacent_right_token_list
+        if (
+            self._has_only_coordination_rights(verb)
+            and verb.conjuncts
+            and (conjunct_verb := self._find_first_conjunct_verb_with_rights(verb)) is not None
+        ):
+            adjacent_right_token_list = self.identify_eligible_adjacent_tokens(conjunct_verb.rights)
 
-        return verb_depndent_token_list
+        return [verb] + adjacent_right_token_list
 
     def identify_verb_dependent_tokens_from_list(self, verb_list: list[Token]) -> list[list[Token]]:
         verb_depedent_tokens_list = []

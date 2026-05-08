@@ -192,6 +192,62 @@ def test_integrated_identify_dependent_tokens_from_list(verb_dependent_token_ide
     assert result == expectation
 
 
+@pytest.fixture
+def coord_doc(nlp):
+    doc = Doc(
+        nlp.vocab,
+        words=["amaze", "and", "terrify", "them"],
+        spaces=[True, True, True, False]
+    )
+    xpos  = ["VBP", "CC",  "VBP",   "PRP"]
+    dep   = ["ROOT", "cc", "conj",  "obj"]
+    lemma = ["amaze", "and", "terrify", "they"]
+    head  = [0, 0, 0, 2]
+    for idx, token in enumerate(doc):
+        token.tag_   = xpos[idx]
+        token.dep_   = dep[idx]
+        token.lemma_ = lemma[idx]
+        token.head   = doc[head[idx]]
+    return doc
+
+@pytest.fixture
+def intransitive_doc(nlp):
+    doc = Doc(
+        nlp.vocab,
+        words=["She", "smiled"],
+        spaces=[True, False]
+    )
+    xpos  = ["NN",    "VBD"]
+    dep   = ["nsubj", "ROOT"]
+    lemma = ["she",   "smile"]
+    head  = [1, 1]
+    for idx, token in enumerate(doc):
+        token.tag_   = xpos[idx]
+        token.dep_   = dep[idx]
+        token.lemma_ = lemma[idx]
+        token.head   = doc[head[idx]]
+    return doc
+
+
+@pytest.fixture
+def chained_coord_doc(nlp):
+    doc = Doc(
+        nlp.vocab,
+        words=["amaze", "and", "scare", "and", "terrify", "them"],
+        spaces=[True, True, True, True, True, False]
+    )
+    # Parse: amaze(ROOT) <- cc(and) + conj(scare) <- cc(and) + conj(terrify) -> obj(them)
+    xpos  = ["VBP", "CC", "VBP", "CC", "VBP", "PRP"]
+    dep   = ["ROOT", "cc", "conj", "cc", "conj", "obj"]
+    lemma = ["amaze", "and", "scare", "and", "terrify", "they"]
+    head  = [0, 0, 0, 2, 2, 4]  # head[0]=0 is self-reference for ROOT
+    for idx, token in enumerate(doc):
+        token.tag_   = xpos[idx]
+        token.dep_   = dep[idx]
+        token.lemma_ = lemma[idx]
+        token.head   = doc[head[idx]]
+    return doc
+
 def test_integrated_identify_rightward_dependent_tokens_from_list(rightward_verb_dependent_token_identifier, doc):
     expectation_indices = [
         [0],
@@ -217,4 +273,63 @@ def test_integrated_identify_rightward_dependent_tokens_from_list(rightward_verb
 
     result = rightward_verb_dependent_token_identifier(verb_list)
     print(result)
+    assert result == expectation
+
+
+def test_identify_verb_dependent_tokens_conjunct_sharing(
+    rightward_verb_dependent_token_identifier, coord_doc
+):
+    amaze = coord_doc[0]
+    them  = coord_doc[3]
+    result = rightward_verb_dependent_token_identifier.identify_verb_dependent_tokens(amaze)
+    assert result == [amaze, them]
+
+
+def test_integrated_identify_rightward_dependent_tokens_conjunct_sharing(
+    rightward_verb_dependent_token_identifier, coord_doc
+):
+    expectation_indices = [
+        [0, 3],
+        [1],
+        [2, 3],
+        [3],
+    ]
+    verb_list   = list(coord_doc)
+    expectation = [[coord_doc[i] for i in idx] for idx in expectation_indices]
+    result = rightward_verb_dependent_token_identifier(verb_list)
+    assert result == expectation
+
+
+def test_identify_verb_dependent_tokens_intransitive(
+    rightward_verb_dependent_token_identifier, intransitive_doc
+):
+    """自動詞（右側 children も conjuncts もなし）は [verb] のみを返すこと"""
+    smiled = intransitive_doc[1]
+    result = rightward_verb_dependent_token_identifier.identify_verb_dependent_tokens(smiled)
+    assert result == [smiled]
+
+
+def test_identify_verb_dependent_tokens_chained_conjunct_sharing(
+    rightward_verb_dependent_token_identifier, chained_coord_doc
+):
+    amaze = chained_coord_doc[0]
+    them = chained_coord_doc[5]
+    result = rightward_verb_dependent_token_identifier.identify_verb_dependent_tokens(amaze)
+    assert result == [amaze, them]
+
+
+def test_integrated_identify_rightward_dependent_tokens_chained_conjunct_sharing(
+    rightward_verb_dependent_token_identifier, chained_coord_doc
+):
+    expectation_indices = [
+        [0, 5],
+        [1],
+        [2, 5],
+        [3],
+        [4, 5],
+        [5],
+    ]
+    verb_list = list(chained_coord_doc)
+    expectation = [[chained_coord_doc[i] for i in idx] for idx in expectation_indices]
+    result = rightward_verb_dependent_token_identifier(verb_list)
     assert result == expectation
