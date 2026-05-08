@@ -236,6 +236,7 @@ def chained_coord_doc(nlp):
         words=["amaze", "and", "scare", "and", "terrify", "them"],
         spaces=[True, True, True, True, True, False]
     )
+    # Parse: amaze(ROOT) <- cc(and) + conj(scare) <- cc(and) + conj(terrify) -> obj(them)
     xpos  = ["VBP", "CC", "VBP", "CC", "VBP", "PRP"]
     dep   = ["ROOT", "cc", "conj", "cc", "conj", "obj"]
     lemma = ["amaze", "and", "scare", "and", "terrify", "they"]

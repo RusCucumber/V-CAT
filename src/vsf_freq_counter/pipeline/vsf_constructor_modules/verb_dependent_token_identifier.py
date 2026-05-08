@@ -98,9 +98,12 @@ class RightwardVerbDependentTokenIdentifier(VerbDependentTokenIdentifier):
             if conjunct.tag_ not in _VERB_XPOS:
                 continue
 
-            conjunct_rights = self.identify_eligible_adjacent_tokens(conjunct.rights)
-            if any(right.dep_ not in _COORDINATION_DEP for right in conjunct_rights):
-                return conjunct
+            for right in conjunct.rights:
+                if self.is_punctuation(right):
+                    continue
+
+                if right.dep_ not in _COORDINATION_DEP:
+                    return conjunct
         return None
 
     def identify_verb_dependent_tokens(self, verb: Token) -> list[Token]:
