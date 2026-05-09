@@ -51,6 +51,14 @@ def str_verb_list():
 
 
 @pytest.fixture
+def mixed_verb_list(doc):
+    eat = doc[0]
+    make = doc[2]
+
+    return [eat, "have", make, eat, eat, make, eat, make]
+
+
+@pytest.fixture
 def vsf_string_list():
     return [
         "nsubj-v-obj",
@@ -400,9 +408,11 @@ def test_count_vsf_frequency(vsf_frequency_table_maker, verb_list, str_verb_list
         vsf_frequency_table_maker.count_vsf_frequency(short_verb_list, vsf_string_list)
         vsf_frequency_table_maker.count_vsf_frequency(verb_list, short_vsf_string_list)
 
-    # 5. verb_list is list[str]
-    with pytest.raises(AttributeError):
-        vsf_frequency_table_maker.count_vsf_frequency(str_verb_list, vsf_string_list)
+    # 5. verb_list is list[str] - should work (str is treated as lemma directly)
+    output_str = vsf_frequency_table_maker.count_vsf_frequency(str_verb_list, vsf_string_list)
+    assert (df_vsf_frequency.columns == output_str.columns).all()
+    assert (df_vsf_frequency.index == output_str.index).all()
+    assert (df_vsf_frequency == output_str).all().all()
 
 
 @pytest.mark.parametrize("vsf_frequency_table_maker", [((1, 10))], indirect=["vsf_frequency_table_maker"])
@@ -511,3 +521,58 @@ def test_preprocess_df_verb_vsf_non_alphabet_large_case(
     print(result)
 
     pd.testing.assert_frame_equal(result, df_verb_vsf)
+
+
+@pytest.mark.parametrize("vsf_frequency_table_maker", [((1, 10))], indirect=["vsf_frequency_table_maker"])
+def test_count_vsf_frequency_with_mixed_verb_list(
+    vsf_frequency_table_maker, mixed_verb_list, vsf_string_list, df_vsf_frequency
+):
+    output = vsf_frequency_table_maker.count_vsf_frequency(mixed_verb_list, vsf_string_list)
+
+    print(output)
+
+    assert (df_vsf_frequency.columns == output.columns).all()
+    assert (df_vsf_frequency.index == output.index).all()
+    assert (df_vsf_frequency == output).all().all()
+
+
+@pytest.mark.parametrize(
+    ("vsf_frequency_table_maker", "df_vsf_frequency_table"),
+    [
+        pytest.param((1, 10), (1, 10), id="min_freq=1, norm_unit=10"),
+        pytest.param((2, 10), (2, 10), id="min_freq=2, norm_unit=10"),
+        pytest.param((None, 10), (None, 10), id="min_freq=None, norm_unit=10"),
+    ],
+    indirect=["vsf_frequency_table_maker", "df_vsf_frequency_table"],
+)
+def test_make_vsf_frequency_table_with_str_verb_list(
+    vsf_frequency_table_maker, df_vsf_frequency_table, str_verb_list, vsf_string_list
+):
+    result = vsf_frequency_table_maker.make_vsf_frequency_table(str_verb_list, vsf_string_list)
+
+    print(result)
+
+    assert (result.columns == df_vsf_frequency_table.columns).all()
+    assert (result.index == df_vsf_frequency_table.index).all()
+    assert (result == df_vsf_frequency_table).all().all()
+
+
+@pytest.mark.parametrize(
+    ("vsf_frequency_table_maker", "df_vsf_frequency_table"),
+    [
+        pytest.param((1, 10), (1, 10), id="min_freq=1, norm_unit=10"),
+        pytest.param((2, 10), (2, 10), id="min_freq=2, norm_unit=10"),
+        pytest.param((None, 10), (None, 10), id="min_freq=None, norm_unit=10"),
+    ],
+    indirect=["vsf_frequency_table_maker", "df_vsf_frequency_table"],
+)
+def test_make_vsf_frequency_table_with_mixed_verb_list(
+    vsf_frequency_table_maker, df_vsf_frequency_table, mixed_verb_list, vsf_string_list
+):
+    result = vsf_frequency_table_maker.make_vsf_frequency_table(mixed_verb_list, vsf_string_list)
+
+    print(result)
+
+    assert (result.columns == df_vsf_frequency_table.columns).all()
+    assert (result.index == df_vsf_frequency_table.index).all()
+    assert (result == df_vsf_frequency_table).all().all()
