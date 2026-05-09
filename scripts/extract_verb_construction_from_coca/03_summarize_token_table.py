@@ -65,6 +65,7 @@ def main() -> None:
             df_full["verb"].tolist(), df_full["construction"].tolist()
         )
         freq_table = association_calculator.calculate(freq_table)
+        freq_table = freq_table.reset_index()
 
         freq_table["frequency_band"] = freq_table["verb"].apply(
             lambda v: _search_frequency_band(v, df_coca_bnc_word_family)
@@ -91,8 +92,9 @@ def main() -> None:
         df_genre = df_full[df_full["txt_file"] == txt_file]
         freq_table = frequency_table_maker.make_vsf_frequency_table(
             df_genre["verb"].tolist(), df_genre["construction"].tolist()
-        )  # NOTE: main ブランチをマージする; BasicFrequencyTableMaker.make_vsf_frequency_table() の引数の型を修正済み
+        )
         freq_table = association_calculator.calculate(freq_table)
+        freq_table = freq_table.reset_index()
 
         freq_table["frequency_band"] = freq_table["verb"].apply(
             lambda v: _search_frequency_band(v, df_coca_bnc_word_family)
@@ -103,3 +105,7 @@ def main() -> None:
         )
         freq_table.to_csv(output_file, index=False)
         print(f"Saved verb construction list to: {output_file}")
+
+
+if __name__ == "__main__":
+    main()
