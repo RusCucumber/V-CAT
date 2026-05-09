@@ -9,7 +9,9 @@ from vsf_freq_counter.common.value_checker import validate_all_lengths_same, val
 
 class VSFFrequencyTableMaker(metaclass=ABCMeta):
     @abstractmethod
-    def make_vsf_frequency_table(self, verb_list: list[Token], vsf_string_list: list[str | None]) -> pd.DataFrame:
+    def make_vsf_frequency_table(
+        self, verb_list: list[Token | str], vsf_string_list: list[str | None]
+    ) -> pd.DataFrame:
         raise NotImplementedError
 
 
@@ -46,7 +48,7 @@ class BasicVSFFrequencyTableMaker(VSFFrequencyTableMaker):
 
         return df_preprocessed
 
-    def count_vsf_frequency(self, verb_list: list[Token], vsf_string_list: list[str | None]) -> pd.DataFrame:
+    def count_vsf_frequency(self, verb_list: list[Token | str], vsf_string_list: list[str | None]) -> pd.DataFrame:
         validate_all_lengths_same(verb_list, vsf_string_list)
 
         if len(verb_list) == 0:
@@ -55,7 +57,7 @@ class BasicVSFFrequencyTableMaker(VSFFrequencyTableMaker):
                 index=pd.MultiIndex.from_tuples([], names=["verb", "construction", "verb_construction"]),
             )
 
-        verb_lemma_list = [verb.lemma_ for verb in verb_list]
+        verb_lemma_list = [verb if isinstance(verb, str) else verb.lemma_ for verb in verb_list]
 
         df_verb_vsf = (
             pd.DataFrame({"verb": verb_lemma_list, "construction": vsf_string_list})
@@ -110,7 +112,9 @@ class BasicVSFFrequencyTableMaker(VSFFrequencyTableMaker):
 
         return df_normalized_vsf_frequency
 
-    def make_vsf_frequency_table(self, verb_list: list[Token], vsf_string_list: list[str | None]) -> pd.DataFrame:
+    def make_vsf_frequency_table(
+        self, verb_list: list[Token | str], vsf_string_list: list[str | None]
+    ) -> pd.DataFrame:
         df_vsf_frequency_raw = self.count_vsf_frequency(verb_list, vsf_string_list)
 
         df_filtered_vsf_frequency = self.filter_by_min_frequency(df_vsf_frequency_raw)
