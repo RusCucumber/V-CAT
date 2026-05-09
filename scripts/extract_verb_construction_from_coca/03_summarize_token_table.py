@@ -1,5 +1,6 @@
 """Summarize token table as frequency & delta P tables."""
 
+import re
 import sys
 from pathlib import Path
 
@@ -13,7 +14,40 @@ from vsf_freq_counter.pipeline.vsf_frequency_table_maker import BasicVSFFrequenc
 REPO_ROOT = Path(__file__).parent.parent.parent
 DATA_DIR = REPO_ROOT / "data" / "processed" / "extract_verb_construction_from_coca"
 CLEANED_TOKEN_TABLE_FILE = DATA_DIR / "coca_sample_cleaned_token_table.csv"
+WORDFAMILY_CORPUS_FILE = REPO_ROOT / "data" / "external" / "BNC_COCA_lists.xlsx"
 OUTPUT_DIR = DATA_DIR / "verb_construction_lists"
+
+
+def _search_frequency_band(verb: str, df_coca_bnc_word_family: pd.DataFrame) -> str | None:
+    """COCA/BNC Word Family Corpus から動詞の頻度帯を検索する関数。見つからない場合は None を返す。"""
+    row = df_coca_bnc_word_family[df_coca_bnc_word_family["Headword "] == verb]
+
+    if not row.empty:
+        if len(row) > 1:
+            print(f"Warning: Multiple entries found for verb '{verb}' in frequency band table. Using the first one.")
+
+        return row.iloc[0]["List "]
+
+    related_form_regex = rf"(?:^|,\s){re.escape(verb)}\s\(\d+\)(?:,|$)"  # 例: "run (3)"
+
+    mask_related_form = df_coca_bnc_word_family["Related forms"].str.contains(
+        related_form_regex,
+        regex=True,
+        na=False,
+    )
+    row_related_form = df_coca_bnc_word_family[mask_related_form]
+
+    if not row_related_form.empty:
+        if len(row_related_form) > 1:
+            print(
+                f"Warning: Multiple entries found for verb '{verb}' in related forms of frequency band table. "
+                "Using the first one."
+            )
+
+        return row_related_form.iloc[0]["List "]
+
+    print(f"Warning: Verb '{verb}' not found in frequency band table.")
+    return None
 
 
 def main() -> None:
@@ -23,6 +57,7 @@ def main() -> None:
     association_calculator = DeltaPCalculator()
 
     df_full = pd.read_csv(CLEANED_TOKEN_TABLE_FILE)
+    df_coca_bnc_word_family = pd.read_excel(WORDFAMILY_CORPUS_FILE, engine="openpyxl")
 
     output_file = OUTPUT_DIR / "coca_sample_verb_construction_list.csv"
     if not output_file.exists():
@@ -31,7 +66,13 @@ def main() -> None:
         )
         freq_table = association_calculator.calculate(freq_table)
 
-        # TODO: ここに COCA/BNC Word Family Corpus からの frequency-band 情報をマージする処理を入れる
+        freq_table["frequency_band"] = freq_table["verb"].apply(
+            lambda v: _search_frequency_band(v, df_coca_bnc_word_family)
+        )
+
+        freq_table = freq_table.sort_values(
+            by=["frequency_band", "verb_frequency", "construction_frequency"], ascending=[True, False, False]
+        )
 
         freq_table.to_csv(output_file, index=False)
         print(f"Saved verb construction list to: {output_file}")
@@ -50,10 +91,15 @@ def main() -> None:
         df_genre = df_full[df_full["txt_file"] == txt_file]
         freq_table = frequency_table_maker.make_vsf_frequency_table(
             df_genre["verb"].tolist(), df_genre["construction"].tolist()
-        )  # TODO: BasicVSFFrequencyTableMaker は verb_list に list[Token] を要求するため、メソッドを要修正
+        )  # NOTE: main ブランチをマージする; BasicFrequencyTableMaker.make_vsf_frequency_table() の引数の型を修正済み
         freq_table = association_calculator.calculate(freq_table)
 
-        # TODO: ここに COCA/BNC Word Family Corpus からの frequency-band 情報をマージする処理を入れる
+        freq_table["frequency_band"] = freq_table["verb"].apply(
+            lambda v: _search_frequency_band(v, df_coca_bnc_word_family)
+        )
 
+        freq_table = freq_table.sort_values(
+            by=["frequency_band", "verb_frequency", "construction_frequency"], ascending=[True, False, False]
+        )
         freq_table.to_csv(output_file, index=False)
         print(f"Saved verb construction list to: {output_file}")
