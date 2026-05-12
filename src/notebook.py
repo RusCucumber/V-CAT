@@ -310,9 +310,9 @@ def processing(
     mo.stop(not process_button.value)
 
     # 前回スレッドが存在する場合はキャンセル
-    thread_obj = current_thread()
-    if thread_obj is not None:
-        thread_obj._exit_event.set()
+    _thread_obj = current_thread()
+    if _thread_obj is not None:
+        _thread_obj._exit_event.set()
 
     file_paths = [file_input.path(i) for i in range(len(file_input.value))]
     if not file_paths:
@@ -327,13 +327,13 @@ def processing(
             with mo.status.progress_bar(total=total) as bar:
 
                 def progress_callback(_i: int, _total: int, filename: str) -> None:
-                    if thread.should_exit:
+                    if _thread.should_exit:
                         raise InterruptedError
                     bar.update(increment=1, title=filename)
 
                 result_token_table, result_freq_table = processor.process_files(file_paths, progress_callback)
 
-            if not thread.should_exit:
+            if not _thread.should_exit:
                 set_token_table(result_token_table)
                 set_freq_table(result_freq_table)
 
@@ -344,9 +344,9 @@ def processing(
             set_freq_table(None)
             mo.output.replace(mo.callout(mo.md(str(e)), kind="danger"))
 
-    thread = mo.Thread(target=run_processing)
-    thread.start()
-    set_current_thread(thread)
+    _thread = mo.Thread(target=run_processing)
+    _thread.start()
+    set_current_thread(_thread)
     return
 
 
@@ -444,9 +444,9 @@ def cleaning(
 ):
     mo.stop(not clean_button.value or token_table() is None)
 
-    thread_obj = cleaning_current_thread()
-    if thread_obj is not None:
-        thread_obj._exit_event.set()
+    _thread_obj = cleaning_current_thread()
+    if _thread_obj is not None:
+        _thread_obj._exit_event.set()
 
     def run_cleaning():
         import tempfile
@@ -475,7 +475,7 @@ def cleaning(
             ]
             df_cleaned = df_cleaned[original_cols]
 
-            if thread.should_exit:
+            if _thread.should_exit:
                 return
 
             set_token_table(df_cleaned)
@@ -491,9 +491,9 @@ def cleaning(
         except (ValueError, FileNotFoundError) as e:
             mo.output.replace(mo.callout(mo.md(str(e)), kind="danger"))
 
-    thread = mo.Thread(target=run_cleaning)
-    thread.start()
-    set_cleaning_current_thread(thread)
+    _thread = mo.Thread(target=run_cleaning)
+    _thread.start()
+    set_cleaning_current_thread(_thread)
     return
 
 
