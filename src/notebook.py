@@ -123,7 +123,7 @@ def _(mo):
     Configure the three parameters below before running the analysis.
 
     - **Max Document Length**: Maximum number of characters per processing chunk.
-      Each `.txt` file is split into chunks of up to this size by sentence boundaries. 
+      Each `.txt` file is split into chunks of up to this size by sentence boundaries.
       Default: 1,000,000 characters.
     - **Min Frequency**: Minimum raw occurrence count for a verb construction to appear
       in the frequency table. Set to `0` to include all constructions with no filtering.
@@ -214,6 +214,38 @@ def pipeline(mo, max_length_slider, min_frequency_input, normalization_unit_inpu
 
 
 @app.cell
+def corrector_loader(mo):
+    import torch
+
+    from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import (
+        BertSrlConfig,
+        BertSrlCorrector,
+    )
+    from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_detector import (
+        PseudoLLMErrorDetector,
+    )
+    from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
+        OvertaggedElementRemover,
+    )
+    from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import (
+        WhitelistOblRuleBasedDetector,
+    )
+    from vsf_freq_counter.pipeline.verb_construction_corrector import BasicVerbConstructionCorrector
+
+    @mo.persistent_cache
+    def load_corrector() -> BasicVerbConstructionCorrector:
+        device = 0 if torch.cuda.is_available() else -1
+        return BasicVerbConstructionCorrector(
+            rule_based_detector=WhitelistOblRuleBasedDetector(),
+            llm_error_detector=PseudoLLMErrorDetector(),
+            llm_error_corrector=BertSrlCorrector(BertSrlConfig(batch_size=32, device=device)),
+            rule_based_corrector=OvertaggedElementRemover(),
+        )
+
+    return (load_corrector,)
+
+
+@app.cell
 def _(mo):
     mo.md(r"""
     ## Input Files & Run
@@ -265,6 +297,7 @@ def results_state(mo):
 def processing(
     current_thread,
     file_input,
+    load_corrector,
     mo,
     process_button,
     processor,
@@ -275,9 +308,9 @@ def processing(
     mo.stop(not process_button.value)
 
     # 前回スレッドが存在する場合はキャンセル
-    thread_obj = current_thread()
-    if thread_obj is not None:
-        thread_obj._exit_event.set()
+    _thread_obj = current_thread()
+    if _thread_obj is not None:
+        _thread_obj._exit_event.set()
 
     file_paths = [file_input.path(i) for i in range(len(file_input.value))]
     if not file_paths:
@@ -285,6 +318,9 @@ def processing(
         mo.stop(True)
 
     def run_processing():
+        import tempfile
+        from pathlib import Path
+
         set_token_table(None)
         set_freq_table(None)
         total = len(file_paths)
@@ -292,26 +328,57 @@ def processing(
             with mo.status.progress_bar(total=total) as bar:
 
                 def progress_callback(_i: int, _total: int, filename: str) -> None:
-                    if thread.should_exit:
+                    if _thread.should_exit:
                         raise InterruptedError
                     bar.update(increment=1, title=filename)
 
-                result_token_table, result_freq_table = processor.process_files(file_paths, progress_callback)
+                result_token_table, _ = processor.process_files(file_paths, progress_callback)
 
-            if not thread.should_exit:
-                set_token_table(result_token_table)
-                set_freq_table(result_freq_table)
+            corrector = load_corrector()
+            df = result_token_table.copy()
+            if "txt_file" not in df.columns:
+                df["txt_file"] = "__notebook__"
+
+            with tempfile.TemporaryDirectory() as tmpdir:
+                tmp = Path(tmpdir)
+                in_path = tmp / "input.csv"
+                out_path = tmp / "output.csv"
+                df.to_csv(in_path, index=False)
+                df_cleaned = corrector.correct(in_path, out_path)
+
+            df_cleaned["tokens"] = df_cleaned["tokens"].apply(str)
+            df_cleaned["token_ids"] = df_cleaned["token_ids"].apply(str)
+            original_cols = [
+                "verb", "construction", "tokens", "token_ids",
+                "sentence", "sentence_tokens", "sentence_token_ids",
+            ]
+            df_cleaned = df_cleaned[original_cols]
+
+            if _thread.should_exit:
+                return
+
+            raw_freq = processor.freq_table_maker.make_vsf_frequency_table(
+                df_cleaned["verb"].tolist(),
+                df_cleaned["construction"].tolist(),
+            )
+            cleaned_freq = processor.freq_table_summarizer.summarize_vsf_frequency_table(
+                [raw_freq.reset_index()]
+            )
+            cleaned_freq = processor.association_calculator.calculate(cleaned_freq)
+
+            set_token_table(df_cleaned)
+            set_freq_table(cleaned_freq)
 
         except InterruptedError:
             pass
-        except (FileNotFoundError, ValueError) as e:
+        except Exception as e:
             set_token_table(None)
             set_freq_table(None)
             mo.output.replace(mo.callout(mo.md(str(e)), kind="danger"))
 
-    thread = mo.Thread(target=run_processing)
-    thread.start()
-    set_current_thread(thread)
+    _thread = mo.Thread(target=run_processing)
+    _thread.start()
+    set_current_thread(_thread)
     return
 
 
