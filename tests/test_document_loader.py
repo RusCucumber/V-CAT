@@ -269,3 +269,35 @@ def test_coca_load_document_without_concat(tmp_path):
     ]
 
     assert result == expected
+
+
+def test_txt_loader_falls_back_to_class_default_on_missing_concat_sentences(tmp_path):
+    doc_content = "He helps me solve this problem.\nI enjoy reading books.\n"
+    doc_file = tmp_path / "sample.txt"
+    doc_file.write_text(doc_content)
+
+    loader = TxtFileDocumentLoader(max_length=1000000)
+    # Simulate marimo hot-reload: instance was created before __concat_sentences was added to __init__
+    del loader._TxtFileDocumentLoader__concat_sentences
+
+    # Class-level default (True) should be used; load_document must not raise AttributeError
+    result = loader.load_document(doc_file)
+    assert result == ["He helps me solve this problem. I enjoy reading books. "]
+
+
+def test_coca_loader_falls_back_to_class_defaults_on_missing_attributes(tmp_path):
+    doc_content = (
+        "@@text_id_001 <p> He helps me solve this problem.\n"
+        "@@text_id_002 <p> I enjoy reading books.\n"
+    )
+    doc_file = tmp_path / "coca_sample.txt"
+    doc_file.write_text(doc_content)
+
+    loader = COCATxtFileDocumentLoader(max_length=1000000)
+    # Simulate marimo hot-reload: instance was created before these attributes were added to __init__
+    del loader._COCATxtFileDocumentLoader__concat_sentences
+    del loader._COCATxtFileDocumentLoader__simple_sentence_splitting
+
+    # Class-level defaults (concat=True, simple_splitting=False) should be used without AttributeError
+    result = loader.load_document(doc_file)
+    assert result == ["He helps me solve this problem. I enjoy reading books. "]
