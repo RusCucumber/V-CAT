@@ -123,7 +123,7 @@ def _(mo):
     Configure the three parameters below before running the analysis.
 
     - **Max Document Length**: Maximum number of characters per processing chunk.
-      Each `.txt` file is split into chunks of up to this size by sentence boundaries. 
+      Each `.txt` file is split into chunks of up to this size by sentence boundaries.
       Default: 1,000,000 characters.
     - **Min Frequency**: Minimum raw occurrence count for a verb construction to appear
       in the frequency table. Set to `0` to include all constructions with no filtering.
@@ -214,6 +214,38 @@ def pipeline(mo, max_length_slider, min_frequency_input, normalization_unit_inpu
 
 
 @app.cell
+def corrector_loader(mo):
+    import torch
+
+    from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import (
+        BertSrlConfig,
+        BertSrlCorrector,
+    )
+    from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_detector import (
+        PseudoLLMErrorDetector,
+    )
+    from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
+        OvertaggedElementRemover,
+    )
+    from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import (
+        WhitelistOblRuleBasedDetector,
+    )
+    from vsf_freq_counter.pipeline.verb_construction_corrector import BasicVerbConstructionCorrector
+
+    @mo.persistent_cache
+    def load_corrector() -> BasicVerbConstructionCorrector:
+        device = 0 if torch.cuda.is_available() else -1
+        return BasicVerbConstructionCorrector(
+            rule_based_detector=WhitelistOblRuleBasedDetector(),
+            llm_error_detector=PseudoLLMErrorDetector(),
+            llm_error_corrector=BertSrlCorrector(BertSrlConfig(batch_size=32, device=device)),
+            rule_based_corrector=OvertaggedElementRemover(),
+        )
+
+    return (load_corrector,)
+
+
+@app.cell
 def _(mo):
     mo.md(r"""
     ## Input Files & Run
@@ -251,9 +283,12 @@ def results_state(mo):
     token_table, set_token_table = mo.state(None)
     freq_table, set_freq_table = mo.state(None)
     current_thread, set_current_thread = mo.state(None)
+    cleaning_current_thread, set_cleaning_current_thread = mo.state(None)
     return (
+        cleaning_current_thread,
         current_thread,
         freq_table,
+        set_cleaning_current_thread,
         set_current_thread,
         set_freq_table,
         set_token_table,
@@ -369,6 +404,96 @@ def token_table_save_button(token_table, mo):
     except Exception as e:
         _btn = mo.callout(mo.md(f"Failed to save: {e}"), kind="danger")
     _btn
+    return
+
+
+@app.cell
+def clean_button(mo):
+    clean_button = mo.ui.run_button(label="Clean Constructions")
+    return (clean_button,)
+
+
+@app.cell
+def cleaning_ui_layout(mo, token_table, clean_button):
+    _tt = token_table()
+    mo.stop(_tt is None)
+    mo.vstack([
+        mo.md(r"""
+## Post-Cleaning
+
+Click **Clean Constructions** to remove invalid `obl`-tagged constructions and
+over-tagged verb arguments from the current results.
+Uses BERT-SRL correction (GPU accelerated if available).
+Both the token table and frequency table will be updated.
+        """),
+        clean_button,
+    ])
+
+
+@app.cell
+def cleaning(
+    mo,
+    token_table,
+    clean_button,
+    load_corrector,
+    processor,
+    set_token_table,
+    set_freq_table,
+    cleaning_current_thread,
+    set_cleaning_current_thread,
+):
+    mo.stop(not clean_button.value or token_table() is None)
+
+    thread_obj = cleaning_current_thread()
+    if thread_obj is not None:
+        thread_obj._exit_event.set()
+
+    def run_cleaning():
+        import tempfile
+        from pathlib import Path
+
+        import pandas as pd
+
+        corrector = load_corrector()
+
+        df = token_table().copy()
+        if "txt_file" not in df.columns:
+            df["txt_file"] = "__notebook__"
+
+        try:
+            with tempfile.TemporaryDirectory() as tmpdir:
+                tmp = Path(tmpdir)
+                in_path = tmp / "input.csv"
+                out_path = tmp / "output.csv"
+                df.to_csv(in_path, index=False)
+                corrector.correct(in_path, out_path)
+                df_cleaned = pd.read_csv(out_path)
+
+            original_cols = [
+                "verb", "construction", "tokens", "token_ids",
+                "sentence", "sentence_tokens", "sentence_token_ids",
+            ]
+            df_cleaned = df_cleaned[original_cols]
+
+            if thread.should_exit:
+                return
+
+            set_token_table(df_cleaned)
+
+            raw_freq = processor.freq_table_maker.make_vsf_frequency_table(
+                df_cleaned["verb"].tolist(),
+                df_cleaned["construction"].tolist(),
+            )
+            cleaned_freq = processor.freq_table_summarizer.summarize_vsf_frequency_table([raw_freq])
+            cleaned_freq = processor.association_calculator.calculate(cleaned_freq)
+            set_freq_table(cleaned_freq)
+
+        except (ValueError, FileNotFoundError) as e:
+            mo.output.replace(mo.callout(mo.md(str(e)), kind="danger"))
+
+    thread = mo.Thread(target=run_cleaning)
+    thread.start()
+    set_cleaning_current_thread(thread)
     return
 
 
