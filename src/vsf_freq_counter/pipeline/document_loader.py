@@ -16,6 +16,8 @@ class DocumentLoader(metaclass=ABCMeta):
 
 
 class TxtFileDocumentLoader(DocumentLoader):
+    __concat_sentences: bool = True
+
     def __init__(
         self,
         max_length: int = 1000000,
@@ -104,6 +106,9 @@ class TxtFileDocumentLoader(DocumentLoader):
 
 
 class COCATxtFileDocumentLoader(DocumentLoader):
+    __concat_sentences: bool = True
+    __simple_sentence_splitting: bool = False
+
     def __init__(
         self,
         max_length: int = 1000000,
