@@ -283,12 +283,9 @@ def results_state(mo):
     token_table, set_token_table = mo.state(None)
     freq_table, set_freq_table = mo.state(None)
     current_thread, set_current_thread = mo.state(None)
-    cleaning_current_thread, set_cleaning_current_thread = mo.state(None)
     return (
-        cleaning_current_thread,
         current_thread,
         freq_table,
-        set_cleaning_current_thread,
         set_current_thread,
         set_freq_table,
         set_token_table,
@@ -300,6 +297,7 @@ def results_state(mo):
 def processing(
     current_thread,
     file_input,
+    load_corrector,
     mo,
     process_button,
     processor,
@@ -320,6 +318,11 @@ def processing(
         mo.stop(True)
 
     def run_processing():
+        import tempfile
+        from pathlib import Path
+
+        import pandas as pd
+
         set_token_table(None)
         set_freq_table(None)
         total = len(file_paths)
@@ -331,11 +334,41 @@ def processing(
                         raise InterruptedError
                     bar.update(increment=1, title=filename)
 
-                result_token_table, result_freq_table = processor.process_files(file_paths, progress_callback)
+                result_token_table, _ = processor.process_files(file_paths, progress_callback)
 
-            if not _thread.should_exit:
-                set_token_table(result_token_table)
-                set_freq_table(result_freq_table)
+            corrector = load_corrector()
+            df = result_token_table.copy()
+            if "txt_file" not in df.columns:
+                df["txt_file"] = "__notebook__"
+
+            with tempfile.TemporaryDirectory() as tmpdir:
+                tmp = Path(tmpdir)
+                in_path = tmp / "input.csv"
+                out_path = tmp / "output.csv"
+                df.to_csv(in_path, index=False)
+                corrector.correct(in_path, out_path)
+                df_cleaned = pd.read_csv(out_path)
+
+            original_cols = [
+                "verb", "construction", "tokens", "token_ids",
+                "sentence", "sentence_tokens", "sentence_token_ids",
+            ]
+            df_cleaned = df_cleaned[original_cols]
+
+            if _thread.should_exit:
+                return
+
+            raw_freq = processor.freq_table_maker.make_vsf_frequency_table(
+                df_cleaned["verb"].tolist(),
+                df_cleaned["construction"].tolist(),
+            )
+            cleaned_freq = processor.freq_table_summarizer.summarize_vsf_frequency_table(
+                [raw_freq.reset_index()]
+            )
+            cleaned_freq = processor.association_calculator.calculate(cleaned_freq)
+
+            set_token_table(df_cleaned)
+            set_freq_table(cleaned_freq)
 
         except InterruptedError:
             pass
@@ -404,96 +437,6 @@ def token_table_save_button(token_table, mo):
     except Exception as e:
         _btn = mo.callout(mo.md(f"Failed to save: {e}"), kind="danger")
     _btn
-    return
-
-
-@app.cell
-def clean_button(mo):
-    clean_button = mo.ui.run_button(label="Clean Constructions")
-    return (clean_button,)
-
-
-@app.cell
-def cleaning_ui_layout(mo, token_table, clean_button):
-    _tt = token_table()
-    mo.stop(_tt is None)
-    mo.vstack([
-        mo.md(r"""
-## Post-Cleaning
-
-Click **Clean Constructions** to remove invalid `obl`-tagged constructions and
-over-tagged verb arguments from the current results.
-Uses BERT-SRL correction (GPU accelerated if available).
-Both the token table and frequency table will be updated.
-        """),
-        clean_button,
-    ])
-
-
-@app.cell
-def cleaning(
-    mo,
-    token_table,
-    clean_button,
-    load_corrector,
-    processor,
-    set_token_table,
-    set_freq_table,
-    cleaning_current_thread,
-    set_cleaning_current_thread,
-):
-    mo.stop(not clean_button.value or token_table() is None)
-
-    _thread_obj = cleaning_current_thread()
-    if _thread_obj is not None:
-        _thread_obj._exit_event.set()
-
-    def run_cleaning():
-        import tempfile
-        from pathlib import Path
-
-        import pandas as pd
-
-        corrector = load_corrector()
-
-        df = token_table().copy()
-        if "txt_file" not in df.columns:
-            df["txt_file"] = "__notebook__"
-
-        try:
-            with tempfile.TemporaryDirectory() as tmpdir:
-                tmp = Path(tmpdir)
-                in_path = tmp / "input.csv"
-                out_path = tmp / "output.csv"
-                df.to_csv(in_path, index=False)
-                corrector.correct(in_path, out_path)
-                df_cleaned = pd.read_csv(out_path)
-
-            original_cols = [
-                "verb", "construction", "tokens", "token_ids",
-                "sentence", "sentence_tokens", "sentence_token_ids",
-            ]
-            df_cleaned = df_cleaned[original_cols]
-
-            if _thread.should_exit:
-                return
-
-            set_token_table(df_cleaned)
-
-            raw_freq = processor.freq_table_maker.make_vsf_frequency_table(
-                df_cleaned["verb"].tolist(),
-                df_cleaned["construction"].tolist(),
-            )
-            cleaned_freq = processor.freq_table_summarizer.summarize_vsf_frequency_table([raw_freq])
-            cleaned_freq = processor.association_calculator.calculate(cleaned_freq)
-            set_freq_table(cleaned_freq)
-
-        except (ValueError, FileNotFoundError) as e:
-            mo.output.replace(mo.callout(mo.md(str(e)), kind="danger"))
-
-    _thread = mo.Thread(target=run_cleaning)
-    _thread.start()
-    set_cleaning_current_thread(_thread)
     return
 
 
