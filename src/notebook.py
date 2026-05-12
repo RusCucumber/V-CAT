@@ -321,8 +321,6 @@ def processing(
         import tempfile
         from pathlib import Path
 
-        import pandas as pd
-
         set_token_table(None)
         set_freq_table(None)
         total = len(file_paths)
@@ -346,9 +344,10 @@ def processing(
                 in_path = tmp / "input.csv"
                 out_path = tmp / "output.csv"
                 df.to_csv(in_path, index=False)
-                corrector.correct(in_path, out_path)
-                df_cleaned = pd.read_csv(out_path)
+                df_cleaned = corrector.correct(in_path, out_path)
 
+            df_cleaned["tokens"] = df_cleaned["tokens"].apply(str)
+            df_cleaned["token_ids"] = df_cleaned["token_ids"].apply(str)
             original_cols = [
                 "verb", "construction", "tokens", "token_ids",
                 "sentence", "sentence_tokens", "sentence_token_ids",
@@ -372,7 +371,7 @@ def processing(
 
         except InterruptedError:
             pass
-        except (FileNotFoundError, ValueError) as e:
+        except Exception as e:
             set_token_table(None)
             set_freq_table(None)
             mo.output.replace(mo.callout(mo.md(str(e)), kind="danger"))
