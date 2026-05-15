@@ -18,9 +18,8 @@ def _():
 @app.cell
 def _(Path):
     repo_root = Path(__file__).resolve().parents[2]
+    # MEMO: "data/processed/llm_training/input_sample_20260508.csv" が最新の評価用予測ファイル
     INPUT_PATH = repo_root / "data/processed/llm_training/input_sample.csv"
-    # MEMO: 2026-05-08 時点の最新データに更新
-    INPUT_PATH = repo_root / "data/processed/llm_training/input_sample_20260508.csv"
     GT_PATH = repo_root / "data/processed/llm_training/balanced_sample_manual.csv"
     return GT_PATH, INPUT_PATH
 
