@@ -18,6 +18,7 @@ def _():
 @app.cell
 def _(Path):
     repo_root = Path(__file__).resolve().parents[2]
+    # MEMO: "data/processed/llm_training/input_sample_20260508.csv" が最新の評価用予測ファイル
     INPUT_PATH = repo_root / "data/processed/llm_training/input_sample.csv"
     GT_PATH = repo_root / "data/processed/llm_training/balanced_sample_manual.csv"
     return GT_PATH, INPUT_PATH
@@ -111,7 +112,7 @@ def _(accuracy_score, classification_report, eval_df, precision_recall_fscore_su
     macro_precision, macro_recall, macro_f1, _ = precision_recall_fscore_support(
         y_true, y_pred, average="macro", zero_division=0
     )
-    report_str = classification_report(y_true, y_pred, zero_division=0)
+    report_str = classification_report(y_true, y_pred, zero_division=0, digits=3)
 
     return acc, macro_f1, macro_precision, macro_recall, report_str
 
@@ -127,10 +128,10 @@ def _(acc, eval_df, macro_f1, macro_precision, macro_recall, mo):
 
     | メトリクス | スコア |
     |---|---|
-    | Accuracy | **{acc:.4f}** ({n_match} / {n_total} 件一致) |
-    | Macro Precision | **{macro_precision:.4f}** |
-    | Macro Recall | **{macro_recall:.4f}** |
-    | Macro F1 | **{macro_f1:.4f}** |
+    | Accuracy | **{acc:.3f}** ({n_match} / {n_total} 件一致) |
+    | Macro Precision | **{macro_precision:.3f}** |
+    | Macro Recall | **{macro_recall:.3f}** |
+    | Macro F1 | **{macro_f1:.3f}** |
     | 不一致件数 | {n_mismatch} 件 |
     """)
 
