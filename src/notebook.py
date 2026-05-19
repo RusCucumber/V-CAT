@@ -120,11 +120,8 @@ def _(mo):
     mo.md(r"""
     ## Analysis Parameters
 
-    Configure the three parameters below before running the analysis.
+    Configure the two parameters below before running the analysis.
 
-    - **Max Document Length**: Maximum number of characters per processing chunk.
-      Each `.txt` file is split into chunks of up to this size by sentence boundaries.
-      Default: 1,000,000 characters.
     - **Min Frequency**: Minimum raw occurrence count for a verb construction to appear
       in the frequency table. Set to `0` to include all constructions with no filtering.
       Note: this counts *verb+construction* token occurrences across all files.
@@ -139,14 +136,6 @@ def _(mo):
 
 @app.cell
 def pipeline_setting_uis(mo):
-    max_length_slider = mo.ui.slider(
-        start=100_000,
-        stop=1_000_000,
-        step=100_000,
-        value=1_000_000,
-        label="Max Document Length (characters)",
-        show_value=True,
-    )
     min_frequency_input = mo.ui.number(
         start=0,
         stop=1_000_000,
@@ -161,11 +150,11 @@ def pipeline_setting_uis(mo):
         value=1_000_000,
         label="Normalization Unit",
     )
-    return (max_length_slider, min_frequency_input, normalization_unit_input)
+    return (min_frequency_input, normalization_unit_input)
 
 
 @app.cell
-def pipeline(mo, max_length_slider, min_frequency_input, normalization_unit_input):
+def pipeline(mo, min_frequency_input, normalization_unit_input):
     from vsf_freq_counter.pipeline import (
         BasicMultiFileVSFProcessor,
         BasicVerbConstructionTokenTableBuilder,
@@ -176,8 +165,6 @@ def pipeline(mo, max_length_slider, min_frequency_input, normalization_unit_inpu
         VerbTypeTaggedVSFConstructor,
     )
 
-    # 重いコンポーネント（spaCy モデルロード）を引数なしで独立キャッシュ。
-    # max_length が変わっても再ロードされない。
     @mo.persistent_cache
     def load_vsf_constructor() -> VerbTypeTaggedVSFConstructor:
         # TODO: target_verb_list を将来ユーザが指定できるように変更。
@@ -185,12 +172,12 @@ def pipeline(mo, max_length_slider, min_frequency_input, normalization_unit_inpu
         # 予め定義されたリスト (e.g., .txt ファイル) から選択する方法を想定。
         return VerbTypeTaggedVSFConstructor()
 
-    # 軽量コンポーネントは max_length・min_frequency・normalization_unit に依存して再生成。
+    # 軽量コンポーネントは min_frequency・normalization_unit に依存して再生成。
     @mo.persistent_cache
     def load_pipeline(
-        max_length: int, min_frequency: int | None, normalization_unit: int
+        min_frequency: int | None, normalization_unit: int
     ) -> BasicMultiFileVSFProcessor:
-        document_loader = TxtFileDocumentLoader(max_length=max_length)
+        document_loader = TxtFileDocumentLoader(concat_sentences=False)
         vsf_constructor = load_vsf_constructor()
         token_table_builder = BasicVerbConstructionTokenTableBuilder()
         freq_table_maker = BasicVSFFrequencyTableMaker(
@@ -209,7 +196,7 @@ def pipeline(mo, max_length_slider, min_frequency_input, normalization_unit_inpu
     # min_frequency が 0 のとき None（フィルタなし）として扱う。
     _min_freq = None if min_frequency_input.value == 0 else int(min_frequency_input.value)
     _norm_unit = int(normalization_unit_input.value)
-    processor = load_pipeline(max_length_slider.value, _min_freq, _norm_unit)
+    processor = load_pipeline(_min_freq, _norm_unit)
     return (processor,)
 
 
@@ -273,8 +260,8 @@ def process_button(mo):
 
 
 @app.cell
-def input_layout(file_input, max_length_slider, min_frequency_input, mo, normalization_unit_input, process_button):
-    mo.vstack([file_input, max_length_slider, min_frequency_input, normalization_unit_input, process_button])
+def input_layout(file_input, min_frequency_input, mo, normalization_unit_input, process_button):
+    mo.vstack([file_input, min_frequency_input, normalization_unit_input, process_button])
     return
 
 
