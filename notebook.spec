@@ -75,7 +75,7 @@ exe = EXE(
     pyz,
     a.scripts,
     exclude_binaries=True,
-    name="notebook",
+    name="v-cat",
     console=True,
     debug=False,
     strip=False,
@@ -86,5 +86,5 @@ coll = COLLECT(
     a.datas,
     a.binaries,
     a.zipfiles,
-    name="notebook",
+    name="v-cat",
 )
