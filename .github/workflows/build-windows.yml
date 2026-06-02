@@ -21,6 +21,7 @@ jobs:
         uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
+          python-version-file: .python-version
 
       - name: Install dependencies
         run: uv sync
@@ -29,7 +30,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build
-          key: pyinstaller-${{ runner.os }}-${{ hashFiles('notebook.spec', 'src/**/*.py', 'uv.lock') }}
+          key: pyinstaller-${{ runner.os }}-${{ hashFiles('notebook.spec', 'rthook_spacy_transformers.py', 'src/**/*.py', 'uv.lock') }}
           restore-keys: |
             pyinstaller-${{ runner.os }}-
 
