@@ -1,0 +1,53 @@
+name: Build Windows App
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Cache PyInstaller build artifacts
+        uses: actions/cache@v4
+        with:
+          path: build
+          key: pyinstaller-${{ runner.os }}-${{ hashFiles('notebook.spec', 'src/**/*.py', 'uv.lock') }}
+          restore-keys: |
+            pyinstaller-${{ runner.os }}-
+
+      - name: Build with PyInstaller
+        run: uv run pyinstaller notebook.spec --noconfirm
+
+      - name: Create zip archive
+        shell: pwsh
+        run: Compress-Archive -Path dist\notebook -DestinationPath notebook-windows.zip
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: notebook-windows
+          path: notebook-windows.zip
+          retention-days: 14
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: notebook-windows.zip
+          generate_release_notes: true
