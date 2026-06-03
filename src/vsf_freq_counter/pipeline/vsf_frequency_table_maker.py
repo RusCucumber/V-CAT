@@ -51,7 +51,7 @@ class BasicVSFFrequencyTableMaker(VSFFrequencyTableMaker):
     def count_vsf_frequency(self, verb_list: list[Token | str], vsf_string_list: list[str | None]) -> pd.DataFrame:
         validate_all_lengths_same(verb_list, vsf_string_list)
 
-        if len(verb_list) == 0:
+        if len(verb_list) == 0 or all(s is None for s in vsf_string_list):
             return pd.DataFrame(
                 columns=["verb_frequency", "construction_frequency", "verb_construction_frequency"],
                 index=pd.MultiIndex.from_tuples([], names=["verb", "construction", "verb_construction"]),
@@ -62,7 +62,7 @@ class BasicVSFFrequencyTableMaker(VSFFrequencyTableMaker):
         df_verb_vsf = (
             pd.DataFrame({"verb": verb_lemma_list, "construction": vsf_string_list})
             .dropna(axis=0)
-            .eval("verb_construction = verb.add('_') + construction")
+            .assign(verb_construction=lambda df: df["verb"].astype(str) + "_" + df["construction"].astype(str))
         )
 
         df_verb_vsf = self.preprocess_df_verb_vsf(df_verb_vsf)
