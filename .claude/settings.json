@@ -1,15 +1,144 @@
 {
-  "permissions": {
-    "allow": [
-      "Bash(uv run pytest *)"
-    ],
-    "deny": [
-      "Read(data/**)",
-      "Read(.venv/**)",
-      "Read(build/**)",
-      "Read(dist/**)",
-      "Read(src/__marimo__/**)",
-      "Read(uv.lock)"
-    ]
-  }
+    "sandbox": {
+        "enabled": true,
+        "autoAllowBashIfSandboxed": true,
+        "allowUnsandboxedCommands": false,
+        "network": {
+            "allowedDomains": [
+                "github.com",
+                "*.github.com",
+                "objects.githubusercontent.com",
+                "raw.githubusercontent.com",
+                "registry.npmjs.org",
+                "api.anthropic.com",
+                "api.github.com",
+                "*.vercel.com",
+                "*.supabase.co",
+                "pypi.org",
+                "files.pythonhosted.org",
+                "localhost",
+                "127.0.0.1",
+                "api.openai.com",
+                "huggingface.co",
+                "*.huggingface.co",
+                "cdn-lfs.huggingface.co",
+                "cdn-lfs-us-1.huggingface.co",
+                "*.hf.co"
+            ],
+            "allowMachLookup": ["com.apple.trustd.agent"],
+            "allowLocalBinding": true
+        },
+        "filesystem": {
+            "denyRead": ["**/.env*", "**/*.key"],
+            "allowWrite": [
+                "~/.cache/uv",
+                "~/.claude/.omc",
+                "~/.claude/plugins/oh-my-claudecode",
+                "~/.claude/plugins/cache/omc",
+                "~/.cache/huggingface"
+            ],
+            "allowRead": ["~/.claude"]
+        }
+    },
+    "enabledPlugins": {
+        "oh-my-claudecode@omc": true,
+        "genshijin@genshijin": true,
+        "superpowers@claude-plugins-official": true
+    },
+    "hooks": {
+        "PostToolUse": [
+            {
+                "matcher": "Write|Edit",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "input=$(cat); file=$(echo \"$input\" | jq -r '.tool_input.file_path // empty'); if [[ \"$file\" == *.py ]]; then uv run ruff check --fix \"$file\"; uv run ruff format \"$file\"; fi; exit 0"
+                    }
+                ]
+            }
+        ],
+        "Stop": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "if [ \"$(uname -s)\" = \"Darwin\" ] && command -v afplay >/dev/null 2>&1; then afplay /System/Library/Sounds/Glass.aiff; fi; exit 0"
+                    }
+                ]
+            }
+        ]
+    },
+    "permissions": {
+        "allow": [
+            "// Local git operations",
+            "Bash(git status)",
+            "Bash(git diff)",
+            "Bash(git log)",
+            "Bash(git show)",
+            "Bash(git branch)",
+            "Bash(git checkout)",
+            "Bash(git fetch)",
+            "Bash(git pull)",
+            "Bash(git push)",
+            "Bash(git stash)",
+            "Bash(git tag)",
+            "Bash(git add)",
+            "Bash(git commit)",
+            "// Python dependency management with uv",
+            "Bash(uv sync)",
+            "Bash(uv add)",
+            "Bash(uv remove)",
+            "Bash(uv run ruff check)",
+            "Bash(uv run ruff format)",
+            "Bash(uv run pytest)",
+            "Bash(uv run ty check)",
+            "// Directory/file exploration (read-only)",
+            "Bash(ls)",
+            "Bash(find)",
+            "Bash(pwd)",
+            "Bash(tree)",
+            "Bash(fd)",
+            "// Safe text viewing",
+            "Bash(grep)",
+            "Bash(ripgrep)",
+            "Bash(rg)",
+            "Bash(wc)",
+            "Bash(file)",
+            "Bash(stat)",
+            "// Skills pre-approval (reduces permission friction)",
+            "Skill(python-environment)",
+            "Skill(python-code-quality)",
+            "Skill(pytest-in-uv)",
+            "Skill(r-environment)",
+            "Skill(git-strategy)",
+            "Skill(notebook-workflows)"
+        ],
+        "deny": [
+            "Read(.venv/**)",
+            "Read(build/**)",
+            "Read(dist/**)",
+            "Read(src/__marimo__/**)",
+            "Read(uv.lock)",
+            "Read(.env)",
+            "Read(*.env)",
+            "Read(.env.*)",
+            "Read(**/.env)",
+            "Read(**/*.env)",
+            "Read(**/.env.*)",
+            "Bash(cat *.env*)",
+            "Bash(head *.env*)",
+            "Bash(tail *.env*)",
+            "Bash(less *.env*)",
+            "Bash(more *.env*)",
+            "Bash(grep *.env*)",
+            "Bash(sed *.env*)",
+            "Bash(awk *.env*)",
+            "Bash(vim *.env*)",
+            "Bash(nano *.env*)",
+            "Bash(bat *.env*)",
+            "Bash(open *.env*)",
+            "Edit(.env*)",
+            "Edit(**/.env*)"
+        ]
+    }
 }
