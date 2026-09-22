@@ -13,7 +13,7 @@ jobs:
                   project-url: https://github.com/users/RusCucumber/projects/1
                   github-token: ${{ secrets.PROJECT_CONTROL_TOKEN }}
 
-            - uses: nipe0324/update-project-v2-item-field@v2.0.2
+            - uses: nipe0324/update-project-v2-item-field@c4af58452d1c5a788c1ea4f20e073fa722ec4a6b
               with:
                   project-url: https://github.com/users/RusCucumber/projects/1
                   github-token: ${{ secrets.PROJECT_CONTROL_TOKEN }}
