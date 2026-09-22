@@ -28,6 +28,7 @@ dist/
 
 # env files
 *.env
+*.envrc
 
 # logs
 logs/
