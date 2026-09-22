@@ -60,24 +60,32 @@ def split_construction(construction: str) -> list[str]:
 
 @app.function
 def verb_only_fields(construction: str, tokens: str, token_ids: str) -> tuple[str, str, str]:
-    """Reduce a pre-annotated row to its verb slot: ("v", "['verb']", "[id]")."""
+    """Reduce a pre-annotated row to its verb slot: (role, "['verb']", "[id]").
+
+    `role` is whichever of "v" / "vcop" is present in `construction`.
+    """
     from vsf_freq_counter.common.eval import int_safe_literal_list_eval, str_safe_literal_list_eval
 
     toks: list[str] = str_safe_literal_list_eval(tokens)
     ids: list[int] = int_safe_literal_list_eval(token_ids)
 
     parts = split_construction(construction)
-    if "v" not in parts:
-        raise ValueError(f"No verb slot in construction {construction!r}")
+    verb_roles_found = [p for p in parts if p in ("v", "vcop")]
+    if len(verb_roles_found) != 1:
+        raise ValueError(
+            f"Expected exactly one verb slot (v/vcop) in construction {construction!r}, "
+            f"found {len(verb_roles_found)}"
+        )
 
-    idx = parts.index("v")
+    role = verb_roles_found[0]
+    idx = parts.index(role)
     if idx >= len(toks) or idx >= len(ids):
         raise ValueError(
             f"Verb slot {idx} of construction {construction!r} is out of range "
             f"for tokens {tokens!r} / token_ids {token_ids!r}"
         )
 
-    return "v", str([toks[idx]]), str([ids[idx]])
+    return role, str([toks[idx]]), str([ids[idx]])
 
 
 @app.function
@@ -149,7 +157,31 @@ def find_next_unannotated(start: int, total: int, done: set[int]) -> int:
     for i in range(start + 1, total):
         if i not in done:
             return i
+    for i in range(0, start + 1):
+        if i not in done:
+            return i
     return start
+
+
+@app.function
+def validate_annotation(construction: str, tokens: str, token_ids: str) -> None:
+    """Raise ValueError if the annotation is not ready to be saved."""
+    from vsf_freq_counter.common.eval import int_safe_literal_list_eval, str_safe_literal_list_eval
+
+    if not construction:
+        raise ValueError("No token selected yet.")
+
+    slots = split_construction(construction)
+    verb_slots = [s for s in slots if s in ("v", "vcop")]
+    if len(verb_slots) != 1:
+        raise ValueError(f"A construction needs exactly one `v`/`vcop` slot — {len(verb_slots)} selected.")
+
+    toks = str_safe_literal_list_eval(tokens)
+    ids = int_safe_literal_list_eval(token_ids)
+    if not (len(slots) == len(toks) == len(ids)):
+        raise ValueError(
+            f"Slot/token/token_id count mismatch: {len(slots)} slots, {len(toks)} tokens, {len(ids)} ids"
+        )
 
 
 @app.cell
@@ -276,7 +308,9 @@ def row_display(mo, current_idx, inp_df):
         _verb_ids = verb_only_fields(_inp["construction"], _inp["tokens"], _inp["token_ids"])[2]
         _inp_html = highlight_sentence(_inp["sentence_tokens"], _verb_ids, _inp["sentence_token_ids"])
     except Exception as e:
-        _inp_html = f"(highlight error: {e})"
+        import html as _html_escape
+
+        _inp_html = f"(highlight error: {_html_escape.escape(str(e))})"
 
     mo.vstack(
         [
@@ -295,21 +329,28 @@ def slot_picker(mo, current_idx, inp_df):
 
     _pairs = sentence_token_pairs(_inp["sentence_tokens"], _inp["sentence_token_ids"])
 
+    _verb_role: str | None = None
     try:
+        _verb_role, _, _ = verb_only_fields(_inp["construction"], _inp["tokens"], _inp["token_ids"])
         _verb_pos = verb_position(_inp["construction"], _inp["tokens"], _inp["token_ids"], _pairs)
         _verb_note = mo.md("")
     except Exception as e:
+        import html as _html_escape
+
         _verb_pos = None
         _verb_note = mo.callout(
-            mo.md(f"**The verb slot could not be preselected** — {e}\n\nPick it yourself below."),
+            mo.md(
+                f"**The verb slot could not be preselected** — {_html_escape.escape(str(e))}"
+                "\n\nPick it yourself below."
+            ),
             kind="danger",
         )
 
     slot_roles = mo.ui.array(
         [
             mo.ui.dropdown(
-                options=["v", "obj", "obl", "comp", "compound:prt"],
-                value="v" if _i == _verb_pos else None,
+                options=["v", "vcop", "obj", "obl", "comp", "compound:prt"],
+                value=_verb_role if _i == _verb_pos else None,
                 allow_select_none=True,
                 label=escape_markdown(_token),
             )
@@ -347,20 +388,15 @@ def selection_preview(mo, current_idx, inp_df, derived_construction, derived_tok
     try:
         _html = highlight_sentence(_inp["sentence_tokens"], derived_token_ids, _inp["sentence_token_ids"])
     except Exception as e:
-        _html = f"(highlight error: {e})"
+        import html as _html_escape
 
-    _slots = split_construction(derived_construction) if derived_construction else []
-    _verbs = [_s for _s in _slots if _s == "v"]
+        _html = f"(highlight error: {_html_escape.escape(str(e))})"
 
-    if not _slots:
-        _note = mo.callout(mo.md("No token selected yet."), kind="warn")
-    elif len(_verbs) != 1:
-        _note = mo.callout(
-            mo.md(f"A construction needs exactly one `v` slot — {len(_verbs)} selected."),
-            kind="warn",
-        )
-    else:
+    try:
+        validate_annotation(derived_construction, derived_tokens, derived_token_ids)
         _note = mo.md("")
+    except ValueError as e:
+        _note = mo.callout(mo.md(str(e)), kind="warn")
 
     mo.vstack(
         [
@@ -411,6 +447,11 @@ def save_logic(
     _idx = current_idx()
     _inp = inp_df.iloc[_idx]
     _vals = form.value
+
+    try:
+        validate_annotation(_vals["construction"], _vals["tokens"], _vals["token_ids"])
+    except ValueError as e:
+        mo.stop(True, mo.callout(mo.md(f"**Cannot save:** {e}"), kind="danger"))
 
     _row = {
         "_row_idx": _idx,
