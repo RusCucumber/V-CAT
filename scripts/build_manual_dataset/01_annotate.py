@@ -81,6 +81,70 @@ def verb_only_fields(construction: str, tokens: str, token_ids: str) -> tuple[st
 
 
 @app.function
+def escape_markdown(text: str) -> str:
+    """Escape a token so that a marimo widget label renders it literally.
+
+    marimo runs widget labels through Python-Markdown, so a token such as `*` or
+    `#` would otherwise be swallowed by the renderer and the annotator could no
+    longer tell which token a dropdown belongs to. Only the characters
+    Python-Markdown treats as escapable are escaped; anything else would show up
+    as a stray backslash.
+    """
+    import re
+
+    return re.sub(r"([\\`*_{}\[\]()>#+\-.!])", r"\\\1", text)
+
+
+@app.function
+def sentence_token_pairs(sentence_tokens: str, sentence_token_ids: str) -> list[tuple[str, int]]:
+    """Pair each surface token of a sentence with its global token id."""
+    from vsf_freq_counter.common.eval import int_safe_literal_list_eval, str_safe_literal_list_eval
+    from vsf_freq_counter.common.value_checker import validate_all_lengths_same
+
+    tokens: list[str] = str_safe_literal_list_eval(sentence_tokens)
+    ids: list[int] = int_safe_literal_list_eval(sentence_token_ids)
+
+    try:
+        validate_all_lengths_same(tokens, ids)
+    except ValueError as e:
+        raise ValueError(f"Lengths mismatch: {e}") from e
+
+    if len(set(ids)) != len(ids):
+        raise ValueError(f"Duplicate token ids in sentence_token_ids {sentence_token_ids!r}")
+
+    return list(zip(tokens, ids))
+
+
+@app.function
+def verb_position(construction: str, tokens: str, token_ids: str, pairs: list[tuple[str, int]]) -> int:
+    """Index into `pairs` of the token to be annotated as the verb."""
+    from vsf_freq_counter.common.eval import int_safe_literal_list_eval
+
+    verb_id = int_safe_literal_list_eval(verb_only_fields(construction, tokens, token_ids)[2])[0]
+    for i, (_token, token_id) in enumerate(pairs):
+        if token_id == verb_id:
+            return i
+
+    raise ValueError(f"Verb token id {verb_id} does not occur in the sentence")
+
+
+@app.function
+def derive_annotation(pairs: list[tuple[str, int]], roles: list[str | None]) -> tuple[str, str, str]:
+    """Build (construction, tokens, token_ids) from the per-token slot choices.
+
+    Selected tokens are taken in sentence order. `compound:prt` gets its bracket
+    filled from its own surface form; every other bracket is left to the annotator.
+    """
+    selected = [(token, token_id, role) for (token, token_id), role in zip(pairs, roles) if role]
+
+    slots = [f"{role}[{token}]" if role == "compound:prt" else role for token, _token_id, role in selected]
+    tokens = [token for token, _token_id, _role in selected]
+    token_ids = [token_id for _token, token_id, _role in selected]
+
+    return "-".join(slots), str(tokens), str(token_ids)
+
+
+@app.function
 def find_next_unannotated(start: int, total: int, done: set[int]) -> int:
     for i in range(start + 1, total):
         if i not in done:
@@ -209,10 +273,9 @@ def row_display(mo, current_idx, inp_df):
     _inp = inp_df.iloc[_idx]
 
     try:
-        _, _verb_tokens, _verb_ids = verb_only_fields(_inp["construction"], _inp["tokens"], _inp["token_ids"])
+        _verb_ids = verb_only_fields(_inp["construction"], _inp["tokens"], _inp["token_ids"])[2]
         _inp_html = highlight_sentence(_inp["sentence_tokens"], _verb_ids, _inp["sentence_token_ids"])
     except Exception as e:
-        _verb_tokens = _verb_ids = "(unresolved)"
         _inp_html = f"(highlight error: {e})"
 
     mo.vstack(
@@ -220,29 +283,98 @@ def row_display(mo, current_idx, inp_df):
             mo.md(f"**Row {_idx}** &nbsp;|&nbsp; verb: `{_inp['verb']}` &nbsp;|&nbsp; `{_inp['txt_file']}`"),
             mo.md("**INPUT**"),
             mo.Html(f"<p style='line-height:1.8'>{_inp_html}</p>"),
-            mo.md(f"""\
-| field | value |
-|---|---|
-| tokens | `{_verb_tokens}` |
-| token\\_ids | `{_verb_ids}` |
-"""),
         ]
     )
     return
 
 
 @app.cell
-def annotation_form(mo, current_idx, inp_df):
+def slot_picker(mo, current_idx, inp_df):
+    _idx = current_idx()
+    _inp = inp_df.iloc[_idx]
+
+    _pairs = sentence_token_pairs(_inp["sentence_tokens"], _inp["sentence_token_ids"])
+
+    try:
+        _verb_pos = verb_position(_inp["construction"], _inp["tokens"], _inp["token_ids"], _pairs)
+        _verb_note = mo.md("")
+    except Exception as e:
+        _verb_pos = None
+        _verb_note = mo.callout(
+            mo.md(f"**The verb slot could not be preselected** — {e}\n\nPick it yourself below."),
+            kind="danger",
+        )
+
+    slot_roles = mo.ui.array(
+        [
+            mo.ui.dropdown(
+                options=["v", "obj", "obl", "comp", "compound:prt"],
+                value="v" if _i == _verb_pos else None,
+                allow_select_none=True,
+                label=escape_markdown(_token),
+            )
+            for _i, (_token, _token_id) in enumerate(_pairs)
+        ]
+    )
+
+    mo.vstack(
+        [
+            mo.md("### Slots"),
+            mo.md("Give each token its slot in the construction. Leave every other token empty."),
+            _verb_note,
+            slot_roles.hstack(wrap=True, justify="start", gap=0.5),
+        ]
+    )
+    return (slot_roles,)
+
+
+@app.cell
+def derive_slots(current_idx, inp_df, slot_roles):
+    _idx = current_idx()
+    _inp = inp_df.iloc[_idx]
+
+    _pairs = sentence_token_pairs(_inp["sentence_tokens"], _inp["sentence_token_ids"])
+    derived_construction, derived_tokens, derived_token_ids = derive_annotation(_pairs, list(slot_roles.value))
+
+    return derived_construction, derived_tokens, derived_token_ids
+
+
+@app.cell
+def selection_preview(mo, current_idx, inp_df, derived_construction, derived_token_ids):
     _idx = current_idx()
     _inp = inp_df.iloc[_idx]
 
     try:
-        _construction, _tokens, _token_ids = verb_only_fields(_inp["construction"], _inp["tokens"], _inp["token_ids"])
-        _error = None
+        _html = highlight_sentence(_inp["sentence_tokens"], derived_token_ids, _inp["sentence_token_ids"])
     except Exception as e:
-        _construction, _tokens, _token_ids = "v", "[]", "[]"
-        _error = e
+        _html = f"(highlight error: {e})"
 
+    _slots = split_construction(derived_construction) if derived_construction else []
+    _verbs = [_s for _s in _slots if _s == "v"]
+
+    if not _slots:
+        _note = mo.callout(mo.md("No token selected yet."), kind="warn")
+    elif len(_verbs) != 1:
+        _note = mo.callout(
+            mo.md(f"A construction needs exactly one `v` slot — {len(_verbs)} selected."),
+            kind="warn",
+        )
+    else:
+        _note = mo.md("")
+
+    mo.vstack(
+        [
+            mo.md(f"**Derived construction:** `{derived_construction or '(none)'}`"),
+            mo.Html(f"<p style='line-height:1.8'>{_html}</p>"),
+            _note,
+            mo.md("_Pick the slots first, then correct the fields below — brackets, lemmas — and save._"),
+        ]
+    )
+    return
+
+
+@app.cell
+def annotation_form(mo, derived_construction, derived_tokens, derived_token_ids):
     form = (
         mo.md("""\
 | field | edit |
@@ -252,29 +384,13 @@ def annotation_form(mo, current_idx, inp_df):
 | token\\_ids | {token_ids} |
 """)
         .batch(
-            construction=mo.ui.text(value=_construction),
-            tokens=mo.ui.text(value=_tokens),
-            token_ids=mo.ui.text(value=_token_ids),
+            construction=mo.ui.text(value=derived_construction),
+            tokens=mo.ui.text(value=derived_tokens),
+            token_ids=mo.ui.text(value=derived_token_ids),
         )
         .form(submit_button_label="💾 Save & Next")
     )
-
-    if _error is None:
-        _view = form
-    else:
-        _view = mo.vstack(
-            [
-                mo.callout(
-                    mo.md(
-                        f"**Could not resolve the verb slot** — {_error}\n\n"
-                        "The fields below were left empty. Fill them in manually before saving."
-                    ),
-                    kind="danger",
-                ),
-                form,
-            ]
-        )
-    _view
+    form
     return (form,)
 
 
