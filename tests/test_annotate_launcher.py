@@ -27,7 +27,7 @@ class TestResolveBaseDir:
             delattr(sys, "frozen")
         try:
             result = annotate_launcher._resolve_base_dir()
-            expected = Path(annotate_launcher.__file__).parent  # type: ignore[type-var]
+            expected = Path(annotate_launcher.__file__).resolve().parent  # type: ignore[type-var]
             assert result == expected
         finally:
             if frozen_existed:
@@ -58,15 +58,19 @@ class TestResolveNotebookPath:
 class TestLaunchMarimo:
     """_launch_marimo のテスト"""
 
-    def test_argv_is_overwritten(self, tmp_path: Path) -> None:
+    def test_argv_is_overwritten(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         """sys.argv が ['marimo', 'run', path, '--no-token'] に上書きされる"""
+        # _launch_marimo はプロセスグローバルの sys.argv を書き換えるため、
+        # monkeypatch でテスト終了時に元の値へ復元されるようにする
+        monkeypatch.setattr(sys, "argv", list(sys.argv))
         notebook = tmp_path / "01_annotate.py"
         with patch("marimo._cli.cli.main"):
             annotate_launcher._launch_marimo(notebook)
         assert sys.argv == ["marimo", "run", str(notebook), "--no-token"]
 
-    def test_marimo_main_called_once(self, tmp_path: Path) -> None:
+    def test_marimo_main_called_once(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         """marimo._cli.cli.main が1回呼ばれる"""
+        monkeypatch.setattr(sys, "argv", list(sys.argv))
         notebook = tmp_path / "01_annotate.py"
         with patch("marimo._cli.cli.main") as mock_main:
             annotate_launcher._launch_marimo(notebook)
