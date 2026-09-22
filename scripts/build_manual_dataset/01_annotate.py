@@ -209,9 +209,10 @@ def row_display(mo, current_idx, inp_df):
     _inp = inp_df.iloc[_idx]
 
     try:
-        _verb_ids = verb_only_fields(_inp["construction"], _inp["tokens"], _inp["token_ids"])[2]
+        _, _verb_tokens, _verb_ids = verb_only_fields(_inp["construction"], _inp["tokens"], _inp["token_ids"])
         _inp_html = highlight_sentence(_inp["sentence_tokens"], _verb_ids, _inp["sentence_token_ids"])
     except Exception as e:
+        _verb_tokens = _verb_ids = "(unresolved)"
         _inp_html = f"(highlight error: {e})"
 
     mo.vstack(
@@ -222,8 +223,8 @@ def row_display(mo, current_idx, inp_df):
             mo.md(f"""\
 | field | value |
 |---|---|
-| tokens | `{_inp["tokens"]}` |
-| token\\_ids | `{_inp["token_ids"]}` |
+| tokens | `{_verb_tokens}` |
+| token\\_ids | `{_verb_ids}` |
 """),
         ]
     )
