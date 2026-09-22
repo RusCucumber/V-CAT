@@ -1,0 +1,56 @@
+name: Build Windows Annotator App
+
+on:
+  push:
+    tags:
+      - 'annotator-v*'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version-file: .python-version
+
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Cache PyInstaller build artifacts
+        uses: actions/cache@v4
+        with:
+          path: build
+          key: pyinstaller-annotator-${{ runner.os }}-${{ hashFiles('annotate.spec', 'src/**/*.py', 'scripts/build_manual_dataset/01_annotate.py', 'uv.lock') }}
+          restore-keys: |
+            pyinstaller-annotator-${{ runner.os }}-
+
+      - name: Build with PyInstaller
+        run: uv run pyinstaller annotate.spec --noconfirm
+
+      - name: Create zip archive
+        shell: pwsh
+        run: Compress-Archive -Path dist\vsf-annotator -DestinationPath vsf-annotator-windows.zip
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vsf-annotator-windows
+          path: vsf-annotator-windows.zip
+          retention-days: 14
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: vsf-annotator-windows.zip
+          generate_release_notes: true

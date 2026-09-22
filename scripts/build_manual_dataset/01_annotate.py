@@ -73,8 +73,7 @@ def verb_only_fields(construction: str, tokens: str, token_ids: str) -> tuple[st
     verb_roles_found = [p for p in parts if p in ("v", "vcop")]
     if len(verb_roles_found) != 1:
         raise ValueError(
-            f"Expected exactly one verb slot (v/vcop) in construction {construction!r}, "
-            f"found {len(verb_roles_found)}"
+            f"Expected exactly one verb slot (v/vcop) in construction {construction!r}, found {len(verb_roles_found)}"
         )
 
     role = verb_roles_found[0]
@@ -153,6 +152,22 @@ def derive_annotation(pairs: list[tuple[str, int]], roles: list[str | None]) -> 
 
 
 @app.function
+def resolve_default_dir(module_file: str):
+    """Pick the folder-picker's starting directory.
+
+    In a PyInstaller-frozen build, `__file__` points at a MEIPASS extraction
+    path rather than a stable, user-relevant folder, so this falls back to
+    the executable's directory instead.
+    """
+    import sys
+    from pathlib import Path
+
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).parent
+    return Path(module_file).parent
+
+
+@app.function
 def find_next_unannotated(start: int, total: int, done: set[int]) -> int:
     for i in range(start + 1, total):
         if i not in done:
@@ -179,9 +194,7 @@ def validate_annotation(construction: str, tokens: str, token_ids: str) -> None:
     toks = str_safe_literal_list_eval(tokens)
     ids = int_safe_literal_list_eval(token_ids)
     if not (len(slots) == len(toks) == len(ids)):
-        raise ValueError(
-            f"Slot/token/token_id count mismatch: {len(slots)} slots, {len(toks)} tokens, {len(ids)} ids"
-        )
+        raise ValueError(f"Slot/token/token_id count mismatch: {len(slots)} slots, {len(toks)} tokens, {len(ids)} ids")
 
 
 @app.cell
@@ -196,7 +209,7 @@ def base_imports():
 
 @app.cell
 def dir_picker(mo, Path):
-    DEFAULT_DIR = Path(__file__).parent
+    DEFAULT_DIR = resolve_default_dir(__file__)
 
     dir_browser = mo.ui.file_browser(
         initial_path=DEFAULT_DIR if DEFAULT_DIR.is_dir() else Path.cwd(),
@@ -381,7 +394,7 @@ def derive_slots(current_idx, inp_df, slot_roles):
 
 
 @app.cell
-def selection_preview(mo, current_idx, inp_df, derived_construction, derived_token_ids):
+def selection_preview(mo, current_idx, inp_df, derived_construction, derived_tokens, derived_token_ids):
     _idx = current_idx()
     _inp = inp_df.iloc[_idx]
 

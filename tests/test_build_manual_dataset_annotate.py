@@ -1,5 +1,7 @@
 import importlib.util
+import sys
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -16,6 +18,7 @@ verb_position = _annotate.verb_position
 derive_annotation = _annotate.derive_annotation
 find_next_unannotated = _annotate.find_next_unannotated
 validate_annotation = _annotate.validate_annotation
+resolve_default_dir = _annotate.resolve_default_dir
 
 
 class TestSplitConstruction:
@@ -128,3 +131,26 @@ class TestSentenceTokenPairs:
     def test_duplicate_ids_raise(self):
         with pytest.raises(ValueError):
             sentence_token_pairs("['a', 'b']", "[0, 0]")
+
+
+class TestResolveDefaultDir:
+    def test_frozen_env_returns_executable_parent(self, tmp_path: Path) -> None:
+        """frozen 環境では sys.executable の親ディレクトリを返す"""
+        fake_exe = tmp_path / "vsf-annotator.exe"
+        with patch.object(sys, "frozen", True, create=True), patch.object(sys, "executable", str(fake_exe)):
+            result = resolve_default_dir(str(tmp_path / "unused" / "01_annotate.py"))
+        assert result == tmp_path
+
+    def test_dev_env_returns_module_file_parent(self, tmp_path: Path) -> None:
+        """開発環境では渡されたファイルパスの親ディレクトリを返す"""
+        frozen_existed = hasattr(sys, "frozen")
+        if frozen_existed:
+            original = sys.frozen  # type: ignore[attr-defined]
+            delattr(sys, "frozen")
+        try:
+            module_file = tmp_path / "01_annotate.py"
+            result = resolve_default_dir(str(module_file))
+            assert result == tmp_path
+        finally:
+            if frozen_existed:
+                sys.frozen = original  # type: ignore[attr-defined]
