@@ -7,12 +7,19 @@ project_root = Path(SPEC).parent  # type: ignore[name-defined]  # noqa: F821
 
 # --- PreBuild Helper ---
 datas_marimo, binaries_marimo, hiddenimports_marimo = collect_all("marimo")
+# pymdownx: marimo が mo.md() を Python-Markdown 経由で描画する際に必要
+# 拡張が文字列名で動的ロードされるため PyInstaller の静的解析では収集されない
+datas_pymdownx, binaries_pymdownx, hiddenimports_pymdownx = collect_all("pymdownx")
 
-all_datas = [
-    ("scripts/build_manual_dataset/01_annotate.py", "."),
-] + datas_marimo
-all_binaries = binaries_marimo
-all_hiddenimports = hiddenimports_marimo + [
+all_datas = (
+    [
+        ("scripts/build_manual_dataset/01_annotate.py", "."),
+    ]
+    + datas_marimo
+    + datas_pymdownx
+)
+all_binaries = binaries_marimo + binaries_pymdownx
+all_hiddenimports = hiddenimports_marimo + hiddenimports_pymdownx + [
     # collect_all は使わない: vsf_freq_counter パッケージ全体を静的収集すると
     # pipeline/ 配下 (spacy 依存) まで拾ってしまうため、実際に使うモジュールのみ明示する
     "vsf_freq_counter",
