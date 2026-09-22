@@ -20,6 +20,9 @@ all_datas = (
 )
 all_binaries = binaries_marimo + binaries_pymdownx
 all_hiddenimports = hiddenimports_marimo + hiddenimports_pymdownx + [
+    # 01_annotate.py は datas としてバンドルされるため Analysis が import 文を走査しない。
+    # ノートブックが直接 import するモジュールはすべてここで明示する必要がある
+    "pandas",
     # collect_all は使わない: vsf_freq_counter パッケージ全体を静的収集すると
     # pipeline/ 配下 (spacy 依存) まで拾ってしまうため、実際に使うモジュールのみ明示する
     "vsf_freq_counter",

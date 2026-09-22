@@ -30,7 +30,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build
-          key: pyinstaller-annotator-${{ runner.os }}-${{ hashFiles('annotate.spec', 'src/annotate_launcher.py', 'scripts/build_manual_dataset/01_annotate.py', 'uv.lock') }}
+          key: pyinstaller-annotator-${{ runner.os }}-${{ hashFiles('annotate.spec', 'src/**/*.py', 'scripts/build_manual_dataset/01_annotate.py', 'uv.lock') }}
           restore-keys: |
             pyinstaller-annotator-${{ runner.os }}-
 
