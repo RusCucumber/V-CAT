@@ -39,6 +39,48 @@ def highlight_sentence(
 
 
 @app.function
+def split_construction(construction: str) -> list[str]:
+    """Split a construction label on top-level hyphens, ignoring those inside [...]."""
+    parts: list[str] = []
+    buf = ""
+    depth = 0
+    for ch in construction:
+        if ch == "[":
+            depth += 1
+        elif ch == "]":
+            depth -= 1
+        if ch == "-" and depth == 0:
+            parts.append(buf)
+            buf = ""
+        else:
+            buf += ch
+    parts.append(buf)
+    return parts
+
+
+@app.function
+def verb_only_fields(construction: str, tokens: str, token_ids: str) -> tuple[str, str, str]:
+    """Reduce a pre-annotated row to its verb slot: ("v", "['verb']", "[id]")."""
+    from vsf_freq_counter.common.eval import int_safe_literal_list_eval, str_safe_literal_list_eval
+
+    toks: list[str] = str_safe_literal_list_eval(tokens)
+    ids: list[int] = int_safe_literal_list_eval(token_ids)
+
+    parts = split_construction(construction)
+    if "v" not in parts:
+        raise ValueError(f"No verb slot in construction {construction!r}")
+
+    idx = parts.index("v")
+    if idx >= len(toks) or idx >= len(ids):
+        raise ValueError(
+            f"Verb slot {idx} of construction {construction!r} is out of range "
+            f"for tokens {tokens!r} / token_ids {token_ids!r}"
+        )
+
+    return "v", str([toks[idx]]), str([ids[idx]])
+
+
+@app.function
 def find_next_unannotated(start: int, total: int, done: set[int]) -> int:
     for i in range(start + 1, total):
         if i not in done:
@@ -69,7 +111,7 @@ def dir_picker(mo, Path):
     mo.vstack(
         [
             mo.md("### Input folder"),
-            mo.md("Select the folder containing `balanced_sample.csv` and `input_sample.csv`."),
+            mo.md("Select the folder containing `input_sample.csv`."),
             dir_browser,
         ]
     )
@@ -81,32 +123,18 @@ def load_data(mo, pd, Path, DEFAULT_DIR, dir_browser):
     _selected = dir_browser.value
     INPUT_DIR = Path(_selected[0].path) if _selected else DEFAULT_DIR
 
-    BALANCED_FILE = INPUT_DIR / "balanced_sample.csv"
     INPUT_FILE = INPUT_DIR / "input_sample.csv"
-    OUTPUT_FILE = INPUT_DIR / "balanced_sample_manual.csv"
+    OUTPUT_FILE = INPUT_DIR / "manual_annotation.csv"
 
-    _missing = [_f.name for _f in (BALANCED_FILE, INPUT_FILE) if not _f.is_file()]
     mo.stop(
-        bool(_missing),
+        not INPUT_FILE.is_file(),
         mo.callout(
-            mo.md(f"**Missing in `{INPUT_DIR}`:** {', '.join(f'`{_m}`' for _m in _missing)}"),
+            mo.md(f"**Missing in `{INPUT_DIR}`:** `{INPUT_FILE.name}`"),
             kind="warn",
         ),
     )
 
-    bs_df = pd.read_csv(BALANCED_FILE)
     inp_df = pd.read_csv(INPUT_FILE)
-
-    mo.stop(
-        len(bs_df) != len(inp_df),
-        mo.callout(
-            mo.md(
-                f"**Row count mismatch** — `{BALANCED_FILE.name}`: {len(bs_df)}, "
-                f"`{INPUT_FILE.name}`: {len(inp_df)}. The two files must be row-aligned."
-            ),
-            kind="danger",
-        ),
-    )
 
     if OUTPUT_FILE.is_file():
         _manual = pd.read_csv(OUTPUT_FILE)
@@ -114,21 +142,20 @@ def load_data(mo, pd, Path, DEFAULT_DIR, dir_browser):
     else:
         initial_done = set()
 
-    return bs_df, inp_df, INPUT_DIR, OUTPUT_FILE, initial_done
+    return inp_df, INPUT_DIR, OUTPUT_FILE, initial_done
 
 
 @app.cell
-def state_init(mo, bs_df, initial_done):
+def state_init(mo, inp_df, initial_done):
     done_indices, set_done_indices = mo.state(initial_done)
-    _first = next((i for i in range(len(bs_df)) if i not in initial_done), 0)
+    _first = next((i for i in range(len(inp_df)) if i not in initial_done), 0)
     current_idx, set_current_idx = mo.state(_first)
-    use_input_flag, set_use_input_flag = mo.state(False)
-    return current_idx, set_current_idx, done_indices, set_done_indices, use_input_flag, set_use_input_flag
+    return current_idx, set_current_idx, done_indices, set_done_indices
 
 
 @app.cell
-def header(mo, current_idx, done_indices, bs_df, INPUT_DIR):
-    _n = len(bs_df)
+def header(mo, current_idx, done_indices, inp_df, INPUT_DIR):
+    _n = len(inp_df)
     _done = len(done_indices())
     _idx = current_idx()
     mo.md(f"""
@@ -143,13 +170,12 @@ def header(mo, current_idx, done_indices, bs_df, INPUT_DIR):
 
 
 @app.cell
-def nav_controls(mo, current_idx, set_current_idx, done_indices, bs_df, set_use_input_flag):
-    _n = len(bs_df)
+def nav_controls(mo, current_idx, set_current_idx, done_indices, inp_df):
+    _n = len(inp_df)
     _done = done_indices()
     _idx = current_idx()
 
     def _go_prev(_):
-        set_use_input_flag(False)
         i = _idx - 1
         while i >= 0 and i in _done:
             i -= 1
@@ -157,7 +183,6 @@ def nav_controls(mo, current_idx, set_current_idx, done_indices, bs_df, set_use_
             set_current_idx(i)
 
     def _go_next(_):
-        set_use_input_flag(False)
         i = _idx + 1
         while i < _n and i in _done:
             i += 1
@@ -179,98 +204,43 @@ def nav_controls(mo, current_idx, set_current_idx, done_indices, bs_df, set_use_
 
 
 @app.cell
-def row_display(mo, current_idx, bs_df, inp_df):
+def row_display(mo, current_idx, inp_df):
     _idx = current_idx()
-    _bs = bs_df.iloc[_idx]
     _inp = inp_df.iloc[_idx]
 
     try:
-        _inp_html = highlight_sentence(_inp["sentence_tokens"], _inp["token_ids"], _inp["sentence_token_ids"])
+        _verb_ids = verb_only_fields(_inp["construction"], _inp["tokens"], _inp["token_ids"])[2]
+        _inp_html = highlight_sentence(_inp["sentence_tokens"], _verb_ids, _inp["sentence_token_ids"])
     except Exception as e:
         _inp_html = f"(highlight error: {e})"
 
-    try:
-        _bs_html = highlight_sentence(_bs["sentence_tokens"], _bs["token_ids"], _bs["sentence_token_ids"])
-    except Exception as e:
-        _bs_html = f"(highlight error: {e})"
-
-    _inp_panel = mo.vstack(
+    mo.vstack(
         [
-            mo.md("**INPUT (original)**"),
+            mo.md(f"**Row {_idx}** &nbsp;|&nbsp; verb: `{_inp['verb']}` &nbsp;|&nbsp; `{_inp['txt_file']}`"),
+            mo.md("**INPUT**"),
             mo.Html(f"<p style='line-height:1.8'>{_inp_html}</p>"),
             mo.md(f"""\
 | field | value |
 |---|---|
-| construction | `{_inp["construction"]}` |
 | tokens | `{_inp["tokens"]}` |
 | token\\_ids | `{_inp["token_ids"]}` |
 """),
         ]
     )
-
-    _bs_panel = mo.vstack(
-        [
-            mo.md("**BALANCED (LLM annotated)**"),
-            mo.Html(f"<p style='line-height:1.8'>{_bs_html}</p>"),
-            mo.md(f"""\
-| field | value |
-|---|---|
-| construction | `{_bs["construction"]}` |
-| tokens | `{_bs["tokens"]}` |
-| token\\_ids | `{_bs["token_ids"]}` |
-| is\\_correct | `{int(_bs["is_correct"])}` |
-| is\\_fixed | `{int(_bs["is_fixed"])}` |
-"""),
-        ]
-    )
-
-    _has_gap = int(_bs["is_correct"]) == 1 and (
-        _bs["tokens"] != _inp["tokens"] or _bs["token_ids"] != _inp["token_ids"]
-    )
-    _gap_alert = (
-        mo.callout(
-            mo.md(f"""\
-**⚠️ Token gap** — `is_correct=1` but tokens/token\\_ids differ from original
-
-| | tokens | token\\_ids |
-|---|---|---|
-| balanced | `{_bs["tokens"]}` | `{_bs["token_ids"]}` |
-| input | `{_inp["tokens"]}` | `{_inp["token_ids"]}` |
-"""),
-            kind="warn",
-        )
-        if _has_gap
-        else mo.md("")
-    )
-
-    mo.vstack(
-        [
-            mo.md(f"**Row {_idx}** &nbsp;|&nbsp; verb: `{_bs['verb']}` &nbsp;|&nbsp; `{_bs['txt_file']}`"),
-            mo.hstack([_inp_panel, _bs_panel], widths="equal"),
-            _gap_alert,
-        ]
-    )
     return
 
 
 @app.cell
-def use_input_button(mo, set_use_input_flag):
-    _btn = mo.ui.button(
-        label="Use Input ↓",
-        on_click=lambda _: set_use_input_flag(True),
-    )
-    _btn
-    return
-
-
-@app.cell
-def annotation_form(mo, current_idx, bs_df, inp_df, use_input_flag):
+def annotation_form(mo, current_idx, inp_df):
     _idx = current_idx()
-    _bs = bs_df.iloc[_idx]
-    _use_input = use_input_flag()
-    _src = inp_df.iloc[_idx] if _use_input else _bs
-    _is_correct_val = 1 if _use_input else int(_bs["is_correct"])
-    _is_fixed_val = 0 if _use_input else int(_bs["is_fixed"])
+    _inp = inp_df.iloc[_idx]
+
+    try:
+        _construction, _tokens, _token_ids = verb_only_fields(_inp["construction"], _inp["tokens"], _inp["token_ids"])
+        _error = None
+    except Exception as e:
+        _construction, _tokens, _token_ids = "v", "[]", "[]"
+        _error = e
 
     form = (
         mo.md("""\
@@ -279,19 +249,31 @@ def annotation_form(mo, current_idx, bs_df, inp_df, use_input_flag):
 | construction | {construction} |
 | tokens | {tokens} |
 | token\\_ids | {token_ids} |
-| is\\_correct | {is_correct} |
-| is\\_fixed | {is_fixed} |
 """)
         .batch(
-            construction=mo.ui.text(value=str(_src["construction"])),
-            tokens=mo.ui.text(value=str(_src["tokens"])),
-            token_ids=mo.ui.text(value=str(_src["token_ids"])),
-            is_correct=mo.ui.number(value=_is_correct_val, start=0, stop=1, step=1),
-            is_fixed=mo.ui.number(value=_is_fixed_val, start=0, stop=1, step=1),
+            construction=mo.ui.text(value=_construction),
+            tokens=mo.ui.text(value=_tokens),
+            token_ids=mo.ui.text(value=_token_ids),
         )
         .form(submit_button_label="💾 Save & Next")
     )
-    form
+
+    if _error is None:
+        _view = form
+    else:
+        _view = mo.vstack(
+            [
+                mo.callout(
+                    mo.md(
+                        f"**Could not resolve the verb slot** — {_error}\n\n"
+                        "The fields below were left empty. Fill them in manually before saving."
+                    ),
+                    kind="danger",
+                ),
+                form,
+            ]
+        )
+    _view
     return (form,)
 
 
@@ -304,33 +286,30 @@ def save_logic(
     set_current_idx,
     done_indices,
     set_done_indices,
-    bs_df,
+    inp_df,
     OUTPUT_FILE,
-    set_use_input_flag,
 ):
     mo.stop(form.value is None)
 
     _idx = current_idx()
-    _bs = bs_df.iloc[_idx]
+    _inp = inp_df.iloc[_idx]
     _vals = form.value
 
     _row = {
         "_row_idx": _idx,
-        "verb": _bs["verb"],
+        "verb": _inp["verb"],
         "construction": _vals["construction"],
         "tokens": _vals["tokens"],
         "token_ids": _vals["token_ids"],
-        "sentence": _bs["sentence"],
-        "sentence_tokens": _bs["sentence_tokens"],
-        "sentence_token_ids": _bs["sentence_token_ids"],
-        "txt_file": _bs["txt_file"],
-        "is_correct": int(_vals["is_correct"]),
-        "is_fixed": int(_vals["is_fixed"]),
-        "note": _bs["note"],
+        "sentence": _inp["sentence"],
+        "sentence_tokens": _inp["sentence_tokens"],
+        "sentence_token_ids": _inp["sentence_token_ids"],
+        "txt_file": _inp["txt_file"],
+        "note": _inp["note"],
     }
 
     _new_df = pd.DataFrame([_row])
-    if OUTPUT_FILE.exists():
+    if OUTPUT_FILE.is_file():
         _existing = pd.read_csv(OUTPUT_FILE)
         _existing = _existing[_existing["_row_idx"] != _idx]
         _out = pd.concat([_existing, _new_df], ignore_index=True).sort_values("_row_idx")
@@ -340,9 +319,8 @@ def save_logic(
 
     _new_done = done_indices() | {_idx}
     set_done_indices(_new_done)
-    set_use_input_flag(False)
 
-    _n = len(bs_df)
+    _n = len(inp_df)
     set_current_idx(find_next_unannotated(_idx, _n, _new_done))
 
     if len(_new_done) >= _n:
