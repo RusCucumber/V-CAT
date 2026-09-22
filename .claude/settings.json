@@ -114,6 +114,11 @@
             "Skill(notebook-workflows)"
         ],
         "deny": [
+            "Read(.venv/**)",
+            "Read(build/**)",
+            "Read(dist/**)",
+            "Read(src/__marimo__/**)",
+            "Read(uv.lock)",
             "Read(.env)",
             "Read(*.env)",
             "Read(.env.*)",
