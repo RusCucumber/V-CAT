@@ -13,6 +13,7 @@ dependencies = [
   "en-ud-l1-combined-trf @ https://huggingface.co/RusCucumber/en_ud_L1_combined_trf/resolve/main/en_ud_L1_combined_trf-1.0.2-py3-none-any.whl",
   "httpx>=0.28.1",
   "marimo>=0.22.4",
+  "nltk>=3.9.4",
   "numpy==1.26.4",
   "openpyxl>=3.1.5",
   "pandas>=2.3.0",

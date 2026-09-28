@@ -4,6 +4,7 @@ import re
 from abc import abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 import pandas as pd
 
@@ -160,3 +161,163 @@ class PmiOblCorrector(OblFilterCorrector):
             n_rows_all_resolved=n_all_resolved,
             n_rows_with_unresolved=n_with_unresolved,
         )
+
+
+_VERBNET_FRAMENET_DOWNLOAD_HINT = "python -c \"import nltk; nltk.download('verbnet'); nltk.download('framenet_v17')\""
+
+
+class VerbNetFrameNetOblCorrector(OblFilterCorrector):
+    """VerbNet と FrameNet の情報に基づき、obl[前置詞] が core（必須項）か non-core（付加詞）かを
+    判定して除去する corrector。
+
+    判定規則は予備探索スクリプト（commit a42f7dd:
+    scripts/evaluate_rule_based_obl_removing/evaluate_verbnet_framenet_obl_removing.py の
+    `verbnet_allows_prep` / `framenet_marks_prep_core` / `is_prep_core`）をそのまま移植したもので、
+    以下の手順で判定する。
+
+    1. VerbNet: 動詞の全クラス（`classids`）について、各クラスの FRAMES/FRAME/SYNTAX/PREP 要素の
+       `value` 属性を空白・カンマ・パイプで分割したトークンと前置詞が完全一致すれば core とする
+       （1つでも一致すれば即座に core 確定）。
+    2. VerbNet で core と判定できなかった場合のみ、FrameNet で `{lemma}.v` という名前の LU
+       （大文字小文字を無視）の例文を走査し、前置詞から始まる、または前置詞の前後に空白を伴う
+       FE スパンが Core であれば core とする。
+    3. いずれにも該当しなければ non-core（除去対象）とする。
+
+    既知の制限（予備探索のまま保持）:
+        - VerbNet の PREP が selectional restriction のみを持ち `value` 属性を持たない場合、
+          その PREP は判定に使われないため core を見逃す可能性がある。
+        - FrameNet 側の判定は例文中の前置詞の文字列一致（スパンが前置詞で始まる、または
+          スパン内に前置詞が空白区切りで単独に現れる）に依存するため、対象の前置詞を含む例文が
+          少ない・存在しない LU では core と判定されない可能性がある。
+        - 予備探索と同様、VerbNet 側・FrameNet 側それぞれの内部関数がコーパス参照の例外を
+          自前で握りつぶした上で、呼び出し側の `_keeps` でも同じ呼び出しを再度 try/except で
+          包む二重の例外処理になっている。冗長だが、予備探索の挙動をそのまま保持する。
+
+    判定結果は (動詞, 前置詞) をキーにインスタンス内でキャッシュされ、同じ組み合わせに対して
+    VerbNet/FrameNet への問い合わせが繰り返されることはない。
+
+    Args:
+        verbnet_reader: VerbNet コーパスリーダー。省略時は `nltk.corpus.verbnet` を遅延 import
+            して使用する（テストではモックを注入できる）。
+        framenet_reader: FrameNet コーパスリーダー。省略時は `nltk.corpus.framenet` を遅延 import
+            して使用する（テストではモックを注入できる）。
+
+    Raises:
+        LookupError: verbnet_reader / framenet_reader を省略した場合に、対応するコーパス
+            （verbnet または framenet_v17）が未ダウンロードのとき。
+    """
+
+    def __init__(self, verbnet_reader: Any = None, framenet_reader: Any = None) -> None:
+        if verbnet_reader is None or framenet_reader is None:
+            import nltk  # nltk はヘビーな依存のため、コーパス未使用時に import しないよう遅延 import する
+
+            if verbnet_reader is None:
+                try:
+                    nltk.data.find("corpora/verbnet")
+                except LookupError as e:
+                    raise LookupError(
+                        "VerbNet コーパスが見つかりません。次のコマンドでダウンロードしてください: "
+                        f"{_VERBNET_FRAMENET_DOWNLOAD_HINT}"
+                    ) from e
+                from nltk.corpus import verbnet as verbnet_reader  # type: ignore[no-redef]
+
+            if framenet_reader is None:
+                try:
+                    nltk.data.find("corpora/framenet_v17")
+                except LookupError as e:
+                    raise LookupError(
+                        "FrameNet コーパスが見つかりません。次のコマンドでダウンロードしてください: "
+                        f"{_VERBNET_FRAMENET_DOWNLOAD_HINT}"
+                    ) from e
+                from nltk.corpus import framenet as framenet_reader  # type: ignore[no-redef]
+
+        self._verbnet = verbnet_reader
+        self._framenet = framenet_reader
+        self._cache: dict[tuple[str, str], bool] = {}
+
+    def _verbnet_allows_prep(self, lemma: str, prep: str) -> bool:
+        """予備探索の `verbnet_allows_prep` をそのまま移植。"""
+        try:
+            class_ids = self._verbnet.classids(lemma)
+        except Exception:
+            return False
+
+        prep = prep.lower()
+        for cid in class_ids:
+            try:
+                vn_class = self._verbnet.vnclass(cid)
+            except Exception:
+                continue
+            for frame in vn_class.findall("FRAMES/FRAME"):
+                for p in frame.findall("SYNTAX/PREP"):
+                    allowed = p.attrib.get("value", "").lower()
+                    # 予備探索のまま: 空白・カンマ・パイプで分割したトークンと完全一致するか比較する
+                    for token in re.split(r"[,|\s]+", allowed):
+                        if token and token == prep:
+                            return True
+        return False
+
+    def _framenet_marks_prep_core(self, lemma: str, prep: str) -> bool:
+        """予備探索の `framenet_marks_prep_core` をそのまま移植。
+
+        1文分の判定は `_sentence_has_core_fe_starting_with_prep` に切り出しているが、これは
+        ruff (mccabe C90) の複雑度制約を満たすための構造上の分割であり、判定ロジック自体は
+        予備探索のまま変更していない。
+        """
+        try:
+            lus = self._framenet.lus(r"(?i)^" + re.escape(lemma) + r"\.v$")
+        except Exception:
+            return False
+
+        prep = prep.lower()
+        for lu in lus:
+            for subcorpus in getattr(lu, "subCorpus", []):
+                for sentence in getattr(subcorpus, "sentence", []):
+                    if self._sentence_has_core_fe_starting_with_prep(lu, sentence, prep):
+                        return True
+        return False
+
+    def _sentence_has_core_fe_starting_with_prep(self, lu: Any, sentence: Any, prep: str) -> bool:
+        """1つの例文中に、前置詞から始まる（またはスパン内に空白区切りで現れる）Core FE スパンが
+        あるかどうかを判定する（予備探索の `framenet_marks_prep_core` の内側ループをそのまま移植）。
+        """
+        text = getattr(sentence, "text", "")
+        if not text:
+            return False
+        stext = text.lower()
+        # 予備探索のまま: 前置詞が空白区切りで文中に現れるかの簡易チェック
+        if f" {prep} " not in stext and not stext.startswith(prep + " "):
+            return False
+        for annotation in getattr(sentence, "FE", []):
+            if not isinstance(annotation, list):
+                continue
+            for start, end, label in annotation:
+                span = stext[start:end].lower()
+                # 予備探索のまま: スパンが前置詞で始まる、またはスパン内に前置詞が
+                # 空白区切りで現れれば core 候補とみなす
+                if span.startswith(prep + " ") or f" {prep} " in span:
+                    fe = self._framenet.frame(lu.frame.ID).FE[label]
+                    if getattr(fe, "coreType", "") == "Core":
+                        return True
+        return False
+
+    def _keeps(self, verb: str, preposition: str) -> bool:
+        key = (verb.lower(), preposition)
+        if key in self._cache:
+            return self._cache[key]
+
+        # 予備探索の is_prep_core をそのまま移植: 内部関数側で握りつぶした例外を、
+        # 呼び出し側でも再度 try/except で包む（冗長だが予備探索のまま保持）
+        core = False
+        try:
+            core = self._verbnet_allows_prep(verb, preposition)
+        except Exception:
+            core = False
+        if not core:
+            try:
+                core = self._framenet_marks_prep_core(verb, preposition)
+            except Exception:
+                core = core
+
+        self._cache[key] = core
+        return core
