@@ -9,6 +9,10 @@ from vsf_freq_counter.evaluation.ground_truth_aligner import (
     AlignmentError,
     align,
 )
+from vsf_freq_counter.evaluation.threshold_selector import (
+    ThresholdSelection,
+    select_threshold,
+)
 
 __all__ = [
     "ALIGN_KEY_COLUMNS",
@@ -18,4 +22,6 @@ __all__ = [
     "ConstructionMetricsReport",
     "compute_metrics",
     "compute_report",
+    "ThresholdSelection",
+    "select_threshold",
 ]
