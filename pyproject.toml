@@ -8,6 +8,7 @@ authors = [{ name = "Ryuki", email = "rmatsuur@andrew.cmu.edu" }]
 dependencies = [
   "altair>=6.1.0",
   "anthropic>=0.52.0",
+  "cupy-cuda13x>=13.0.0",
   "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.5.0/en_core_web_sm-3.5.0-py3-none-any.whl",
   "en-core-web-trf @ https://github.com/explosion/spacy-models/releases/download/en_core_web_trf-3.5.0/en_core_web_trf-3.5.0-py3-none-any.whl",
   "en-ud-l1-combined-trf @ https://huggingface.co/RusCucumber/en_ud_L1_combined_trf/resolve/main/en_ud_L1_combined_trf-1.0.2-py3-none-any.whl",
@@ -17,7 +18,7 @@ dependencies = [
   "openpyxl>=3.1.5",
   "pandas>=2.3.0",
   "scikit-learn>=1.8.0",
-  "spacy<3.6.0",
+  "spacy[gpu]<3.6.0",
   "torch>=2.0.0",
   "thinc[gpu]>=8.1.0",
 ]

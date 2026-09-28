@@ -35,10 +35,13 @@ GPU 依存関係を追加しました：
 ```toml
 dependencies = [
   # ...
-  "torch>=2.0.0",           # GPU対応PyTorch
-  "thinc[gpu]>=8.1.0",      # GPU対応Thinc backend
+  "cupy-cuda12x>=13.0.0",    # 必須: Thinc の GPU バックエンド
+  "torch>=2.0.0",            # GPU対応 PyTorch
+  "thinc[gpu]>=8.1.0",       # GPU対応 Thinc backend
 ]
 ```
+
+**重要**: CuPy は Thinc が CUDA GPU を使用するために **必須** です
 
 ### 2. parser.py の改善 ✓
 
@@ -62,10 +65,16 @@ INFO:vsf_freq_counter.pipeline.vsf_constructor_modules.parser:BatchProcessingEnU
 
 ```bash
 cd /home/ubuntu/development/vsf-freq-counter
+rm uv.lock  # ロックファイルをリセット
 uv sync
 ```
 
-このコマンドで新しい依存関係（torch、thinc[gpu]）がインストールされます。
+このコマンドで新しい依存関係がインストールされます：
+- `torch>=2.0.0` — GPU対応 PyTorch
+- `thinc[gpu]>=8.1.0` — GPU対応 Thinc
+- **`cupy-cuda12x>=13.0.0` — 重要: Thinc が GPU を使用するために必須**
+
+⚠️ CuPy はコンパイルが必要なため、インストールに数分～10分かかる可能性があります。
 
 ### 推奨: GPU の利用確認
 
@@ -119,6 +128,32 @@ BATCH_SIZE = 64       # バッチサイズ（コメント参照）
 
 ## トラブルシューティング
 
+### Case 0: spacy.prefer_gpu() が False を返す（最重要）
+
+**原因**: CuPy がインストールされていない
+
+**確認方法:**
+```bash
+uv run python -c "import cupy; print('CuPy OK')"
+# ImportError が出る場合は CuPy が未インストール
+```
+
+**解決策:**
+```bash
+# オプション A: pyproject.toml に追加して uv sync
+cd /home/ubuntu/development/vsf-freq-counter
+rm uv.lock
+uv sync
+
+# オプション B: 直接インストール
+uv pip install cupy-cuda12x
+```
+
+**なぜ CuPy が必要か:**
+- Thinc の CUDA GPU バックエンドは CuPy に依存している
+- PyTorch だけではなく、CuPy も必要
+- `require_gpu()` が「CuPy がない」エラーを出す場合は、これが原因
+
 ### Case 1: GPU が認識されていない
 
 ```bash
@@ -132,7 +167,7 @@ uv run python -c "import torch; print(f'CUDA: {torch.cuda.is_available()}')"
 - PyTorch 再インストール:
   ```bash
   uv pip uninstall torch
-  uv pip install torch==2.10.0+cu128  # 環境に合わせて調整
+  uv pip install torch==2.14.0+cu130  # 環境に合わせて調整
   ```
 
 ### Case 2: OOM (Out of Memory) エラー
