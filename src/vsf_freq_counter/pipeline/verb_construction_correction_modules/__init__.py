@@ -1,4 +1,8 @@
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.obl_filter_corrector import OblFilterCorrector
+from vsf_freq_counter.pipeline.verb_construction_correction_modules.obl_filter_corrector import (
+    OblFilterCorrector,
+    PmiCoverage,
+    PmiOblCorrector,
+)
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
     OvertaggedElementRemover,
     PMIBasedOblRemover,
@@ -16,4 +20,6 @@ __all__ = [
     "PMIBasedOblRemover",
     "OvertaggedElementRemover",
     "OblFilterCorrector",
+    "PmiOblCorrector",
+    "PmiCoverage",
 ]
