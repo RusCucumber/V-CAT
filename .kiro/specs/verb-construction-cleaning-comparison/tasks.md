@@ -36,14 +36,14 @@
     - _Depends: 2.1_
 
 - [ ] 3. 評価ロジックを実装する
-- [ ] 3.1 (P) val/eval の各行を GT と一意に対応付ける機能を実装する
+- [x] 3.1 (P) val/eval の各行を GT と一意に対応付ける機能を実装する
     - split の入力行を、入力列（verb, construction, tokens, token_ids, sentence, txt_file）の完全一致で元サンプルの行番号に対応付け、その行番号で 9月版 GT と結合する
     - 入力行の値と順序は変更せず、行番号と GT construction を付加して返す
     - 一致 0 件・複数件・GT に行番号が存在しない行が1つでもあれば、該当行の位置を示すエラーで停止する
     - 正常ケースと各失敗ケースのテストが通ることを確認する
     - _Requirements: 4.1, 4.2, 4.3_
     - _Boundary: GroundTruthAligner_
-- [ ] 3.2 (P) construction 一致に基づく評価指標を算出する機能を実装する
+- [x] 3.2 (P) construction 一致に基づく評価指標を算出する機能を実装する
     - 出力 construction と GT construction を多クラスラベルとして、accuracy と weighted precision / recall / F1（zero_division=0）を算出する
     - 全行と、入力 construction に obl を含む行のサブセットの両方について、対象行数とともに算出する
     - weighted F1 を主指標として結果に明示し、手法間検定の機能は持たせない
