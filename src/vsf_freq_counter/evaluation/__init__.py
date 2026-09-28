@@ -1,3 +1,9 @@
+from vsf_freq_counter.evaluation.cleaning_pipeline_factory import (
+    Method,
+    PipelineOptions,
+    build_pipeline,
+    check_ollama,
+)
 from vsf_freq_counter.evaluation.construction_metrics import (
     ConstructionMetrics,
     ConstructionMetricsReport,
@@ -24,4 +30,8 @@ __all__ = [
     "compute_report",
     "ThresholdSelection",
     "select_threshold",
+    "Method",
+    "PipelineOptions",
+    "build_pipeline",
+    "check_ollama",
 ]
