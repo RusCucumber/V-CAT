@@ -64,6 +64,10 @@ class VerbPrepositionMutualInformationCalculator(VerbConstructionAssociationMeas
         独立に PMI を計算する。preposition_frequency_i は位置に依存せず、
         同一前置詞が複数スロットに現れる場合もすべてカウントする。
 
+    calculate_verb_preposition_table は上記とは別に、construction に依存しない
+    真の PMI(v, p) を (動詞, 前置詞) 単位で算出する（同一組が複数 construction に
+    またがる場合は頻度を合算する）。
+
     Args:
         use_ppmi: True の場合 PMI の負値を 0 にクリップ（PPMI）。デフォルト False。
     """
@@ -111,4 +115,71 @@ class VerbPrepositionMutualInformationCalculator(VerbConstructionAssociationMeas
             if self._use_ppmi:
                 result[f"pmi_{i}"] = result[f"pmi_{i}"].clip(lower=0)
 
+        return result
+
+    def calculate_verb_preposition_table(self, freq_table: pd.DataFrame) -> pd.DataFrame:
+        """(動詞, 前置詞) 単位で construction に依存しない真の PMI(v, p) を算出する。
+
+        `calculate` の位置（obl スロット順）ベースの PMI とは異なり、同一
+        (動詞, 前置詞) が複数の construction にまたがって出現する場合は、それらの
+        verb_construction_frequency を合算してから PMI を計算する。1つの
+        construction 内で同じ前置詞が複数回現れる場合は重複を除いて1回のみ数える。
+
+        Args:
+            freq_table: verb, construction を含む MultiIndex を持つ頻度表。
+                verb_construction_frequency, verb_frequency 列が必要。
+
+        Returns:
+            columns=[verb, preposition, verb_preposition_frequency, verb_frequency,
+            preposition_frequency, pmi] を持ち、観測された (動詞, 前置詞) の組ごとに
+            1行を含む DataFrame（(verb, preposition) でソート済みの RangeIndex）。
+            obl が1つも存在しない場合は同じ列を持つ空の DataFrame を返す。
+        """
+        required = {"verb_construction_frequency", "verb_frequency"}
+        missing = required - set(freq_table.columns)
+        if missing:
+            raise ValueError(f"Missing required columns: {', '.join(sorted(missing))}")
+
+        verbs = freq_table.index.get_level_values("verb")
+        constructions = freq_table.index.get_level_values("construction")
+        vcf_values = freq_table["verb_construction_frequency"]
+        vf_values = freq_table["verb_frequency"]
+
+        n = vcf_values.sum()
+
+        vp_freq: dict[tuple[str, str], float] = {}
+        prep_freq: dict[str, float] = {}
+        verb_freq: dict[str, float] = {}
+
+        for verb, construction, vcf, vf in zip(verbs, constructions, vcf_values, vf_values):
+            verb_freq[verb] = vf
+            preps = set(_OBL_PATTERN.findall(construction))
+            for prep in preps:
+                vp_freq[(verb, prep)] = vp_freq.get((verb, prep), 0) + vcf
+                prep_freq[prep] = prep_freq.get(prep, 0) + vcf
+
+        columns = [
+            "verb",
+            "preposition",
+            "verb_preposition_frequency",
+            "verb_frequency",
+            "preposition_frequency",
+            "pmi",
+        ]
+
+        rows = []
+        for (verb, prep), f_vp in vp_freq.items():
+            f_v = verb_freq[verb]
+            f_p = prep_freq[prep]
+            denominator = f_v * f_p
+            if denominator == 0:
+                pmi = float("nan")
+            else:
+                pmi = float(np.log2((f_vp * n) / denominator))
+                if self._use_ppmi:
+                    pmi = max(pmi, 0.0)
+            rows.append((verb, prep, f_vp, f_v, f_p, pmi))
+
+        result = pd.DataFrame(rows, columns=columns)
+        result = result.sort_values(["verb", "preposition"]).reset_index(drop=True)
         return result

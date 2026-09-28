@@ -1,7 +1,7 @@
 # Implementation Plan
 
 - [ ] 1. 動詞–前置詞 PMI を construction 非依存の定義に修正する
-- [ ] 1.1 (verb, preposition) 単位の PMI テーブルを算出できるようにする
+- [x] 1.1 (verb, preposition) 単位の PMI テーブルを算出できるようにする
   - 頻度表から、各 (動詞, 前置詞) について「その前置詞の obl を含む construction の頻度の合計」を共起頻度として集計する
   - 前置詞頻度を共起頻度と同じトークン単位で集計し、1つの construction 内で同じ前置詞が重複しても1回と数える
   - 総数 N・動詞頻度と組み合わせて PMI を算出し、分母が 0 の組は欠損値とする。PPMI は既定で無効のままにする
