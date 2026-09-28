@@ -1,7 +1,52 @@
 from abc import ABCMeta, abstractmethod
+import logging
+import warnings
 
 import spacy
 from spacy.tokens import Doc
+
+logger = logging.getLogger(__name__)
+
+
+def _initialize_gpu_env() -> bool:
+    """Initialize GPU environment for spaCy and thinc. Returns True if GPU is successfully enabled."""
+    try:
+        import torch
+
+        if not torch.cuda.is_available():
+            logger.info("GPU not available, running on CPU")
+            return False
+
+        gpu_result = spacy.prefer_gpu()
+        if gpu_result:
+            logger.info("GPU successfully enabled via spacy.prefer_gpu()")
+            return True
+
+        # Fallback: force GPU through thinc
+        try:
+            import os
+
+            os.environ["CUDA_VISIBLE_DEVICES"] = "0"
+            from thinc.api import get_current_ops
+
+            ops = get_current_ops()
+            if hasattr(ops, "has_gpu") and ops.has_gpu:
+                logger.info("GPU successfully enabled via thinc")
+                return True
+
+            logger.warning("spacy.prefer_gpu() returned False and thinc GPU is not available")
+            logger.warning("Ensure torch is installed and compatible: pip install torch")
+            return False
+        except Exception as e:
+            logger.warning(f"Fallback GPU initialization failed: {e}")
+            return False
+
+    except ImportError:
+        logger.info("torch not available, running on CPU")
+        return False
+    except Exception as e:
+        logger.warning(f"GPU initialization failed: {e}")
+        return False
 
 
 class Parser(metaclass=ABCMeta):
@@ -18,7 +63,11 @@ class BatchProcessingParser(metaclass=ABCMeta):
 
 class EnUdL1CombinedTrfParser(Parser):
     def __init__(self):
-        spacy.prefer_gpu()  # type: ignore
+        gpu_enabled = _initialize_gpu_env()
+        if gpu_enabled:
+            logger.info("Parser initialized with GPU acceleration")
+        else:
+            logger.warning("Parser initialized on CPU (slow). To enable GPU, install torch: pip install torch")
 
         # NOTE: lemmatizer が実装されていないため，en_core_web_sm から取得
         #       英語の lemmatizer はルールベースのため，処理には影響を与えないだろう
@@ -38,7 +87,11 @@ class EnUdL1CombinedTrfParser(Parser):
 
 class BatchProcessingEnUdL1CombinedTrfParser(BatchProcessingParser):
     def __init__(self, batch_size: int = 32):
-        spacy.prefer_gpu()  # type: ignore
+        gpu_enabled = _initialize_gpu_env()
+        if gpu_enabled:
+            logger.info(f"BatchProcessingEnUdL1CombinedTrfParser initialized with GPU acceleration (batch_size={batch_size})")
+        else:
+            logger.warning(f"BatchProcessingEnUdL1CombinedTrfParser initialized on CPU (slow). To enable GPU, install torch: pip install torch")
 
         # NOTE: lemmatizer が実装されていないため，en_core_web_sm から取得
         #       英語の lemmatizer はルールベースのため，処理には影響を与えないだろう

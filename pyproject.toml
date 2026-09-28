@@ -18,6 +18,8 @@ dependencies = [
   "pandas>=2.3.0",
   "scikit-learn>=1.8.0",
   "spacy<3.6.0",
+  "torch>=2.0.0",
+  "thinc[gpu]>=8.1.0",
 ]
 
 [dependency-groups]
