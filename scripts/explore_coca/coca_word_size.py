@@ -25,23 +25,29 @@ def coca_dir(Path):
 def count_words(coca_files, pd):
     from vsf_freq_counter.pipeline.document_loader import COCATxtFileDocumentLoader
 
-    loader = COCATxtFileDocumentLoader(concat_sentences=False)
+    loader = COCATxtFileDocumentLoader(concat_sentences=False, simple_sentence_splitting=True)
     _records = []
     for path in coca_files:
         corpus = path.stem.replace("text_", "")
         sentences = loader.load_document(path)
-        _records.append({
-            "corpus": corpus,
-            "sentence_count": len(sentences),
-            "word_count": len(" ".join(sentences).split()),
-        })
+        _records.append(
+            {
+                "corpus": corpus,
+                "sentence_count": len(sentences),
+                "word_count": len(" ".join(sentences).split()),
+            }
+        )
 
     df = pd.DataFrame(_records).sort_values("word_count", ascending=False).reset_index(drop=True)
-    total = pd.DataFrame([{
-        "corpus": "Total",
-        "sentence_count": df["sentence_count"].sum(),
-        "word_count": df["word_count"].sum(),
-    }])
+    total = pd.DataFrame(
+        [
+            {
+                "corpus": "Total",
+                "sentence_count": df["sentence_count"].sum(),
+                "word_count": df["word_count"].sum(),
+            }
+        ]
+    )
     df_with_total = pd.concat([df, total], ignore_index=True)
     return df, df_with_total
 
@@ -77,16 +83,22 @@ def eval_data(Path, mo, pd):
     sentence_count = len(df_unique)
     word_count = df_unique["sentence_tokens"].apply(lambda s: len(ast.literal_eval(s))).sum()
 
-    df_eval_summary = pd.DataFrame([{
-        "dataset": "input_sample",
-        "sentence_count": sentence_count,
-        "word_count": int(word_count),
-    }])
+    df_eval_summary = pd.DataFrame(
+        [
+            {
+                "dataset": "input_sample",
+                "sentence_count": sentence_count,
+                "word_count": int(word_count),
+            }
+        ]
+    )
 
-    mo.vstack([
-        mo.md("## Evaluation Data (input_sample.csv)"),
-        mo.ui.table(df_eval_summary),
-    ])
+    mo.vstack(
+        [
+            mo.md("## Evaluation Data (input_sample.csv)"),
+            mo.ui.table(df_eval_summary),
+        ]
+    )
     return
 
 
@@ -130,10 +142,12 @@ def verb_freq_bands(Path, mo, pd):
     df_bands["_sort"] = df_bands["frequency_band"].map(_band_sort_key)
     df_bands = df_bands.sort_values(["_sort", "verb"]).drop(columns="_sort").reset_index(drop=True)
 
-    mo.vstack([
-        mo.md("## Verb Frequency Bands (BNC/COCA Word Family List)"),
-        mo.ui.table(df_bands),
-    ])
+    mo.vstack(
+        [
+            mo.md("## Verb Frequency Bands (BNC/COCA Word Family List)"),
+            mo.ui.table(df_bands),
+        ]
+    )
     return
 
 
