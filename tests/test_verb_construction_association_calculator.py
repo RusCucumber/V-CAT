@@ -436,13 +436,21 @@ def _make_multi_obl_freq_table() -> pd.DataFrame:
       f("to")  = 2 (Row 0) + 3 (Row 2) = 5
       f("for") = 2 (Row 0) + 4 (Row 1) = 6
 
+    calculate_verb_preposition_table による construction 非依存の (動詞, 前置詞) 頻度:
+      f(eat, to)  = 2                (Row 0 のみ)
+      f(eat, for) = 2 (Row 0) + 4 (Row 1) = 6   ← 複数 construction にまたがって合算
+      f(drink, to) = 3               (Row 2 のみ)
+
+    pmi_i は calculate_verb_preposition_table の (動詞, 前置詞) 単位の値をそのまま参照する。
+    Row 0 と Row 1 はいずれも (eat, for) を含むため、pmi_2(Row 0) == pmi_1(Row 1) になる。
+
     pmi_1 (1番目の obl):
-      Row 0 → "to":  log2(2*9 / (8*5)) = log2(18/40)
-      Row 1 → "for": log2(4*9 / (8*6)) = log2(36/48)
-      Row 2 → "to":  log2(3*9 / (5*5)) = log2(27/25)
+      Row 0 → "to":  f(eat,to)=2  → log2(2*9 / (8*5)) = log2(18/40)
+      Row 1 → "for": f(eat,for)=6 → log2(6*9 / (8*6)) = log2(54/48) = log2(9/8)
+      Row 2 → "to":  f(drink,to)=3 → log2(3*9 / (5*5)) = log2(27/25)
 
     pmi_2 (2番目の obl, Row 0 のみ存在):
-      Row 0 → "for": log2(2*9 / (8*6)) = log2(18/48)
+      Row 0 → "for": f(eat,for)=6 → log2(6*9 / (8*6)) = log2(54/48) = log2(9/8)
       Row 1 → NaN   (2番目の obl なし)
       Row 2 → NaN   (2番目の obl なし)
     """
@@ -493,9 +501,9 @@ def test_vp_mi_multi_obl_correct_pmi_1_values():
     result = calc.calculate(_make_multi_obl_freq_table())
 
     expected_pmi_1 = [
-        np.log2(18 / 40),  # Row 0: log2(2*9 / (8*5))
-        np.log2(36 / 48),  # Row 1: log2(4*9 / (8*6))
-        np.log2(27 / 25),  # Row 2: log2(3*9 / (5*5))
+        np.log2(18 / 40),  # Row 0: (eat, to)  → f(eat,to)=2  → log2(2*9 / (8*5))
+        np.log2(9 / 8),  # Row 1: (eat, for) → f(eat,for)=6 → log2(6*9 / (8*6)) = log2(54/48)
+        np.log2(27 / 25),  # Row 2: (drink, to) → f(drink,to)=3 → log2(3*9 / (5*5))
     ]
     for i, exp in enumerate(expected_pmi_1):
         assert result["pmi_1"].iloc[i] == pytest.approx(exp, abs=1e-9)
@@ -508,10 +516,94 @@ def test_vp_mi_multi_obl_correct_pmi_2_values():
     calc = VerbPrepositionMutualInformationCalculator()
     result = calc.calculate(_make_multi_obl_freq_table())
 
-    # Row 0: log2(2*9 / (8*6)) = log2(18/48)
-    assert result["pmi_2"].iloc[0] == pytest.approx(np.log2(18 / 48), abs=1e-9)
+    # Row 0: (eat, for) → f(eat,for)=6 (Row 0 の 2 + Row 1 の 4 を合算) → log2(6*9 / (8*6)) = log2(54/48)
+    assert result["pmi_2"].iloc[0] == pytest.approx(np.log2(9 / 8), abs=1e-9)
     assert math.isnan(result["pmi_2"].iloc[1])
     assert math.isnan(result["pmi_2"].iloc[2])
+
+
+# ---------------------------------------------------------------------------
+# Task 1.2: calculate が calculate_verb_preposition_table を参照することの追加テスト
+# ---------------------------------------------------------------------------
+
+
+def test_vp_mi_calculate_same_pair_across_constructions_matches_table():
+    """同一 (verb, preposition) が複数 construction に現れる場合、全ての行で
+    pmi_i が一致し、かつ calculate_verb_preposition_table の値と一致することを確認する"""
+    calc = VerbPrepositionMutualInformationCalculator()
+    df = _make_multi_obl_freq_table()
+    result = calc.calculate(df)
+    table = calc.calculate_verb_preposition_table(df)
+
+    table_row = table[(table["verb"] == "eat") & (table["preposition"] == "for")]
+    assert len(table_row) == 1
+    expected_pmi = table_row["pmi"].iloc[0]
+
+    # Row 0 の pmi_2 (eat, for) と Row 1 の pmi_1 (eat, for) は同じ (動詞, 前置詞) の組を参照する
+    assert result["pmi_2"].iloc[0] == pytest.approx(expected_pmi, abs=1e-9)
+    assert result["pmi_1"].iloc[1] == pytest.approx(expected_pmi, abs=1e-9)
+    assert result["pmi_2"].iloc[0] == pytest.approx(result["pmi_1"].iloc[1], abs=1e-9)
+
+
+def _make_duplicated_prep_single_row_table() -> pd.DataFrame:
+    """1 construction 内で同じ前置詞が重複する 1 行フィクスチャ (N=4)
+
+    Row 0 (wait, v-obl[during]-obl[during]): vcf=4, vf=15
+
+    construction 内の重複前置詞は1回のみ数えるため:
+      f(wait, during) = 4 (8 にはならない)
+      f(during)        = 4
+    """
+    index = pd.MultiIndex.from_tuples(
+        [("wait", "v-obl[during]-obl[during]", "wait_v-obl[during]-obl[during]")],
+        names=["verb", "construction", "verb_construction"],
+    )
+    return pd.DataFrame(
+        {
+            "verb_construction_frequency": [4],
+            "verb_frequency": [15],
+            "construction_frequency": [4],
+        },
+        index=index,
+    )
+
+
+def test_vp_mi_calculate_duplicated_prep_within_construction():
+    """obl[during]-obl[during] のように同じ前置詞が1行内で重複する場合、
+    pmi_1 == pmi_2 かつ頻度が重複排除されていることを確認する"""
+    calc = VerbPrepositionMutualInformationCalculator()
+    df = _make_duplicated_prep_single_row_table()
+    result = calc.calculate(df)
+    table = calc.calculate_verb_preposition_table(df)
+
+    table_row = table[(table["verb"] == "wait") & (table["preposition"] == "during")]
+    assert len(table_row) == 1
+    # 重複排除: f(wait, during) = 4 (vcf そのまま、2倍にならない)
+    assert table_row["verb_preposition_frequency"].iloc[0] == pytest.approx(4)
+
+    assert result["verb_preposition_frequency_1"].iloc[0] == pytest.approx(4)
+    assert result["verb_preposition_frequency_2"].iloc[0] == pytest.approx(4)
+    assert result["preposition_frequency_1"].iloc[0] == pytest.approx(4)
+    assert result["preposition_frequency_2"].iloc[0] == pytest.approx(4)
+    assert result["pmi_1"].iloc[0] == pytest.approx(result["pmi_2"].iloc[0], abs=1e-9)
+    assert result["pmi_1"].iloc[0] == pytest.approx(table_row["pmi"].iloc[0], abs=1e-9)
+
+
+def test_vp_mi_calculate_different_preps_independent_values_match_table():
+    """1行に異なる前置詞が複数存在する場合、各前置詞が独立した値を持ち、
+    それぞれ calculate_verb_preposition_table の値と一致することを確認する"""
+    calc = VerbPrepositionMutualInformationCalculator()
+    df = _make_multi_obl_freq_table()
+    result = calc.calculate(df)
+    table = calc.calculate_verb_preposition_table(df)
+
+    to_row = table[(table["verb"] == "eat") & (table["preposition"] == "to")]
+    for_row = table[(table["verb"] == "eat") & (table["preposition"] == "for")]
+
+    # Row 0 (eat, v-obl[to]-obl[for]): pmi_1 は "to" 、pmi_2 は "for" の値を独立に持つ
+    assert result["pmi_1"].iloc[0] == pytest.approx(to_row["pmi"].iloc[0], abs=1e-9)
+    assert result["pmi_2"].iloc[0] == pytest.approx(for_row["pmi"].iloc[0], abs=1e-9)
+    assert result["pmi_1"].iloc[0] != pytest.approx(result["pmi_2"].iloc[0], abs=1e-9)
 
 
 # ---------------------------------------------------------------------------

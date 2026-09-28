@@ -49,24 +49,25 @@ class VerbPrepositionMutualInformationCalculator(VerbConstructionAssociationMeas
     """動詞と obl スロット内前置詞の間の相互情報量（PMI）を計算する。
 
     PMI(v, p) = log2(f(v,p) · N / (f(v) · f(p)))
-      - f(v,p) = verb_construction_frequency（当該行の値）
-      - f(v)   = verb_frequency（当該行の値）
-      - f(p)   = 全行・全 obl スロットを通じた前置詞 p の合計頻度（位置非依存）
+      - f(v,p) = Σ_{c ∋ obl[p]} f(v,c)  （動詞 v が前置詞 p を obl として含む
+                 construction c の verb_construction_frequency の合計。同一
+                 construction 内に同じ前置詞が重複して現れても1回のみ数える）
+      - f(p)   = 上記を全動詞について合計したもの（construction・位置に依存しない）
+      - f(v)   = verb_frequency
       - N      = 全行の verb_construction_frequency の合計
 
     obl[prep] 要素が k 個ある場合、_1 〜 _k のサフィックス列を生成する:
-        verb_preposition_frequency_i : i 番目の前置詞との共起頻度（obl なし行は NaN）
-        preposition_frequency_i      : f(p_i)（位置非依存で全 obl スロットを集計）
+        verb_preposition_frequency_i : i 番目の前置詞についての f(v, p_i)（obl なし行は NaN）
+        preposition_frequency_i      : i 番目の前置詞についての f(p_i)（obl なし行は NaN）
         pmi_i                        : PMI 値（obl なし行・分母ゼロ行は NaN）
 
-    Note:
-        複数の obl[prep] を含む構文（例: v-obl[to]-obl[for]）は各前置詞について
-        独立に PMI を計算する。preposition_frequency_i は位置に依存せず、
-        同一前置詞が複数スロットに現れる場合もすべてカウントする。
-
-    calculate_verb_preposition_table は上記とは別に、construction に依存しない
-    真の PMI(v, p) を (動詞, 前置詞) 単位で算出する（同一組が複数 construction に
-    またがる場合は頻度を合算する）。
+    `calculate` は各行・各 obl スロットについて、(動詞, 前置詞) の組をキーとして
+    `calculate_verb_preposition_table` が算出した construction 非依存の値を参照
+    （ルックアップ）することで上記のサフィックス列を埋める。そのため、同一
+    (動詞, 前置詞) の組が複数の construction・複数のスロットにまたがって出現する
+    場合でも、常に同じ verb_preposition_frequency_i / preposition_frequency_i /
+    pmi_i の値を持つ。異なる前置詞の obl を複数含む行では、前置詞ごとに独立した
+    値が入る。
 
     Args:
         use_ppmi: True の場合 PMI の負値を 0 にクリップ（PPMI）。デフォルト False。
@@ -87,33 +88,40 @@ class VerbPrepositionMutualInformationCalculator(VerbConstructionAssociationMeas
 
         result = freq_table.copy()
         constructions = result.index.get_level_values("construction")
+        verbs = result.index.get_level_values("verb")
 
         all_preps_per_row = [_OBL_PATTERN.findall(c) for c in constructions]
         max_n = max(max((len(p) for p in all_preps_per_row), default=0), 1)
 
-        # 位置非依存の前置詞頻度 f(p) を全 obl スロットから集計
-        prep_freq: dict[str, int] = {}
-        for preps, vcf in zip(all_preps_per_row, result["verb_construction_frequency"]):
-            for p in preps:
-                prep_freq[p] = prep_freq.get(p, 0) + vcf
-
-        n = result["verb_construction_frequency"].sum()
+        # construction に依存しない真の (動詞, 前置詞) 単位の PMI テーブルを参照元として使う。
+        # PPMI クリッピングは calculate_verb_preposition_table 側で既に適用済みなので、
+        # ここでは参照した pmi 値をそのまま使い、二重にクリップしない。
+        vp_table = self.calculate_verb_preposition_table(freq_table)
+        vp_lookup = vp_table.set_index(["verb", "preposition"])[
+            ["verb_preposition_frequency", "preposition_frequency", "pmi"]
+        ]
 
         for i in range(1, max_n + 1):
             i_th_preps = [preps[i - 1] if len(preps) >= i else None for preps in all_preps_per_row]
-            has_prep = pd.Series([p is not None for p in i_th_preps], index=result.index)
 
-            result[f"verb_preposition_frequency_{i}"] = result["verb_construction_frequency"].where(has_prep)
-            result[f"preposition_frequency_{i}"] = pd.Series(
-                [prep_freq[p] if p is not None else None for p in i_th_preps],
-                index=result.index,
-                dtype="float64",
-            )
-            denominator = (result["verb_frequency"] * result[f"preposition_frequency_{i}"]).replace(0, float("nan"))
-            result[f"pmi_{i}"] = np.log2((result[f"verb_preposition_frequency_{i}"] * n) / denominator)
+            vpf_vals: list[float] = []
+            pf_vals: list[float] = []
+            pmi_vals: list[float] = []
+            for verb, prep in zip(verbs, i_th_preps):
+                key = (verb, prep)
+                if prep is None or key not in vp_lookup.index:
+                    vpf_vals.append(float("nan"))
+                    pf_vals.append(float("nan"))
+                    pmi_vals.append(float("nan"))
+                else:
+                    row = vp_lookup.loc[key]
+                    vpf_vals.append(float(row["verb_preposition_frequency"]))
+                    pf_vals.append(float(row["preposition_frequency"]))
+                    pmi_vals.append(float(row["pmi"]))
 
-            if self._use_ppmi:
-                result[f"pmi_{i}"] = result[f"pmi_{i}"].clip(lower=0)
+            result[f"verb_preposition_frequency_{i}"] = pd.Series(vpf_vals, index=result.index, dtype="float64")
+            result[f"preposition_frequency_{i}"] = pd.Series(pf_vals, index=result.index, dtype="float64")
+            result[f"pmi_{i}"] = pd.Series(pmi_vals, index=result.index, dtype="float64")
 
         return result
 
