@@ -79,7 +79,7 @@
     - _Requirements: 4.1, 4.2, 4.3_
     - _Boundary: compare_cleaning_methods split preparation_
     - _Depends: 3.1_
-- [ ] 4.3 1つの手法を1つの split に適用して予測を保存するスクリプトを実装する
+- [x] 4.3 1つの手法を1つの split に適用して予測を保存するスクリプトを実装する
     - 手法・split・（PMI の場合は任意で）閾値を指定して実行し、入力と同じ行順・行数の予測と実行条件を保存する
     - PMI で閾値を指定しなかった場合は val で選んだ閾値を読み込み、それが無ければ停止する
     - PMI では PMI の被覆行数を出力する
