@@ -207,6 +207,7 @@ def merge_parts(output_dir: Path) -> int:
 def collect_results(result_q: Any, workers: list[Any], total: int) -> tuple[int, bool]:
     """結果キューを読んで tqdm を更新する。(完了ファイル数, エラー有無) を返す。"""
     received = 0
+    workers_exited = False
     with tqdm(total=total, desc="Processing files", unit="file") as pbar:
         while received < total:
             try:
@@ -215,9 +216,11 @@ def collect_results(result_q: Any, workers: list[Any], total: int) -> tuple[int,
                 tqdm.write("Interrupted: waiting for workers to finish their current file...")
                 return received, True
             except Empty:
-                # ワーカーが結果報告なしに全滅した場合は待ち続けない
-                if not any(w.is_alive() for w in workers):
+                # ワーカーが結果報告なしに全滅した場合は待ち続けない。
+                # ただし終了直前に送られた報告を取りこぼさないよう、全滅を確認してからもう 1 回だけ待つ
+                if workers_exited:
                     break
+                workers_exited = not any(w.is_alive() for w in workers)
                 continue
             if kind == "error":
                 tqdm.write(f"[worker {k}] error while processing {filename}:\n{payload}")
