@@ -33,6 +33,7 @@ dist/
 # logs
 logs/
 *.log
+*.pid
 
 # omc cache
 .omc
