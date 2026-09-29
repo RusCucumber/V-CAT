@@ -7,6 +7,9 @@ from spacy.tokens import Doc
 
 logger = logging.getLogger(__name__)
 
+# spaCy/thinc 内部の torch.cuda.amp.autocast 非推奨警告でログが埋まるのを防ぐ
+warnings.filterwarnings("ignore", message=r".*torch\.cuda\.amp\.autocast.*", category=FutureWarning)
+
 
 def _initialize_gpu_env() -> bool:
     """Initialize GPU environment for spaCy and thinc. Returns True if GPU is successfully enabled."""

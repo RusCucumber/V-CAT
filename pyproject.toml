@@ -21,6 +21,7 @@ dependencies = [
   "spacy[gpu]<3.6.0",
   "torch>=2.0.0",
   "thinc[gpu]>=8.1.0",
+  "tqdm>=4.70.1",
 ]
 
 [dependency-groups]
