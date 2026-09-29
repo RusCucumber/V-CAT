@@ -9,15 +9,12 @@ import pandas as pd
 import pytest
 
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
+    OvertaggedElementRemover,
     PMIBasedOblRemover,
     RuleBasedCorrector,
-)
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
-    OvertaggedElementRemover,
     _apply_overtag_reduction,
     _get_base_type,
 )
-
 
 # ---------------------------------------------------------------------------
 # フィクスチャ
@@ -62,31 +59,41 @@ def _make_obl_freq_table() -> pd.DataFrame:
 
 
 def _make_multi_obl_freq_table() -> pd.DataFrame:
-    """複数 obl を持つ行を含む頻度テーブル (N=6)
+    """複数 obl を持つ行を含む頻度テーブル (N=4)
 
-    Row 0 (go, v-obl[to]-obl[for]): vcf=2, vf=5, cf=2
-    Row 1 (go, v-obl[to]):           vcf=3, vf=5, cf=3
+    construction 非依存の (動詞, 前置詞) 単位 PMI では、"go" のみの2行だと
+    f(to)=f(go,to), f(for)=f(go,for) となり、pmi(go,to)=pmi(go,for)=log2(N/vf)
+    に退化してしまう（前置詞ごとに独立した値にならない）。前置詞 "to" に競合する
+    別動詞 "run" の行を加えることで、"to" と "for" とで異なる PMI 値を持たせる。
 
-    N = 6
-    f(to)  = 2 + 3 = 5
-    f(for) = 2
+    Row 0 (go,  v-obl[to]-obl[for]): vcf=1, vf=3, cf=1
+    Row 1 (go,  v-obl[to]):           vcf=1, vf=3, cf=1
+    Row 2 (run, v-obl[to]):           vcf=2, vf=2, cf=2
 
-    pmi_1 (go, v-obl[to]-obl[for]): log2(2*6 / (5*5)) = log2(12/25) ≈ -1.058
-    pmi_2 (go, v-obl[to]-obl[for]): log2(2*6 / (5*2)) = log2(12/10) ≈ +0.263
-    pmi_1 (go, v-obl[to]):           log2(3*6 / (5*5)) = log2(18/25) ≈ -0.474
+    N = 1 + 1 + 2 = 4
+    f(go, to)  = 1 (Row 0) + 1 (Row 1) = 2
+    f(go, for) = 1 (Row 0)
+    f(to)  = f(go,to) + f(run,to) = 2 + 2 = 4
+    f(for) = 1
+
+    pmi_1 (go, v-obl[to]-obl[for]) = pmi(go, to)  = log2(2*4 / (3*4)) = log2(8/12)  ≈ -0.585
+    pmi_2 (go, v-obl[to]-obl[for]) = pmi(go, for) = log2(1*4 / (3*1)) = log2(4/3)   ≈ +0.415
+    pmi_1 (go, v-obl[to])          = pmi(go, to)  = log2(2*4 / (3*4)) = log2(8/12)  ≈ -0.585 (Row 0 の pmi_1 と同じ)
+    pmi_1 (run, v-obl[to])         = pmi(run, to) = log2(2*4 / (2*4)) = log2(1)     =  0.0
     """
     index = pd.MultiIndex.from_tuples(
         [
             ("go", "v-obl[to]-obl[for]", "go_v-obl[to]-obl[for]"),
             ("go", "v-obl[to]", "go_v-obl[to]"),
+            ("run", "v-obl[to]", "run_v-obl[to]"),
         ],
         names=["verb", "construction", "verb_construction"],
     )
     return pd.DataFrame(
         {
-            "verb_construction_frequency": [2, 3],
-            "verb_frequency": [5, 5],
-            "construction_frequency": [2, 3],
+            "verb_construction_frequency": [1, 1, 2],
+            "verb_frequency": [3, 3, 2],
+            "construction_frequency": [1, 1, 2],
         },
         index=index,
     )
@@ -267,9 +274,9 @@ class TestPMIBasedOblRemoverOblRemoval:
     def test_multi_obl_partial_removal(self):
         """複数 obl のうち閾値以下の obl だけ除去されることを確認する
 
-        v-obl[to]-obl[for] に対して threshold=0.0 の場合:
-          pmi_1 (to) ≈ -1.058 < 0 → 除去
-          pmi_2 (for) ≈ +0.263 > 0 → 保持
+        go の v-obl[to]-obl[for] に対して threshold=0.0 の場合:
+          pmi_1 (go, to)  ≈ -0.585 < 0 → 除去
+          pmi_2 (go, for) ≈ +0.415 > 0 → 保持
           結果: v-obl[for]
         """
         remover = PMIBasedOblRemover(threshold=0.0)
@@ -668,8 +675,8 @@ class TestOvertaggedElementRemoverCorrect:
     def _make_df(self) -> pd.DataFrame:
         return _make_correction_df(
             constructions=[
-                "v-obj-comp",         # is_correct=1: 変化なし
-                "v-obj-obj-obj",      # Rule a: → v-obj-obj
+                "v-obj-comp",  # is_correct=1: 変化なし
+                "v-obj-obj-obj",  # Rule a: → v-obj-obj
                 "v-obj-obj-comp-comp",  # Rule b: → v-obj-comp
                 "v-obl[in]-obl[on]",  # verb args=2: 変化なし
             ],

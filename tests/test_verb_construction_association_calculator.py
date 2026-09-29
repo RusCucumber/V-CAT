@@ -436,13 +436,21 @@ def _make_multi_obl_freq_table() -> pd.DataFrame:
       f("to")  = 2 (Row 0) + 3 (Row 2) = 5
       f("for") = 2 (Row 0) + 4 (Row 1) = 6
 
+    calculate_verb_preposition_table による construction 非依存の (動詞, 前置詞) 頻度:
+      f(eat, to)  = 2                (Row 0 のみ)
+      f(eat, for) = 2 (Row 0) + 4 (Row 1) = 6   ← 複数 construction にまたがって合算
+      f(drink, to) = 3               (Row 2 のみ)
+
+    pmi_i は calculate_verb_preposition_table の (動詞, 前置詞) 単位の値をそのまま参照する。
+    Row 0 と Row 1 はいずれも (eat, for) を含むため、pmi_2(Row 0) == pmi_1(Row 1) になる。
+
     pmi_1 (1番目の obl):
-      Row 0 → "to":  log2(2*9 / (8*5)) = log2(18/40)
-      Row 1 → "for": log2(4*9 / (8*6)) = log2(36/48)
-      Row 2 → "to":  log2(3*9 / (5*5)) = log2(27/25)
+      Row 0 → "to":  f(eat,to)=2  → log2(2*9 / (8*5)) = log2(18/40)
+      Row 1 → "for": f(eat,for)=6 → log2(6*9 / (8*6)) = log2(54/48) = log2(9/8)
+      Row 2 → "to":  f(drink,to)=3 → log2(3*9 / (5*5)) = log2(27/25)
 
     pmi_2 (2番目の obl, Row 0 のみ存在):
-      Row 0 → "for": log2(2*9 / (8*6)) = log2(18/48)
+      Row 0 → "for": f(eat,for)=6 → log2(6*9 / (8*6)) = log2(54/48) = log2(9/8)
       Row 1 → NaN   (2番目の obl なし)
       Row 2 → NaN   (2番目の obl なし)
     """
@@ -493,9 +501,9 @@ def test_vp_mi_multi_obl_correct_pmi_1_values():
     result = calc.calculate(_make_multi_obl_freq_table())
 
     expected_pmi_1 = [
-        np.log2(18 / 40),  # Row 0: log2(2*9 / (8*5))
-        np.log2(36 / 48),  # Row 1: log2(4*9 / (8*6))
-        np.log2(27 / 25),  # Row 2: log2(3*9 / (5*5))
+        np.log2(18 / 40),  # Row 0: (eat, to)  → f(eat,to)=2  → log2(2*9 / (8*5))
+        np.log2(9 / 8),  # Row 1: (eat, for) → f(eat,for)=6 → log2(6*9 / (8*6)) = log2(54/48)
+        np.log2(27 / 25),  # Row 2: (drink, to) → f(drink,to)=3 → log2(3*9 / (5*5))
     ]
     for i, exp in enumerate(expected_pmi_1):
         assert result["pmi_1"].iloc[i] == pytest.approx(exp, abs=1e-9)
@@ -508,7 +516,289 @@ def test_vp_mi_multi_obl_correct_pmi_2_values():
     calc = VerbPrepositionMutualInformationCalculator()
     result = calc.calculate(_make_multi_obl_freq_table())
 
-    # Row 0: log2(2*9 / (8*6)) = log2(18/48)
-    assert result["pmi_2"].iloc[0] == pytest.approx(np.log2(18 / 48), abs=1e-9)
+    # Row 0: (eat, for) → f(eat,for)=6 (Row 0 の 2 + Row 1 の 4 を合算) → log2(6*9 / (8*6)) = log2(54/48)
+    assert result["pmi_2"].iloc[0] == pytest.approx(np.log2(9 / 8), abs=1e-9)
     assert math.isnan(result["pmi_2"].iloc[1])
     assert math.isnan(result["pmi_2"].iloc[2])
+
+
+# ---------------------------------------------------------------------------
+# Task 1.2: calculate が calculate_verb_preposition_table を参照することの追加テスト
+# ---------------------------------------------------------------------------
+
+
+def test_vp_mi_calculate_same_pair_across_constructions_matches_table():
+    """同一 (verb, preposition) が複数 construction に現れる場合、全ての行で
+    pmi_i が一致し、かつ calculate_verb_preposition_table の値と一致することを確認する"""
+    calc = VerbPrepositionMutualInformationCalculator()
+    df = _make_multi_obl_freq_table()
+    result = calc.calculate(df)
+    table = calc.calculate_verb_preposition_table(df)
+
+    table_row = table[(table["verb"] == "eat") & (table["preposition"] == "for")]
+    assert len(table_row) == 1
+    expected_pmi = table_row["pmi"].iloc[0]
+
+    # Row 0 の pmi_2 (eat, for) と Row 1 の pmi_1 (eat, for) は同じ (動詞, 前置詞) の組を参照する
+    assert result["pmi_2"].iloc[0] == pytest.approx(expected_pmi, abs=1e-9)
+    assert result["pmi_1"].iloc[1] == pytest.approx(expected_pmi, abs=1e-9)
+    assert result["pmi_2"].iloc[0] == pytest.approx(result["pmi_1"].iloc[1], abs=1e-9)
+
+
+def _make_duplicated_prep_single_row_table() -> pd.DataFrame:
+    """1 construction 内で同じ前置詞が重複する 1 行フィクスチャ (N=4)
+
+    Row 0 (wait, v-obl[during]-obl[during]): vcf=4, vf=15
+
+    construction 内の重複前置詞は1回のみ数えるため:
+      f(wait, during) = 4 (8 にはならない)
+      f(during)        = 4
+    """
+    index = pd.MultiIndex.from_tuples(
+        [("wait", "v-obl[during]-obl[during]", "wait_v-obl[during]-obl[during]")],
+        names=["verb", "construction", "verb_construction"],
+    )
+    return pd.DataFrame(
+        {
+            "verb_construction_frequency": [4],
+            "verb_frequency": [15],
+            "construction_frequency": [4],
+        },
+        index=index,
+    )
+
+
+def test_vp_mi_calculate_duplicated_prep_within_construction():
+    """obl[during]-obl[during] のように同じ前置詞が1行内で重複する場合、
+    pmi_1 == pmi_2 かつ頻度が重複排除されていることを確認する"""
+    calc = VerbPrepositionMutualInformationCalculator()
+    df = _make_duplicated_prep_single_row_table()
+    result = calc.calculate(df)
+    table = calc.calculate_verb_preposition_table(df)
+
+    table_row = table[(table["verb"] == "wait") & (table["preposition"] == "during")]
+    assert len(table_row) == 1
+    # 重複排除: f(wait, during) = 4 (vcf そのまま、2倍にならない)
+    assert table_row["verb_preposition_frequency"].iloc[0] == pytest.approx(4)
+
+    assert result["verb_preposition_frequency_1"].iloc[0] == pytest.approx(4)
+    assert result["verb_preposition_frequency_2"].iloc[0] == pytest.approx(4)
+    assert result["preposition_frequency_1"].iloc[0] == pytest.approx(4)
+    assert result["preposition_frequency_2"].iloc[0] == pytest.approx(4)
+    assert result["pmi_1"].iloc[0] == pytest.approx(result["pmi_2"].iloc[0], abs=1e-9)
+    assert result["pmi_1"].iloc[0] == pytest.approx(table_row["pmi"].iloc[0], abs=1e-9)
+
+
+def test_vp_mi_calculate_different_preps_independent_values_match_table():
+    """1行に異なる前置詞が複数存在する場合、各前置詞が独立した値を持ち、
+    それぞれ calculate_verb_preposition_table の値と一致することを確認する"""
+    calc = VerbPrepositionMutualInformationCalculator()
+    df = _make_multi_obl_freq_table()
+    result = calc.calculate(df)
+    table = calc.calculate_verb_preposition_table(df)
+
+    to_row = table[(table["verb"] == "eat") & (table["preposition"] == "to")]
+    for_row = table[(table["verb"] == "eat") & (table["preposition"] == "for")]
+
+    # Row 0 (eat, v-obl[to]-obl[for]): pmi_1 は "to" 、pmi_2 は "for" の値を独立に持つ
+    assert result["pmi_1"].iloc[0] == pytest.approx(to_row["pmi"].iloc[0], abs=1e-9)
+    assert result["pmi_2"].iloc[0] == pytest.approx(for_row["pmi"].iloc[0], abs=1e-9)
+    assert result["pmi_1"].iloc[0] != pytest.approx(result["pmi_2"].iloc[0], abs=1e-9)
+
+
+# ---------------------------------------------------------------------------
+# Task 1.1: calculate_verb_preposition_table の (verb, preposition) 単位 PMI テスト
+# ---------------------------------------------------------------------------
+
+
+def _make_vp_pair_table() -> pd.DataFrame:
+    """construction 非依存の (verb, preposition) 集計を検証するための 6 行フィクスチャ (N=21)
+
+    Row 0 (rely,  v-obl[on]):                  vcf=5, vf=20
+    Row 1 (rely,  v-obl[on]-obl[in]):           vcf=2, vf=20
+    Row 2 (rely,  v-obl[on]-comp[to-inf]):      vcf=1, vf=20
+    Row 3 (look,  v-obl[at]):                   vcf=3, vf=10
+    Row 4 (wait,  v-obl[during]-obl[during]):   vcf=4, vf=15  (同一前置詞が1 construction 内で重複)
+    Row 5 (count, v-obl[on]):                   vcf=6, vf=12
+
+    集計結果 (construction 非依存):
+      f(rely, on)    = 5 + 2 + 1 = 8   (複数 construction にまたがって合算)
+      f(rely, in)    = 2
+      f(look, at)    = 3
+      f(wait, during)= 4               (重複前置詞は1回のみカウント)
+      f(count, on)   = 6
+
+      f(on)     = f(rely,on) + f(count,on) = 8 + 6 = 14  (verb をまたいで合算)
+      f(in)     = 2
+      f(at)     = 3
+      f(during) = 4
+
+      N = 5+2+1+3+4+6 = 21
+    """
+    index = pd.MultiIndex.from_tuples(
+        [
+            ("rely", "v-obl[on]", "rely_v-obl[on]"),
+            ("rely", "v-obl[on]-obl[in]", "rely_v-obl[on]-obl[in]"),
+            ("rely", "v-obl[on]-comp[to-inf]", "rely_v-obl[on]-comp[to-inf]"),
+            ("look", "v-obl[at]", "look_v-obl[at]"),
+            ("wait", "v-obl[during]-obl[during]", "wait_v-obl[during]-obl[during]"),
+            ("count", "v-obl[on]", "count_v-obl[on]"),
+        ],
+        names=["verb", "construction", "verb_construction"],
+    )
+    return pd.DataFrame(
+        {
+            "verb_construction_frequency": [5, 2, 1, 3, 4, 6],
+            "verb_frequency": [20, 20, 20, 10, 15, 12],
+        },
+        index=index,
+    )
+
+
+def test_vp_table_aggregates_same_pair_across_constructions():
+    """複数 construction にまたがる同一 (verb, preposition) の頻度が合算されることを確認する"""
+    calc = VerbPrepositionMutualInformationCalculator()
+    result = calc.calculate_verb_preposition_table(_make_vp_pair_table())
+
+    row = result[(result["verb"] == "rely") & (result["preposition"] == "on")]
+    assert len(row) == 1
+    assert row["verb_preposition_frequency"].iloc[0] == pytest.approx(8)
+
+    # 手計算: PMI(rely, on) = log2(8*21 / (20*14)) = log2(168/280) = log2(0.6)
+    expected_pmi = math.log2(8 * 21 / (20 * 14))
+    assert row["pmi"].iloc[0] == pytest.approx(expected_pmi, abs=1e-9)
+
+
+def test_vp_table_deduplicates_repeated_preposition_within_construction():
+    """1つの construction 内で同じ前置詞が重複する場合、1回のみカウントされることを確認する"""
+    calc = VerbPrepositionMutualInformationCalculator()
+    result = calc.calculate_verb_preposition_table(_make_vp_pair_table())
+
+    row = result[(result["verb"] == "wait") & (result["preposition"] == "during")]
+    assert len(row) == 1
+    # v-obl[during]-obl[during] は1回のみカウント: f(wait,during) = 4 (vcf そのまま、2倍にならない)
+    assert row["verb_preposition_frequency"].iloc[0] == pytest.approx(4)
+    assert row["preposition_frequency"].iloc[0] == pytest.approx(4)
+
+    expected_pmi = math.log2(4 * 21 / (15 * 4))
+    assert row["pmi"].iloc[0] == pytest.approx(expected_pmi, abs=1e-9)
+
+
+def test_vp_table_columns_one_row_per_pair_and_preposition_frequency_across_verbs():
+    """出力列・(verb, preposition) ごとに1行・f(p) が verb をまたいで集計されることを確認する"""
+    calc = VerbPrepositionMutualInformationCalculator()
+    result = calc.calculate_verb_preposition_table(_make_vp_pair_table())
+
+    expected_columns = [
+        "verb",
+        "preposition",
+        "verb_preposition_frequency",
+        "verb_frequency",
+        "preposition_frequency",
+        "pmi",
+    ]
+    assert list(result.columns) == expected_columns
+
+    # 観測された (verb, preposition) の組: (rely,on) (rely,in) (look,at) (wait,during) (count,on)
+    assert len(result) == 5
+    assert not result.duplicated(subset=["verb", "preposition"]).any()
+
+    # f(on) = f(rely,on) + f(count,on) = 8 + 6 = 14 は verb をまたいで両方の行に反映される
+    rely_on = result[(result["verb"] == "rely") & (result["preposition"] == "on")]
+    count_on = result[(result["verb"] == "count") & (result["preposition"] == "on")]
+    assert rely_on["preposition_frequency"].iloc[0] == pytest.approx(14)
+    assert count_on["preposition_frequency"].iloc[0] == pytest.approx(14)
+
+    # RangeIndex かつ (verb, preposition) でソート済みであることを確認する
+    assert list(result.index) == list(range(len(result)))
+    sorted_pairs = list(zip(result["verb"], result["preposition"]))
+    assert sorted_pairs == sorted(sorted_pairs)
+
+
+def test_vp_table_nan_when_denominator_zero():
+    """分母がゼロ（verb_frequency=0）になる組で `pmi` が NaN になることを確認する"""
+    index = pd.MultiIndex.from_tuples(
+        [("eat", "v-obl[to]", "eat_v-obl[to]")],
+        names=["verb", "construction", "verb_construction"],
+    )
+    df = pd.DataFrame(
+        {
+            "verb_construction_frequency": [1],
+            "verb_frequency": [0],
+        },
+        index=index,
+    )
+    calc = VerbPrepositionMutualInformationCalculator()
+    result = calc.calculate_verb_preposition_table(df)
+
+    assert len(result) == 1
+    assert math.isnan(result["pmi"].iloc[0])
+    assert result["verb_preposition_frequency"].iloc[0] == pytest.approx(1)
+
+
+def test_vp_table_ppmi_clips_negative_values():
+    """`use_ppmi=True` のとき負の PMI が 0 にクリップされ、既定では負値のままであることを確認する"""
+    calc_pmi = VerbPrepositionMutualInformationCalculator(use_ppmi=False)
+    calc_ppmi = VerbPrepositionMutualInformationCalculator(use_ppmi=True)
+    df = _make_vp_pair_table()
+
+    pmi_result = calc_pmi.calculate_verb_preposition_table(df)
+    ppmi_result = calc_ppmi.calculate_verb_preposition_table(df)
+
+    # PMI(rely, on) = log2(0.6) は負値 (既定 PMI で確認)
+    rely_on_pmi = pmi_result[(pmi_result["verb"] == "rely") & (pmi_result["preposition"] == "on")]["pmi"].iloc[0]
+    assert rely_on_pmi < 0
+
+    assert (ppmi_result["pmi"].dropna() >= 0).all()
+
+    rely_on_ppmi = ppmi_result[(ppmi_result["verb"] == "rely") & (ppmi_result["preposition"] == "on")]["pmi"].iloc[0]
+    assert rely_on_ppmi == pytest.approx(0.0, abs=1e-9)
+
+
+def test_vp_table_raises_value_error_missing_columns():
+    """必要列が欠損する場合に `ValueError` が発生することを確認する"""
+    calc = VerbPrepositionMutualInformationCalculator()
+    df = pd.DataFrame({"verb_construction_frequency": [1]})
+    with pytest.raises(ValueError):
+        calc.calculate_verb_preposition_table(df)
+
+
+def test_vp_table_does_not_mutate_input():
+    """入力 DataFrame が変更されないことを確認する"""
+    df = _make_vp_pair_table()
+    original_columns = list(df.columns)
+    original_values = df.copy(deep=True)
+    calc = VerbPrepositionMutualInformationCalculator()
+
+    _ = calc.calculate_verb_preposition_table(df)
+
+    assert list(df.columns) == original_columns
+    pd.testing.assert_frame_equal(df, original_values)
+
+
+def test_vp_table_empty_when_no_obl_present():
+    """obl がどの行にも存在しない場合、指定列を持つ空の DataFrame が返されることを確認する"""
+    index = pd.MultiIndex.from_tuples(
+        [("eat", "v-obj", "eat_v-obj")],
+        names=["verb", "construction", "verb_construction"],
+    )
+    df = pd.DataFrame(
+        {
+            "verb_construction_frequency": [2],
+            "verb_frequency": [5],
+        },
+        index=index,
+    )
+    calc = VerbPrepositionMutualInformationCalculator()
+    result = calc.calculate_verb_preposition_table(df)
+
+    expected_columns = [
+        "verb",
+        "preposition",
+        "verb_preposition_frequency",
+        "verb_frequency",
+        "preposition_frequency",
+        "pmi",
+    ]
+    assert list(result.columns) == expected_columns
+    assert len(result) == 0
