@@ -9,15 +9,12 @@ import pandas as pd
 import pytest
 
 from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
+    OvertaggedElementRemover,
     PMIBasedOblRemover,
     RuleBasedCorrector,
-)
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
-    OvertaggedElementRemover,
     _apply_overtag_reduction,
     _get_base_type,
 )
-
 
 # ---------------------------------------------------------------------------
 # フィクスチャ
@@ -678,8 +675,8 @@ class TestOvertaggedElementRemoverCorrect:
     def _make_df(self) -> pd.DataFrame:
         return _make_correction_df(
             constructions=[
-                "v-obj-comp",         # is_correct=1: 変化なし
-                "v-obj-obj-obj",      # Rule a: → v-obj-obj
+                "v-obj-comp",  # is_correct=1: 変化なし
+                "v-obj-obj-obj",  # Rule a: → v-obj-obj
                 "v-obj-obj-comp-comp",  # Rule b: → v-obj-comp
                 "v-obl[in]-obl[on]",  # verb args=2: 変化なし
             ],

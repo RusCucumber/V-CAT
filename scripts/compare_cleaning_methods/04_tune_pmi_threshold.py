@@ -70,8 +70,8 @@ def _load_run_method_module() -> Any:
     this script.
     """
     spec = importlib.util.spec_from_file_location("compare_cleaning_methods_run_method", _RUN_METHOD_MODULE_PATH)
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
     spec.loader.exec_module(module)
     return module
 
