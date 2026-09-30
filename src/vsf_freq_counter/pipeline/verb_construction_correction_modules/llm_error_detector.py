@@ -55,6 +55,10 @@ def _parse_json_results(raw: str, n_expected: int) -> list[int] | None:
 
 
 class LLMErrorDetector(metaclass=ABCMeta):
+    # detect() が indexed_token / indexed_sentence_token 列を参照するか。
+    # False の場合、前処理は検出後に is_correct == 0 の行だけ indexed 列を構築する（遅延 parse）。
+    requires_indexed_columns: bool = True
+
     @abstractmethod
     def detect(self, df: pd.DataFrame) -> pd.DataFrame:
         """各行に 'is_correct' 列（int: 0 or 1）を追加した DataFrame を返す。"""
@@ -167,6 +171,8 @@ class OllamaLLMErrorDetector(LLMErrorDetector):
 class PseudoLLMErrorDetector(LLMErrorDetector):
     """_is_rule_error 列を反転して is_correct に設定するだけのダミー実装。
     ルールエラーでない行（_is_rule_error=False）を is_correct=1、ルールエラーの行（_is_rule_error=True）を is_correct=0 とする。"""
+
+    requires_indexed_columns = False
 
     def detect(self, df: pd.DataFrame) -> pd.DataFrame:
         df = df.copy()

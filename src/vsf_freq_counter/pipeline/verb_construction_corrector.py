@@ -52,11 +52,103 @@ def _build_indexed_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _restore_columns(df: pd.DataFrame) -> pd.DataFrame:
-    """indexed_token 列から tokens と token_ids を復元する。tokens/token_ids を更新する唯一の箇所。"""
+    """indexed_token 列から tokens と token_ids を復元する。tokens/token_ids を更新する唯一の箇所。
+
+    indexed_token が dict の行だけを復元する。それ以外の行（遅延 parse で parse されなかった行）は
+    元の tokens/token_ids の値をそのまま残す。
+    """
     df = df.copy()
-    df["tokens"] = df["indexed_token"].apply(lambda d: list(d.values()))
-    df["token_ids"] = df["indexed_token"].apply(lambda d: list(d.keys()))
+    parsed = df["indexed_token"].apply(lambda d: isinstance(d, dict))
+    if not parsed.any():
+        return df
+    for col in ("tokens", "token_ids"):
+        df[col] = (
+            df[col].astype(object) if col in df.columns else pd.Series([None] * len(df), index=df.index, dtype=object)
+        )
+    for col, extract in (("tokens", lambda d: list(d.values())), ("token_ids", lambda d: list(d.keys()))):
+        restored = df.loc[parsed, "indexed_token"].apply(extract)
+        df.loc[parsed, col] = restored
     return df
+
+
+def preprocess_token_table(
+    df: pd.DataFrame,
+    rule_based_detector: RuleBasedDetector,
+    llm_error_detector: LLMErrorDetector,
+    *,
+    verbose: bool = False,
+) -> pd.DataFrame:
+    """必須列の検証 → rule 検出 → LLM 検出 → indexed 列の構築を行う（SRL モデル不要の CPU 前処理）。
+
+    llm_error_detector.requires_indexed_columns が False の場合は検出を先に行い、
+    is_correct == 0 の行だけ indexed 列を構築する（それ以外の行は None）。
+
+    Raises:
+        ValueError: 必須列が不足している場合
+    """
+    missing = _REQUIRED_COLUMNS - set(df.columns)
+    if missing:
+        raise ValueError(f"Input CSV is missing required columns: {sorted(missing)}")
+
+    lazy = not llm_error_detector.requires_indexed_columns
+    if not lazy:
+        df = _build_indexed_columns(df)
+
+    df = rule_based_detector.detect(df)
+    if verbose:
+        n_rule_errors = int(df["_is_rule_error"].sum())
+        print(f"[1/4] Rule-based detection: {n_rule_errors} errors detected out of {len(df)} rows")
+
+    df = llm_error_detector.detect(df)
+    if verbose:
+        n_llm_errors = len(df) - int(df["is_correct"].sum())
+        print(f"[2/4] LLM-based detection: {n_llm_errors} errors detected out of {len(df)} rows")
+
+    if lazy:
+        df = _build_indexed_columns_for_errors(df)
+    return df
+
+
+def _build_indexed_columns_for_errors(df: pd.DataFrame) -> pd.DataFrame:
+    """is_correct == 0 の行だけ indexed 列を構築する。それ以外の行は None にする。"""
+    df = df.copy()
+    error_mask = (df["is_correct"] == 0).to_numpy()
+    indexed_token: list[object] = [None] * len(df)
+    indexed_sentence_token: list[object] = [None] * len(df)
+    if error_mask.any():
+        built = _build_indexed_columns(df.loc[error_mask])
+        positions = error_mask.nonzero()[0]
+        for pos, tok, sent_tok in zip(positions, built["indexed_token"], built["indexed_sentence_token"]):
+            indexed_token[pos] = tok
+            indexed_sentence_token[pos] = sent_tok
+    df["indexed_token"] = pd.Series(indexed_token, index=df.index, dtype=object)
+    df["indexed_sentence_token"] = pd.Series(indexed_sentence_token, index=df.index, dtype=object)
+    return df
+
+
+def postprocess_token_table(
+    df: pd.DataFrame,
+    llm_error_corrector: LLMErrorCorrector,
+    rule_based_corrector: RuleBasedCorrector,
+    *,
+    verbose: bool = False,
+) -> pd.DataFrame:
+    """LLM 訂正 → rule 訂正 → tokens/token_ids の復元 → 出力列の選択を行う。"""
+    n_llm_errors = len(df) - int(df["is_correct"].sum())
+    n_rule_errors = int(df["_is_rule_error"].sum())
+
+    df = llm_error_corrector.correct(df)
+    n_llm_fixed = int(df["is_fixed"].sum())
+    if verbose:
+        print(f"[3/4] LLM-based correction: {n_llm_fixed} errors fixed out of {n_llm_errors} detected errors")
+
+    df = rule_based_corrector.correct(df)
+    if verbose:
+        n_rule_fixed = int(df["is_fixed"].sum()) - n_llm_fixed
+        print(f"[4/4] Rule-based correction: {n_rule_fixed} errors fixed out of {n_rule_errors} detected errors")
+
+    df = _restore_columns(df)
+    return df[_OUTPUT_COLUMNS]
 
 
 class VerbConstructionCorrector(metaclass=ABCMeta):
@@ -119,33 +211,18 @@ class BasicVerbConstructionCorrector(VerbConstructionCorrector):
     def llm_error_corrector(self) -> LLMErrorCorrector:
         return self._llm_error_corrector
 
+    def preprocess(self, df: pd.DataFrame, *, verbose: bool = False) -> pd.DataFrame:
+        """必須列の検証 → rule 検出 → LLM 検出 → indexed 列の構築。"""
+        return preprocess_token_table(df, self._rule_based_detector, self._llm_error_detector, verbose=verbose)
+
+    def postprocess(self, df: pd.DataFrame, *, verbose: bool = False) -> pd.DataFrame:
+        """LLM 訂正 → rule 訂正 → tokens/token_ids の復元 → 出力列の選択。"""
+        return postprocess_token_table(df, self._llm_error_corrector, self._rule_based_corrector, verbose=verbose)
+
     def correct(self, input_path: Path, output_path: Path) -> pd.DataFrame:
         df = pd.read_csv(input_path)
-
-        missing = _REQUIRED_COLUMNS - set(df.columns)
-        if missing:
-            raise ValueError(f"Input CSV is missing required columns: {sorted(missing)}")
-
-        df = _build_indexed_columns(df)
-
-        df = self._rule_based_detector.detect(df)
-        n_rule_errors = int(df["_is_rule_error"].sum())
-        print(f"[1/4] Rule-based detection: {n_rule_errors} errors detected out of {len(df)} rows")
-
-        df = self._llm_error_detector.detect(df)
-        n_llm_errors = len(df) - int(df["is_correct"].sum())
-        print(f"[2/4] LLM-based detection: {n_llm_errors} errors detected out of {len(df)} rows")
-
-        df = self._llm_error_corrector.correct(df)
-        n_llm_fixed = int(df["is_fixed"].sum())
-        print(f"[3/4] LLM-based correction: {n_llm_fixed} errors fixed out of {n_llm_errors} detected errors")
-
-        df = self._rule_based_corrector.correct(df)
-        n_rule_fixed = int(df["is_fixed"].sum()) - n_llm_fixed
-        print(f"[4/4] Rule-based correction: {n_rule_fixed} errors fixed out of {n_rule_errors} detected errors")
-
-        df = _restore_columns(df)
-        df = df[_OUTPUT_COLUMNS]
+        df = self.preprocess(df, verbose=True)
+        df = self.postprocess(df, verbose=True)
 
         df.to_csv(output_path, index=False)
         print(f"Done: {len(df)} rows saved to {output_path}")
