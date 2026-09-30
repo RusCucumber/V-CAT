@@ -625,10 +625,9 @@ def obl_sample_df() -> pd.DataFrame:
     )
 
 
-def _make_mock_pipe(side_effect: object) -> MagicMock:
-    mock = MagicMock()
-    mock.side_effect = side_effect
-    return mock
+def _make_mock_pipe(srl_by_sentence: dict[str, list[dict]]) -> MagicMock:
+    """文ごとの SRL 結果を返す pipeline モック（文長ソートで呼び出し順が変わっても対応できる）。"""
+    return MagicMock(side_effect=lambda batch, **kwargs: [srl_by_sentence.get(s, []) for s in batch])
 
 
 # --- TestBertSrlCorrectorNormalCase ----------------------------------------
@@ -638,6 +637,8 @@ def _make_mock_pipe(side_effect: object) -> MagicMock:
 # obl_sample_df row 2: "He [V] went in there"
 #   He:[0,2)  [V] went:[3,11)  in:[12,14)  there:[15,20)
 
+_ROW0_SENT = "She [V] talked to him"
+_ROW2_SENT = "He [V] went in there"
 _ROW0_V_ENTITY = {"entity_group": "ARG0", "word": "[V] talked", "start": 4, "end": 14}
 _ROW0_ARG1_ENTITY = {"entity_group": "ARG1", "word": "to him", "start": 15, "end": 21}
 _ROW0_ARGMLOC_ENTITY = {"entity_group": "ARGM-LOC", "word": "to him", "start": 15, "end": 21}
@@ -652,12 +653,7 @@ class TestBertSrlCorrectorNormalCase:
 
     def test_correct_adds_is_fixed_column(self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame) -> None:
         pipe = _make_mock_pipe(
-            [
-                [
-                    [_ROW0_V_ENTITY, _ROW0_ARG1_ENTITY],
-                    [_ROW2_V_ENTITY, _ROW2_ARGMLOC_ENTITY],
-                ]
-            ]
+            {_ROW0_SENT: [_ROW0_V_ENTITY, _ROW0_ARG1_ENTITY], _ROW2_SENT: [_ROW2_V_ENTITY, _ROW2_ARGMLOC_ENTITY]}
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
             corrector = BertSrlCorrector(srl_config)
@@ -668,12 +664,7 @@ class TestBertSrlCorrectorNormalCase:
         self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame
     ) -> None:
         pipe = _make_mock_pipe(
-            [
-                [
-                    [_ROW0_V_ENTITY, _ROW0_ARG1_ENTITY],  # row 0: to は ARG1 → core → keep
-                    [_ROW2_V_ENTITY, _ROW2_ARGMLOC_ENTITY],  # row 2: in は ARGM-LOC → adjunct → remove
-                ]
-            ]
+            {_ROW0_SENT: [_ROW0_V_ENTITY, _ROW0_ARG1_ENTITY], _ROW2_SENT: [_ROW2_V_ENTITY, _ROW2_ARGMLOC_ENTITY]}
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
             corrector = BertSrlCorrector(srl_config)
@@ -689,12 +680,7 @@ class TestBertSrlCorrectorNormalCase:
         self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame
     ) -> None:
         pipe = _make_mock_pipe(
-            [
-                [
-                    [_ROW0_V_ENTITY, _ROW0_ARG1_ENTITY],
-                    [_ROW2_V_ENTITY, _ROW2_ARG1_ENTITY],  # in は ARG1 → core → keep
-                ]
-            ]
+            {_ROW0_SENT: [_ROW0_V_ENTITY, _ROW0_ARG1_ENTITY], _ROW2_SENT: [_ROW2_V_ENTITY, _ROW2_ARG1_ENTITY]}
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
             corrector = BertSrlCorrector(srl_config)
@@ -704,7 +690,7 @@ class TestBertSrlCorrectorNormalCase:
         assert list(result["is_fixed"]) == [0, 0, 0]
 
     def test_correct_preserves_row_count(self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame) -> None:
-        pipe = _make_mock_pipe([[[], []]])
+        pipe = _make_mock_pipe({})
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
             corrector = BertSrlCorrector(srl_config)
             result = corrector.correct(obl_sample_df)
@@ -713,12 +699,7 @@ class TestBertSrlCorrectorNormalCase:
     def test_correct_does_not_modify_input_df(self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame) -> None:
         original_constructions = list(obl_sample_df["construction"])
         pipe = _make_mock_pipe(
-            [
-                [
-                    [_ROW0_V_ENTITY, _ROW0_ARGMLOC_ENTITY],
-                    [_ROW2_V_ENTITY, _ROW2_ARGMLOC_ENTITY],
-                ]
-            ]
+            {_ROW0_SENT: [_ROW0_V_ENTITY, _ROW0_ARGMLOC_ENTITY], _ROW2_SENT: [_ROW2_V_ENTITY, _ROW2_ARGMLOC_ENTITY]}
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
             corrector = BertSrlCorrector(srl_config)
@@ -728,16 +709,7 @@ class TestBertSrlCorrectorNormalCase:
 
     def test_call_alias_equals_correct(self, srl_config: BertSrlConfig, obl_sample_df: pd.DataFrame) -> None:
         pipe = _make_mock_pipe(
-            [
-                [
-                    [_ROW0_V_ENTITY, _ROW0_ARGMLOC_ENTITY],
-                    [_ROW2_V_ENTITY, _ROW2_ARGMLOC_ENTITY],
-                ],
-                [
-                    [_ROW0_V_ENTITY, _ROW0_ARGMLOC_ENTITY],
-                    [_ROW2_V_ENTITY, _ROW2_ARGMLOC_ENTITY],
-                ],
-            ]
+            {_ROW0_SENT: [_ROW0_V_ENTITY, _ROW0_ARGMLOC_ENTITY], _ROW2_SENT: [_ROW2_V_ENTITY, _ROW2_ARGMLOC_ENTITY]}
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
             corrector = BertSrlCorrector(srl_config)
@@ -861,28 +833,22 @@ class TestBertSrlCorrectorBatch:
         # "She [V] v1ed to him": She:[0,3) [V]v1ed:[4,12) to:[13,15) him:[16,19)
         # "She [V] v2ed in there": She:[0,3) [V]v2ed:[4,12) in:[13,15) there:[16,21)
         # "She [V] v3ed on it":  She:[0,3) [V]v3ed:[4,12) on:[13,15) it:[16,18)
-        pipe = MagicMock(
-            side_effect=[
-                [
-                    [
-                        {"entity_group": "ARG0", "word": "[V] v1ed", "start": 4, "end": 12},
-                        {"entity_group": "ARGM-LOC", "start": 13, "end": 19},
-                    ]
-                ],  # to adjunct
-                [
-                    [
-                        {"entity_group": "ARG0", "word": "[V] v2ed", "start": 4, "end": 12},
-                        {"entity_group": "ARG1", "start": 13, "end": 21},
-                    ]
-                ],  # in core
-                [
-                    [
-                        {"entity_group": "ARG0", "word": "[V] v3ed", "start": 4, "end": 12},
-                        {"entity_group": "ARGM-LOC", "start": 13, "end": 18},
-                    ]
-                ],  # on adjunct
-            ]
-        )
+        # 文長ソートで呼び出し順が入力順と変わるため、文ごとに結果を返す
+        srl_by_sentence = {
+            "She [V] v1ed to him": [
+                {"entity_group": "ARG0", "word": "[V] v1ed", "start": 4, "end": 12},
+                {"entity_group": "ARGM-LOC", "start": 13, "end": 19},
+            ],  # to adjunct
+            "She [V] v2ed in there": [
+                {"entity_group": "ARG0", "word": "[V] v2ed", "start": 4, "end": 12},
+                {"entity_group": "ARG1", "start": 13, "end": 21},
+            ],  # in core
+            "She [V] v3ed on it": [
+                {"entity_group": "ARG0", "word": "[V] v3ed", "start": 4, "end": 12},
+                {"entity_group": "ARGM-LOC", "start": 13, "end": 18},
+            ],  # on adjunct
+        }
+        pipe = MagicMock(side_effect=lambda batch, **kwargs: [srl_by_sentence[s] for s in batch])
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
             corrector = BertSrlCorrector(cfg)
             result = corrector.correct(df)
@@ -961,6 +927,67 @@ class TestBertSrlCorrectorBatch:
         assert result.iloc[1]["is_fixed"] == 0  # in core
         assert result.iloc[2]["is_fixed"] == 1  # on adjunct
         assert result.iloc[3]["is_fixed"] == 0  # by core
+
+    def test_pipeline_receives_batch_size(self) -> None:
+        """pipeline 内部で batch 推論させるため batch_size を渡す。"""
+        cfg = BertSrlConfig(model="test-model", device=-1, batch_size=4)
+        df = pd.DataFrame(
+            {
+                "verb": ["talk"],
+                "construction": ["v-obl[to]"],
+                "indexed_token": [{1: "talk", 2: "to"}],
+                "indexed_sentence_token": [{0: "She", 1: "talked", 2: "to", 3: "him"}],
+                "sentence": ["She talked to him."],
+                "is_correct": [0],
+            }
+        )
+        pipe = MagicMock(return_value=[[]])
+        with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
+            BertSrlCorrector(cfg).correct(df)
+        assert pipe.call_args.kwargs["batch_size"] == 4
+
+    def test_sentences_sorted_by_length_and_results_realigned(self) -> None:
+        """文長でソートして pipeline に渡し、結果は元の行に戻す。"""
+        cfg = BertSrlConfig(model="test-model", device=-1, batch_size=2)
+        df = pd.DataFrame(
+            {
+                "verb": ["v1", "v2", "v3"],
+                "construction": ["v-obl[to]", "v-obl[in]", "v-obl[on]"],
+                "indexed_token": [{1: "v1", 2: "to"}, {1: "v2", 2: "in"}, {1: "v3", 2: "on"}],
+                "indexed_sentence_token": [
+                    {0: "Someone", 1: "v1ed", 2: "to", 3: "him"},  # 最長
+                    {0: "A", 1: "v2ed", 2: "in", 3: "x"},  # 最短
+                    {0: "She", 1: "v3ed", 2: "on", 3: "it"},
+                ],
+                "sentence": ["Someone v1ed to him.", "A v2ed in x.", "She v3ed on it."],
+                "is_correct": [0, 0, 0],
+            }
+        )
+        calls: list[list[str]] = []
+
+        def fake_pipe(batch: list[str], **kwargs: object) -> list[list[dict]]:
+            calls.append(list(batch))
+            out = []
+            for sent in batch:
+                v_start = sent.index("[V]")
+                v_end = sent.index(" ", v_start + 4)
+                label = "ARGM-LOC" if "v1ed" in sent else "ARG1"  # row 0 だけ adjunct
+                out.append(
+                    [
+                        {"entity_group": "ARG0", "word": sent[v_start:v_end], "start": v_start, "end": v_end},
+                        {"entity_group": label, "start": v_end + 1, "end": len(sent)},
+                    ]
+                )
+            return out
+
+        pipe = MagicMock(side_effect=fake_pipe)
+        with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
+            result = BertSrlCorrector(cfg).correct(df)
+        flat = [s for batch in calls for s in batch]
+        assert flat == sorted(flat, key=len)
+        assert [len(batch) for batch in calls] == [2, 1]
+        assert list(result["is_fixed"]) == [1, 0, 0]
+        assert list(result["construction"]) == ["v", "v-obl[in]", "v-obl[on]"]
 
 
 # --- TestBertSrlCorrectorTodoCases ----------------------------------------

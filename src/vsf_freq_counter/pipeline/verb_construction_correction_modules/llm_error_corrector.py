@@ -343,11 +343,15 @@ class BertSrlCorrector(LLMErrorCorrector):
         if not valid:
             return results
 
+        # 文長でソートしてバッチ内の padding を減らす（結果は valid_indices で元の位置に戻す）
+        valid.sort(key=lambda x: len(x[1]))
         valid_indices, valid_sents = zip(*valid)
 
-        for batch_start in range(0, len(valid_sents), self._config.batch_size):
-            batch = list(valid_sents[batch_start : batch_start + self._config.batch_size])
-            batch_results = self._pipe(batch, aggregation_strategy="simple")
+        batch_size = self._config.batch_size
+        for batch_start in range(0, len(valid_sents), batch_size):
+            batch = list(valid_sents[batch_start : batch_start + batch_size])
+            # batch_size を渡さないと pipeline は 1 文ずつ forward する
+            batch_results = self._pipe(batch, aggregation_strategy="simple", batch_size=batch_size)
             for j, result in enumerate(batch_results):
                 results[valid_indices[batch_start + j]] = result
 
