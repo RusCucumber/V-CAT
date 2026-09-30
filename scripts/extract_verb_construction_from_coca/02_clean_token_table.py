@@ -20,6 +20,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pandas as pd
+from tqdm import tqdm
+from tqdm.contrib.logging import logging_redirect_tqdm
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
 
@@ -40,9 +42,9 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 logger = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).parent.parent.parent
-DATA_DIR = REPO_ROOT / "data" / "processed" / "extract_verb_construction_from_coca"
-UNCLEANED_TOKEN_TABLE_FILE = DATA_DIR / "coca_sample_uncleaned_token_table.csv"
-OUTPUT_TOKEN_TABLE_FILE = DATA_DIR / "coca_sample_cleaned_token_table.csv"
+DATA_DIR = REPO_ROOT / "data" / "processed" / "extract_verb_construction_from_coca_full"
+UNCLEANED_TOKEN_TABLE_FILE = DATA_DIR / "coca_full_uncleaned_token_table.csv"
+OUTPUT_TOKEN_TABLE_FILE = DATA_DIR / "coca_full_cleaned_token_table.csv"
 CHECKPOINT_FILE = DATA_DIR / "02_checkpoint.json"
 
 DEFAULT_CHUNKSIZE = 100_000
@@ -177,8 +179,20 @@ def run(
     exhausted = False
     start_time = time.monotonic()
     start_rows = state["n_rows_out"]
+    # 入力の総行数は数えると遅いので、出力 byte / 入力 byte を進捗の近似として残り時間を推定する
+    # （出力は入力とほぼ同じサイズになる）。smoothing=0 で今回の実行開始からの平均速度を使う。
+    pbar = tqdm(
+        total=state["input_size"],
+        initial=state["output_bytes"],
+        desc="Cleaning (output/input bytes)",
+        unit="B",
+        unit_scale=True,
+        unit_divisor=1024,
+        smoothing=0,
+        dynamic_ncols=True,
+    )
 
-    with executor_factory() as executor, output_path.open("ab") as out_f:
+    with executor_factory() as executor, output_path.open("ab") as out_f, pbar, logging_redirect_tqdm():
 
         def fill() -> None:
             nonlocal exhausted
@@ -205,8 +219,11 @@ def run(
 
                 state["n_done_chunks"] += 1
                 state["n_rows_out"] += len(out_df)
+                prev_output_bytes = state["output_bytes"]
                 state["output_bytes"] = os.fstat(out_f.fileno()).st_size
                 _save_checkpoint(checkpoint_path, state)
+                pbar.set_postfix(chunks=state["n_done_chunks"], rows=f"{state['n_rows_out']:,}", refresh=False)
+                pbar.update(state["output_bytes"] - prev_output_bytes)
 
                 elapsed = max(time.monotonic() - start_time, 1e-9)
                 logger.info(
