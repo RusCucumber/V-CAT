@@ -17,6 +17,7 @@ from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_co
     _align_srl_to_token_indices,
     _build_token_char_spans,
     _convert_indexed_token_str,
+    _DirectTokenClassifier,
     _parse_correction_csv,
 )
 
@@ -813,8 +814,8 @@ class TestBertSrlCorrectorSkip:
 class TestBertSrlCorrectorBatch:
     """BertSrlCorrector: バッチ処理"""
 
-    def test_batch_processing_calls_pipeline_multiple_times(self, srl_config: BertSrlConfig) -> None:
-        """batch_size=1 で is_correct=0 が 3 行 → 3 回呼び出し"""
+    def test_all_sentences_passed_in_one_call(self, srl_config: BertSrlConfig) -> None:
+        """is_correct=0 の 3 行をまとめて 1 回で渡し、バッチ分割は batch_size で推論器に任せる。"""
         cfg = BertSrlConfig(model="test-model", device=-1, batch_size=1)
         df = pd.DataFrame(
             {
@@ -852,7 +853,8 @@ class TestBertSrlCorrectorBatch:
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
             corrector = BertSrlCorrector(cfg)
             result = corrector.correct(df)
-        assert pipe.call_count == 3
+        assert pipe.call_count == 1
+        assert pipe.call_args.kwargs["batch_size"] == 1
         # to は adjunct → 削除
         assert result.iloc[0]["is_fixed"] == 1
         assert result.iloc[0]["construction"] == "v"
@@ -864,7 +866,7 @@ class TestBertSrlCorrectorBatch:
         assert result.iloc[2]["construction"] == "v"
 
     def test_batch_results_aligned_with_input_rows(self, srl_config: BertSrlConfig) -> None:
-        """batch_size=2 で 4 行 → 2 バッチ、結果が正しいインデックスに対応する。"""
+        """同じ長さの 4 文は入力順のまま渡され、結果が正しいインデックスに対応する。"""
         cfg = BertSrlConfig(model="test-model", device=-1, batch_size=2)
         df = pd.DataFrame(
             {
@@ -894,42 +896,36 @@ class TestBertSrlCorrectorBatch:
         # "A [V] v1ed to x": A:[0,1) [V]v1ed:[2,10) to:[11,13) x:[14,15)
         # all rows same structure (v1ed/v2ed/v3ed/v4ed are 4chars each)
         pipe = MagicMock(
-            side_effect=[
-                # バッチ 1: row 0, 1
+            return_value=[
                 [
-                    [
-                        {"entity_group": "ARG0", "word": "[V] v1ed", "start": 2, "end": 10},
-                        {"entity_group": "ARGM-LOC", "start": 11, "end": 15},
-                    ],  # to adjunct
-                    [
-                        {"entity_group": "ARG0", "word": "[V] v2ed", "start": 2, "end": 10},
-                        {"entity_group": "ARG1", "start": 11, "end": 15},
-                    ],  # in core
-                ],
-                # バッチ 2: row 2, 3
+                    {"entity_group": "ARG0", "word": "[V] v1ed", "start": 2, "end": 10},
+                    {"entity_group": "ARGM-LOC", "start": 11, "end": 15},
+                ],  # to adjunct
                 [
-                    [
-                        {"entity_group": "ARG0", "word": "[V] v3ed", "start": 2, "end": 10},
-                        {"entity_group": "ARGM-LOC", "start": 11, "end": 15},
-                    ],  # on adjunct
-                    [
-                        {"entity_group": "ARG0", "word": "[V] v4ed", "start": 2, "end": 10},
-                        {"entity_group": "ARG1", "start": 11, "end": 15},
-                    ],  # by core
-                ],
+                    {"entity_group": "ARG0", "word": "[V] v2ed", "start": 2, "end": 10},
+                    {"entity_group": "ARG1", "start": 11, "end": 15},
+                ],  # in core
+                [
+                    {"entity_group": "ARG0", "word": "[V] v3ed", "start": 2, "end": 10},
+                    {"entity_group": "ARGM-LOC", "start": 11, "end": 15},
+                ],  # on adjunct
+                [
+                    {"entity_group": "ARG0", "word": "[V] v4ed", "start": 2, "end": 10},
+                    {"entity_group": "ARG1", "start": 11, "end": 15},
+                ],  # by core
             ]
         )
         with patch(f"{_MODULE}._build_pipeline", return_value=pipe):
             corrector = BertSrlCorrector(cfg)
             result = corrector.correct(df)
-        assert pipe.call_count == 2
+        assert pipe.call_count == 1
         assert result.iloc[0]["is_fixed"] == 1  # to adjunct
         assert result.iloc[1]["is_fixed"] == 0  # in core
         assert result.iloc[2]["is_fixed"] == 1  # on adjunct
         assert result.iloc[3]["is_fixed"] == 0  # by core
 
     def test_pipeline_receives_batch_size(self) -> None:
-        """pipeline 内部で batch 推論させるため batch_size を渡す。"""
+        """推論器にバッチ分割させるため batch_size を渡す。"""
         cfg = BertSrlConfig(model="test-model", device=-1, batch_size=4)
         df = pd.DataFrame(
             {
@@ -985,7 +981,7 @@ class TestBertSrlCorrectorBatch:
             result = BertSrlCorrector(cfg).correct(df)
         flat = [s for batch in calls for s in batch]
         assert flat == sorted(flat, key=len)
-        assert [len(batch) for batch in calls] == [2, 1]
+        assert [len(batch) for batch in calls] == [3]
         assert list(result["is_fixed"]) == [1, 0, 0]
         assert list(result["construction"]) == ["v", "v-obl[in]", "v-obl[on]"]
 
@@ -1132,3 +1128,97 @@ class TestBertSrlCorrectorDeduplication:
         assert result.iloc[0]["is_fixed"] == 0
         assert result.iloc[0]["construction"] == "v-obj"
         assert result.iloc[0]["indexed_token"] == {1: "saw", 2: "him"}
+
+
+# --- _DirectTokenClassifier ------------------------------------------------
+
+
+class _FakeWordPieceTokenizer:
+    def convert_tokens_to_string(self, tokens: list[str]) -> str:
+        return " ".join(tokens).replace(" ##", "").strip()
+
+
+def _make_direct_classifier(id2label: dict[int, str]) -> _DirectTokenClassifier:
+    """モデルを読み込まずに _group_entities だけを試すためのインスタンス。"""
+    clf = object.__new__(_DirectTokenClassifier)
+    clf._tokenizer = _FakeWordPieceTokenizer()
+    clf._id2label = id2label
+    clf._unk_token_id = 100
+    return clf
+
+
+class TestDirectTokenClassifierGrouping:
+    """_DirectTokenClassifier._group_entities: HF pipeline の simple 集約の再現"""
+
+    _ID2LABEL = {0: "ARG0", 1: "ARGM-LOC", 2: "B-ARG1", 3: "I-ARG1", 4: "O"}
+
+    def test_adjacent_same_label_merged_and_special_tokens_skipped(self) -> None:
+        clf = _make_direct_classifier(self._ID2LABEL)
+        # [CLS] she [ v ] went in there [SEP] [PAD]
+        sentence = "She [V] went in there"
+        tokens = ["[CLS]", "she", "[", "v", "]", "went", "in", "there", "[SEP]", "[PAD]"]
+        input_ids = [101, 1, 2, 3, 4, 5, 6, 7, 102, 0]
+        preds = [4, 0, 0, 0, 0, 0, 1, 1, 4, 4]
+        offsets = [[0, 0], [0, 3], [4, 5], [5, 6], [6, 7], [8, 12], [13, 15], [16, 21], [0, 0], [0, 0]]
+        special = [1, 0, 0, 0, 0, 0, 0, 0, 1, 1]
+        result = clf._group_entities(sentence, tokens, input_ids, preds, offsets, special)
+        assert result == [
+            {"entity_group": "ARG0", "word": "she [ v ] went", "start": 0, "end": 12},
+            {"entity_group": "LOC", "word": "in there", "start": 13, "end": 21},
+        ]
+
+    def test_b_prefix_starts_new_group_and_o_is_dropped(self) -> None:
+        clf = _make_direct_classifier(self._ID2LABEL)
+        sentence = "a b c d"
+        tokens = ["a", "b", "c", "d"]
+        preds = [2, 3, 2, 4]
+        offsets = [[0, 1], [2, 3], [4, 5], [6, 7]]
+        result = clf._group_entities(sentence, tokens, [1, 2, 3, 4], preds, offsets, [0, 0, 0, 0])
+        assert result == [
+            {"entity_group": "ARG1", "word": "a b", "start": 0, "end": 3},
+            {"entity_group": "ARG1", "word": "c", "start": 4, "end": 5},
+        ]
+
+    def test_unknown_token_uses_sentence_slice(self) -> None:
+        clf = _make_direct_classifier(self._ID2LABEL)
+        sentence = "x ☃"
+        result = clf._group_entities(sentence, ["x", "[UNK]"], [1, 100], [0, 1], [[0, 1], [2, 3]], [0, 0])
+        assert result[1]["word"] == "☃"
+
+    def test_rejects_non_simple_aggregation(self) -> None:
+        clf = _make_direct_classifier(self._ID2LABEL)
+        with pytest.raises(ValueError):
+            clf(["a"], aggregation_strategy="first")
+
+
+_SRL_MODEL = BertSrlConfig().model
+
+
+@pytest.fixture(scope="module")
+def srl_models() -> tuple[object, _DirectTokenClassifier]:
+    transformers = pytest.importorskip("transformers")
+    try:
+        pipe = transformers.pipeline("token-classification", model=_SRL_MODEL, device=-1)
+        direct = _DirectTokenClassifier(_SRL_MODEL, -1)
+    except OSError as e:  # モデルを取得できない環境
+        pytest.skip(f"SRL model unavailable: {e}")
+    return pipe, direct
+
+
+def test_direct_classifier_matches_hf_pipeline(srl_models: tuple[object, _DirectTokenClassifier]) -> None:
+    """実モデルで HF pipeline（simple 集約）と entity が一致する（長さの違う文のバッチ・UNK・切り詰めを含む）。"""
+    pipe, direct = srl_models
+    sentences = [
+        "She [V] talked to him about the weather yesterday .",
+        "[V] Go !",
+        "He [V] said ☃ was 𝔘 odd",
+        "I think that we [V] kept them waiting in the rain for hours , which was n't nice .",
+        " ".join(["word"] * 600) + " [V] ran",
+    ]
+    expected = pipe(sentences, aggregation_strategy="simple", batch_size=2)  # type: ignore[operator]
+    actual = direct(sentences, batch_size=2)
+
+    def key(results: list[list[dict]]) -> list[list[tuple]]:
+        return [[(e["entity_group"], e["word"], e["start"], e["end"]) for e in r] for r in results]
+
+    assert key(actual) == key(expected)

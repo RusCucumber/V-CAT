@@ -7,8 +7,10 @@ import re
 import sys
 import time
 from abc import ABCMeta, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pandas as pd
@@ -141,10 +143,155 @@ def _align_srl_to_token_indices(
     return token_labels
 
 
-def _build_pipeline(model: str, device: int) -> object:
-    from transformers import pipeline as hf_pipeline  # noqa: PLC0415
+def _get_tag(entity_name: str) -> tuple[str, str]:
+    """HF TokenClassificationPipeline.get_tag と同じ B-/I- 判定。"""
+    if entity_name.startswith("B-"):
+        return "B", entity_name[2:]
+    if entity_name.startswith("I-"):
+        return "I", entity_name[2:]
+    return "I", entity_name
 
-    return hf_pipeline("token-classification", model=model, device=device)
+
+class _DirectTokenClassifier:
+    """HF token-classification pipeline（aggregation_strategy="simple"）と同じ entity を返す直接推論器。
+
+    pipeline は 1 文ずつ tokenize・後処理（softmax・中間 dict の生成）を行うため CPU 側が律速になる。
+    ここではバッチ単位で tokenize → forward → GPU 上で argmax し、entity の grouping だけを文ごとに行う。
+    返す entity は pipeline と同じ entity_group / word / start / end を持つ（score は下流で使わないので省く）。
+    """
+
+    def __init__(self, model: str, device: int) -> None:
+        import torch  # noqa: PLC0415
+        from transformers import AutoModelForTokenClassification, AutoTokenizer  # noqa: PLC0415
+
+        self._torch = torch
+        self._device = torch.device("cpu" if device < 0 else f"cuda:{device}")
+        self._tokenizer = AutoTokenizer.from_pretrained(model)
+        if not self._tokenizer.is_fast:
+            raise ValueError(f"A fast tokenizer is required for offset mapping: {model}")
+        self._model = AutoModelForTokenClassification.from_pretrained(model).to(self._device).eval()
+        self._id2label: dict[int, str] = self._model.config.id2label
+        self._unk_token_id = self._tokenizer.unk_token_id
+        max_length = self._tokenizer.model_max_length
+        self._truncation = bool(max_length and max_length > 0)
+
+    def __call__(
+        self, sentences: list[str], aggregation_strategy: str = "simple", batch_size: int = 8
+    ) -> list[list[dict]]:
+        if aggregation_strategy != "simple":
+            raise ValueError(f"Only aggregation_strategy='simple' is supported: {aggregation_strategy!r}")
+        # GPU が batch k の forward を実行している間に、CPU で batch k-1 の grouping と batch k+1 の tokenize を行う
+        results: list[list[dict]] = []
+        pending = None
+        for start in range(0, len(sentences), batch_size):
+            launched = self._launch_batch(sentences[start : start + batch_size])
+            if pending is not None:
+                results.extend(self._finish_batch(*pending))
+            pending = launched
+        if pending is not None:
+            results.extend(self._finish_batch(*pending))
+        return results
+
+    def _launch_batch(self, sentences: list[str]) -> tuple[Any, ...]:
+        """tokenize して forward・argmax を非同期に投入する。"""
+        enc = self._tokenizer(
+            sentences,
+            padding=True,
+            truncation=self._truncation,
+            return_tensors="pt",
+            return_special_tokens_mask=True,
+            return_offsets_mapping=True,
+        )
+        special_tokens_mask = enc.pop("special_tokens_mask")
+        offset_mapping = enc.pop("offset_mapping")
+        with self._torch.inference_mode():
+            logits = self._model(**{k: v.to(self._device, non_blocking=True) for k, v in enc.items()}).logits
+            pred_ids = logits.argmax(dim=-1)
+            event = None
+            if self._device.type == "cuda":
+                pred_ids = pred_ids.to("cpu", non_blocking=True)
+                event = self._torch.cuda.Event()
+                event.record()
+        return sentences, enc, special_tokens_mask, offset_mapping, pred_ids, event
+
+    def _finish_batch(
+        self,
+        sentences: list[str],
+        enc: Any,
+        special_tokens_mask: Any,
+        offset_mapping: Any,
+        pred_ids: Any,
+        event: Any,
+    ) -> list[list[dict]]:
+        """_launch_batch の結果を待ち、文ごとに entity を組み立てる。"""
+        if event is not None:
+            event.synchronize()
+        input_ids = enc["input_ids"].tolist()
+        special = special_tokens_mask.tolist()
+        offsets = offset_mapping.tolist()
+        preds = pred_ids.tolist()
+        return [
+            self._group_entities(
+                sentences[i],
+                enc.encodings[i].tokens,
+                input_ids[i],
+                preds[i],
+                offsets[i],
+                special[i],
+            )
+            for i in range(len(sentences))
+        ]
+
+    def _group_entities(
+        self,
+        sentence: str,
+        tokens: list[str],
+        input_ids: list[int],
+        pred_ids: list[int],
+        offsets: list[list[int]],
+        special_mask: list[int],
+    ) -> list[dict]:
+        """pipeline の gather_pre_entities → aggregate(simple) → group_entities → "O" 除外を再現する。"""
+        entities: list[dict] = []
+        group_words: list[str] = []
+        group_label = ""
+        group_start = group_end = 0
+
+        def flush() -> None:
+            entity_group = group_label.split("-")[-1]
+            if entity_group != "O":
+                entities.append(
+                    {
+                        "entity_group": entity_group,
+                        "word": self._tokenizer.convert_tokens_to_string(group_words),
+                        "start": group_start,
+                        "end": group_end,
+                    }
+                )
+
+        for j, is_special in enumerate(special_mask):
+            if is_special:
+                continue
+            label = self._id2label[pred_ids[j]]
+            start, end = offsets[j]
+            word = sentence[start:end] if input_ids[j] == self._unk_token_id else tokens[j]
+            if group_words:
+                bi, tag = _get_tag(label)
+                if tag == _get_tag(group_label)[1] and bi != "B":
+                    group_words.append(word)
+                    group_end = end
+                    continue
+                flush()
+            group_words = [word]
+            group_label = label
+            group_start, group_end = start, end
+        if group_words:
+            flush()
+        return entities
+
+
+def _build_pipeline(model: str, device: int) -> Callable[..., list[list[dict]]]:
+    return _DirectTokenClassifier(model, device)
 
 
 class LLMErrorCorrector(metaclass=ABCMeta):
@@ -347,13 +494,10 @@ class BertSrlCorrector(LLMErrorCorrector):
         valid.sort(key=lambda x: len(x[1]))
         valid_indices, valid_sents = zip(*valid)
 
-        batch_size = self._config.batch_size
-        for batch_start in range(0, len(valid_sents), batch_size):
-            batch = list(valid_sents[batch_start : batch_start + batch_size])
-            # batch_size を渡さないと pipeline は 1 文ずつ forward する
-            batch_results = self._pipe(batch, aggregation_strategy="simple", batch_size=batch_size)
-            for j, result in enumerate(batch_results):
-                results[valid_indices[batch_start + j]] = result
+        # バッチ分割は推論器に任せる（GPU の forward と CPU の後処理をバッチ間で重ねるため 1 回で渡す）
+        srl_results = self._pipe(list(valid_sents), aggregation_strategy="simple", batch_size=self._config.batch_size)
+        for i, result in zip(valid_indices, srl_results):
+            results[i] = result
 
         return results
 
