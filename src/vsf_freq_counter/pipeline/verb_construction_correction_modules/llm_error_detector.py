@@ -5,11 +5,13 @@ import re
 import sys
 import time
 from abc import ABCMeta, abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
 import pandas as pd
+
+from vsf_freq_counter.prompts import ERROR_DETECTION_SYSTEM_PROMPT, load_prompt
 
 _OLLAMA_CHAT_PATH = "/api/chat"
 
@@ -27,7 +29,7 @@ class OllamaDetectionConfig:
     max_retries: int = 2
     timeout: float = 300.0
     batch_size: int = 5
-    system_prompt_path: Path = field(default_factory=lambda: Path("src/prompts/error_detection_system_prompt.md"))
+    system_prompt_path: Path | None = None
 
 
 def _parse_json_results(raw: str, n_expected: int) -> list[int] | None:
@@ -67,7 +69,11 @@ class LLMErrorDetector(metaclass=ABCMeta):
 class OllamaLLMErrorDetector(LLMErrorDetector):
     def __init__(self, config: OllamaDetectionConfig) -> None:
         self._config = config
-        self._system_prompt = config.system_prompt_path.read_text(encoding="utf-8")
+        self._system_prompt = (
+            load_prompt(ERROR_DETECTION_SYSTEM_PROMPT)
+            if config.system_prompt_path is None
+            else config.system_prompt_path.read_text(encoding="utf-8")
+        )
 
     def detect(self, df: pd.DataFrame) -> pd.DataFrame:
         df = df.copy()
@@ -166,7 +172,9 @@ class OllamaLLMErrorDetector(LLMErrorDetector):
 
 class PseudoLLMErrorDetector(LLMErrorDetector):
     """_is_rule_error 列を反転して is_correct に設定するだけのダミー実装。
-    ルールエラーでない行（_is_rule_error=False）を is_correct=1、ルールエラーの行（_is_rule_error=True）を is_correct=0 とする。"""
+    ルールエラーでない行（_is_rule_error=False）を is_correct=1、
+    ルールエラーの行（_is_rule_error=True）を is_correct=0 とする。
+    """
 
     def detect(self, df: pd.DataFrame) -> pd.DataFrame:
         df = df.copy()

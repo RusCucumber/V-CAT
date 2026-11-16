@@ -9,13 +9,14 @@ import anthropic
 import pandas as pd
 from dotenv import load_dotenv
 
+from vsf_freq_counter.prompts import ANNOTATION_SYSTEM_PROMPT, load_prompt
+
 load_dotenv()
 
 REPO_ROOT = Path(__file__).parent.parent.parent
 INPUT_FILE = REPO_ROOT / "data" / "processed" / "llm_training" / "sampled_token_table.csv"
 OUTPUT_FILE = REPO_ROOT / "data" / "processed" / "llm_training" / "llm_annotated.csv"
 CHECKPOINT_DIR = OUTPUT_FILE.parent / "checkpoints"
-SYSTEM_PROMPT_FILE = REPO_ROOT / "src" / "prompts" / "annotation_system_prompt.md"
 MODEL = "claude-haiku-4-5"
 BATCH_SIZE = 20
 MAX_RETRIES = 3
@@ -125,7 +126,7 @@ def annotate_batch(
 
 def main() -> None:
     df = pd.read_csv(INPUT_FILE)
-    system_prompt = SYSTEM_PROMPT_FILE.read_text()
+    system_prompt = load_prompt(ANNOTATION_SYSTEM_PROMPT)
     print(f"Loaded {len(df)} rows, {df['verb'].nunique()} verbs")
 
     client = anthropic.Anthropic()

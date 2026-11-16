@@ -22,6 +22,8 @@ import httpx
 import pandas as pd
 from sklearn.metrics import accuracy_score, precision_recall_fscore_support
 
+from vsf_freq_counter.prompts import ANNOTATION_SYSTEM_PROMPT, load_prompt
+
 _OLLAMA_CHAT_PATH = "/api/chat"
 
 # Columns in --data-path (LLM input); order is preserved for CSV rendering.
@@ -43,7 +45,7 @@ _GT_COLS = {*_INPUT_COLS, "is_correct", "is_fixed"}
 class EvalConfig:
     data_path: Path
     ground_truth_path: Path
-    system_prompt_path: Path
+    system_prompt_path: Path | None
     output_dir: Path
     positive_class: int
     batch_size: int
@@ -91,8 +93,8 @@ def parse_args() -> EvalConfig:
     parser.add_argument(
         "--system-prompt-path",
         type=Path,
-        default=Path("src/prompts/annotation_system_prompt.md"),
-        help="Path to the system prompt markdown file.",
+        default=None,
+        help="Path to a system prompt file (defaults to the packaged annotation prompt).",
     )
     parser.add_argument(
         "--output-dir",
@@ -120,7 +122,9 @@ def parse_args() -> EvalConfig:
     )
 
 
-def load_system_prompt(path: Path) -> str:
+def load_system_prompt(path: Path | None) -> str:
+    if path is None:
+        return load_prompt(ANNOTATION_SYSTEM_PROMPT)
     if not path.exists():
         raise FileNotFoundError(f"System prompt not found: {path}")
     return path.read_text(encoding="utf-8")
@@ -457,7 +461,7 @@ def main() -> None:
     config = parse_args()
 
     system_prompt = load_system_prompt(config.system_prompt_path)
-    print(f"System prompt loaded from: {config.system_prompt_path}")
+    print(f"System prompt loaded from: {config.system_prompt_path or ANNOTATION_SYSTEM_PROMPT}")
 
     print(f"Loading input dataset from: {config.data_path}")
     input_df = load_input_dataset(config.data_path)

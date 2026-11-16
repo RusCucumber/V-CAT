@@ -49,8 +49,8 @@
 **Pattern**: `_resolve_base_dir()` → `_resolve_notebook_path()` → `_launch_marimo()` の3段階で起動処理を分離
 
 ### Prompts
-**Location**: `src/prompts/`  
-**Purpose**: LLMへのシステムプロンプトをMarkdownファイルとして管理  
+**Location**: `src/vsf_freq_counter/prompts/`  
+**Purpose**: LLMへのシステムプロンプトをMarkdownファイルとして管理し、`load_prompt`でパッケージリソースとして読み込む  
 **Example**: `annotation_system_prompt.md`（Claude APIアノテーション用）、`error_detection_system_prompt.md`（Ollamaエラー検出用）、`error_correction_system_prompt.md`（Ollamaエラー訂正用）
 
 ### Data Quality Scripts

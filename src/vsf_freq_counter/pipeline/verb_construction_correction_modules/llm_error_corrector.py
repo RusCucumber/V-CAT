@@ -7,11 +7,13 @@ import re
 import sys
 import time
 from abc import ABCMeta, abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
 import pandas as pd
+
+from vsf_freq_counter.prompts import ERROR_CORRECTION_SYSTEM_PROMPT, load_prompt
 
 _OLLAMA_CHAT_PATH = "/api/chat"
 _REQUIRED_CSV_COLUMNS = {"row_id", "construction", "indexed_token"}
@@ -97,7 +99,7 @@ class OllamaCorrectionConfig:
     max_retries: int = 2
     timeout: float = 300.0
     batch_size: int = 5
-    system_prompt_path: Path = field(default_factory=lambda: Path("src/prompts/error_correction_system_prompt.md"))
+    system_prompt_path: Path | None = None
 
 
 def _build_token_char_spans(
@@ -160,7 +162,11 @@ class LLMErrorCorrector(metaclass=ABCMeta):
 class OllamaLLMErrorCorrector(LLMErrorCorrector):
     def __init__(self, config: OllamaCorrectionConfig) -> None:
         self._config = config
-        self._system_prompt = config.system_prompt_path.read_text(encoding="utf-8")
+        self._system_prompt = (
+            load_prompt(ERROR_CORRECTION_SYSTEM_PROMPT)
+            if config.system_prompt_path is None
+            else config.system_prompt_path.read_text(encoding="utf-8")
+        )
 
     def correct(self, df: pd.DataFrame) -> pd.DataFrame:
         df = df.copy()

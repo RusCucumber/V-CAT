@@ -46,7 +46,7 @@ _GT_REQUIRED_COLS = {*_INPUT_COLS, "is_correct"}
 class EvalConfig:
     data_path: Path
     ground_truth_path: Path
-    system_prompt_path: Path
+    system_prompt_path: Path | None
     output_dir: Path
     positive_class: int
     model: str
@@ -66,7 +66,8 @@ def parse_args() -> EvalConfig:
     parser.add_argument(
         "--system-prompt-path",
         type=Path,
-        default=Path("src/prompts/error_detection_system_prompt.md"),
+        default=None,
+        help="Path to a system prompt file (defaults to the packaged detection prompt).",
     )
     parser.add_argument(
         "--output-dir",
