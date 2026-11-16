@@ -3,7 +3,7 @@ name = "vsf-freq-counter"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-requires-python = ">= 3.11"
+requires-python = ">=3.11,<3.12"
 authors = [{ name = "Ryuki", email = "rmatsuur@andrew.cmu.edu" }]
 dependencies = [
   "altair>=6.1.0",
@@ -19,7 +19,12 @@ dependencies = [
   "pandas>=2.3.0",
   "scikit-learn>=1.8.0",
   "spacy<3.6.0",
+  "torch>=2.10.0",
+  "transformers>=4.30.2,<4.31.0",
 ]
+
+[project.scripts]
+vcat = "vsf_freq_counter.cli:main"
 
 [dependency-groups]
 dev = [

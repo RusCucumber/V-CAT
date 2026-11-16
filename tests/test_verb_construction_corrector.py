@@ -1,4 +1,7 @@
-"""VerbConstructionCorrector の _build_indexed_columns / _restore_columns / BasicVerbConstructionCorrector ユニットテスト"""
+"""VerbConstructionCorrector のユニットテスト。
+
+_build_indexed_columns / _restore_columns / BasicVerbConstructionCorrector を検証する。
+"""
 
 from __future__ import annotations
 
@@ -353,6 +356,23 @@ class TestBasicVerbConstructionCorrectorValidation:
 
 class TestBasicVerbConstructionCorrectorOutput:
     """出力形式のテスト"""
+
+    def test_correct_df_matches_correct_without_mutating_input(self, tmp_path: Path) -> None:
+        original = pd.DataFrame([_sample_row(), _sample_row(verb="talk", txt_file="other.txt")])
+        path = tmp_path / "input.csv"
+        original.to_csv(path, index=False)
+        snapshot = original.copy(deep=True)
+        corrector = _make_corrector()
+
+        result = corrector.correct_df(original)
+        expected = corrector.correct(path, tmp_path / "out.csv")
+
+        pd.testing.assert_frame_equal(result, expected)
+        pd.testing.assert_frame_equal(original, snapshot)
+
+    def test_correct_df_rejects_missing_columns(self) -> None:
+        with pytest.raises(ValueError, match="missing required columns"):
+            _make_corrector().correct_df(pd.DataFrame({"verb": ["see"]}))
 
     def test_output_has_10_columns(self, tmp_path) -> None:
         path = _write_input_csv(tmp_path)

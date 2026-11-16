@@ -86,6 +86,11 @@ class VerbConstructionCorrector(metaclass=ABCMeta):
         """
         ...
 
+    @abstractmethod
+    def correct_df(self, df: pd.DataFrame) -> pd.DataFrame:
+        """入力 DataFrame を変更せずに訂正し、結果を返す。"""
+        ...
+
     def __call__(self, input_path: Path, output_path: Path) -> pd.DataFrame:
         return self.correct(input_path, output_path)
 
@@ -121,7 +126,14 @@ class BasicVerbConstructionCorrector(VerbConstructionCorrector):
 
     def correct(self, input_path: Path, output_path: Path) -> pd.DataFrame:
         df = pd.read_csv(input_path)
+        df = self.correct_df(df)
+        df.to_csv(output_path, index=False)
+        print(f"Done: {len(df)} rows saved to {output_path}")
+        return df
 
+    def correct_df(self, df: pd.DataFrame) -> pd.DataFrame:
+        """ファイル入出力を行わず、入力のコピーに検出・訂正の各ステップを適用する。"""
+        df = df.copy()
         missing = _REQUIRED_COLUMNS - set(df.columns)
         if missing:
             raise ValueError(f"Input CSV is missing required columns: {sorted(missing)}")
@@ -146,9 +158,6 @@ class BasicVerbConstructionCorrector(VerbConstructionCorrector):
 
         df = _restore_columns(df)
         df = df[_OUTPUT_COLUMNS]
-
-        df.to_csv(output_path, index=False)
-        print(f"Done: {len(df)} rows saved to {output_path}")
 
         return df
 

@@ -92,7 +92,7 @@ def test_doc_2_sentence_list(document_loader, mocker):
 
     I enjoy    reading books.
     You stopped to drink coffee
-    I had to study math. 
+    I had to study math.
 
      I live in Tokyo."""
 
