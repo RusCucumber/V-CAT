@@ -170,7 +170,9 @@ class TestBasicVerbConstructionTokenTableBuilderNormal:
             [None],
         )
         assert len(df) == 0
-        assert list(df.columns) == ["verb", "construction", "tokens", "token_ids", "sentence", "sentence_tokens", "sentence_token_ids"]
+        assert list(df.columns) == [
+            "verb", "construction", "tokens", "token_ids", "sentence", "sentence_tokens", "sentence_token_ids"
+        ]
 
     def test_multiple_rows_returned_correctly(self, builder):
         v1 = _make_token_mock("eat", "ate", 0, "He ate an apple.")
