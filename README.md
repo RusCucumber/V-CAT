@@ -4,7 +4,7 @@ This repository is a research project template using R and Python.
 
 ## Headless CLI / library usage
 
-サポートする Python は 3.11 のみです。`uv.lock` は新しい uv（0.13 以降）で生成されています。
+Only Python 3.11 is supported. `uv.lock` is generated with a recent uv (0.13 or later).
 
 Run the same extraction, correction, and frequency pipeline as the marimo notebook without starting the GUI:
 
@@ -12,14 +12,15 @@ Run the same extraction, correction, and frequency pipeline as the marimo notebo
 uv run vcat --input-dir DIR --output-dir DIR [--device auto|cpu|cuda] [--recursive] [--min-frequency N] [--normalization-unit N] [--batch-size N]
 ```
 
-角括弧は省略可能な引数を表します。既定では入力ディレクトリ直下の `.txt` ファイルを拡張子の大文字・小文字を区別せず処理し、
-`--recursive` でサブディレクトリも対象にします。`--device` は `auto`、`cpu`、`cuda`、`cuda:N`、
-または -1 以上の整数を受け付けます。既定値の `auto` は CUDA が利用可能なら GPU、それ以外は CPU を使います。
-`--batch-size` と `--normalization-unit` は正の整数、`--min-frequency` は 0 以上の整数を指定します。
-`--min-frequency 0` または省略時は頻度フィルターを適用しません。
-`--debug` を指定すると実行時エラーを再送出し、トレースバックを表示します。
+Square brackets mark optional arguments. By default, `.txt` files directly under the input directory are processed
+(the extension is matched case-insensitively); `--recursive` also includes subdirectories. `--device` accepts `auto`,
+`cpu`, `cuda`, `cuda:N`, or an integer of -1 or greater. The default `auto` uses the GPU when CUDA is available and the
+CPU otherwise. `--batch-size` and `--normalization-unit` take positive integers, and `--min-frequency` takes a
+non-negative integer. With `--min-frequency 0` or when it is omitted, no frequency filter is applied.
+`--debug` re-raises runtime errors and shows the traceback.
 
-終了コード: `0` は成功、`1` は実行時エラーまたは `.txt` ファイルなし、`2` は使用方法の誤り（入力ディレクトリが存在しない場合を含む）です。
+Exit codes: `0` for success, `1` for a runtime error or when no `.txt` files are found, and `2` for a usage error
+(including a missing input directory).
 
 The output directory receives `token_table.csv` and `freq_table.csv`. The token table includes `txt_file`, the source
 file's basename.
