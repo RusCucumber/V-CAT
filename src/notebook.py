@@ -155,15 +155,8 @@ def pipeline_setting_uis(mo):
 
 @app.cell
 def pipeline(mo, min_frequency_input, normalization_unit_input):
-    from vsf_freq_counter.pipeline import (
-        BasicMultiFileVSFProcessor,
-        BasicVerbConstructionTokenTableBuilder,
-        BasicVSFFrequencyTableMaker,
-        BasicVSFFrequencyTableSummarizer,
-        DeltaPCalculator,
-        TxtFileDocumentLoader,
-        VerbTypeTaggedVSFConstructor,
-    )
+    from vsf_freq_counter.pipeline import VerbTypeTaggedVSFConstructor
+    from vsf_freq_counter.vcat import build_processor
 
     @mo.persistent_cache
     def load_vsf_constructor() -> VerbTypeTaggedVSFConstructor:
@@ -174,23 +167,11 @@ def pipeline(mo, min_frequency_input, normalization_unit_input):
 
     # 軽量コンポーネントは min_frequency・normalization_unit に依存して再生成。
     @mo.persistent_cache
-    def load_pipeline(
-        min_frequency: int | None, normalization_unit: int
-    ) -> BasicMultiFileVSFProcessor:
-        document_loader = TxtFileDocumentLoader(concat_sentences=False)
-        vsf_constructor = load_vsf_constructor()
-        token_table_builder = BasicVerbConstructionTokenTableBuilder()
-        freq_table_maker = BasicVSFFrequencyTableMaker(
-            min_frequency=min_frequency, normalization_unit=normalization_unit
-        )
-        freq_table_summarizer = BasicVSFFrequencyTableSummarizer(normalization_unit=normalization_unit)
-        return BasicMultiFileVSFProcessor(
-            document_loader=document_loader,
-            vsf_constructor=vsf_constructor,
-            token_table_builder=token_table_builder,
-            freq_table_maker=freq_table_maker,
-            freq_table_summarizer=freq_table_summarizer,
-            association_calculator=DeltaPCalculator(),
+    def load_pipeline(min_frequency: int | None, normalization_unit: int):
+        return build_processor(
+            min_frequency=min_frequency,
+            normalization_unit=normalization_unit,
+            vsf_constructor=load_vsf_constructor(),
         )
 
     # min_frequency が 0 のとき None（フィルタなし）として扱う。
@@ -202,32 +183,11 @@ def pipeline(mo, min_frequency_input, normalization_unit_input):
 
 @app.cell
 def corrector_loader(mo):
-    import torch
-
-    from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import (
-        BertSrlConfig,
-        BertSrlCorrector,
-    )
-    from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_detector import (
-        PseudoLLMErrorDetector,
-    )
-    from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
-        OvertaggedElementRemover,
-    )
-    from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import (
-        WhitelistOblRuleBasedDetector,
-    )
-    from vsf_freq_counter.pipeline.verb_construction_corrector import BasicVerbConstructionCorrector
+    from vsf_freq_counter.vcat import build_corrector
 
     @mo.persistent_cache
-    def load_corrector() -> BasicVerbConstructionCorrector:
-        device = 0 if torch.cuda.is_available() else -1
-        return BasicVerbConstructionCorrector(
-            rule_based_detector=WhitelistOblRuleBasedDetector(),
-            llm_error_detector=PseudoLLMErrorDetector(),
-            llm_error_corrector=BertSrlCorrector(BertSrlConfig(batch_size=32, device=device)),
-            rule_based_corrector=OvertaggedElementRemover(),
-        )
+    def load_corrector():
+        return build_corrector(device=None)
 
     return (load_corrector,)
 
@@ -292,6 +252,8 @@ def processing(
     set_freq_table,
     set_token_table,
 ):
+    from vsf_freq_counter.vcat import run_vcat
+
     mo.stop(not process_button.value)
 
     # 前回スレッドが存在する場合はキャンセル
@@ -305,9 +267,6 @@ def processing(
         mo.stop(True)
 
     def run_processing():
-        import tempfile
-        from pathlib import Path
-
         set_token_table(None)
         set_freq_table(None)
         total = len(file_paths)
@@ -318,43 +277,21 @@ def processing(
                     if _thread.should_exit:
                         raise InterruptedError
                     bar.update(increment=1, title=filename)
+                    if _i == _total:
+                        bar.update(increment=0, title="Correcting verb constructions...")
 
-                result_token_table, _ = processor.process_files(file_paths, progress_callback)
-
-            corrector = load_corrector()
-            df = result_token_table.copy()
-            if "txt_file" not in df.columns:
-                df["txt_file"] = "__notebook__"
-
-            with tempfile.TemporaryDirectory() as tmpdir:
-                tmp = Path(tmpdir)
-                in_path = tmp / "input.csv"
-                out_path = tmp / "output.csv"
-                df.to_csv(in_path, index=False)
-                df_cleaned = corrector.correct(in_path, out_path)
-
-            df_cleaned["tokens"] = df_cleaned["tokens"].apply(str)
-            df_cleaned["token_ids"] = df_cleaned["token_ids"].apply(str)
-            original_cols = [
-                "verb", "construction", "tokens", "token_ids",
-                "sentence", "sentence_tokens", "sentence_token_ids",
-            ]
-            df_cleaned = df_cleaned[original_cols]
+                _token_df, _freq_df = run_vcat(
+                    file_paths,
+                    processor=processor,
+                    corrector=load_corrector(),
+                    progress_callback=progress_callback,
+                )
 
             if _thread.should_exit:
                 return
 
-            raw_freq = processor.freq_table_maker.make_vsf_frequency_table(
-                df_cleaned["verb"].tolist(),
-                df_cleaned["construction"].tolist(),
-            )
-            cleaned_freq = processor.freq_table_summarizer.summarize_vsf_frequency_table(
-                [raw_freq.reset_index()]
-            )
-            cleaned_freq = processor.association_calculator.calculate(cleaned_freq)
-
-            set_token_table(df_cleaned)
-            set_freq_table(cleaned_freq)
+            set_token_table(_token_df)
+            set_freq_table(_freq_df)
 
         except InterruptedError:
             pass
