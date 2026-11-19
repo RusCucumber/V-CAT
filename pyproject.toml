@@ -61,11 +61,11 @@ select = ["E", "W", "F", "I", "C90"]
 ignore = ["E203"]
 
 [tool.ty.environment]
-root = ["./src", "./tests", "./scripts"]
+root = ["./src", "./tests"]
 python-version = "3.11"
 
 [tool.ty.src]
-include = ["src", "tests", "scripts"]
+include = ["src", "tests"]
 exclude = ["__pycache__", "__marimo__"]
 
 [tool.uv]

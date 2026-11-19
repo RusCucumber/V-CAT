@@ -19,12 +19,32 @@ def document_loader(max_length):
 
     return document_loader
 
+SAMPLE_DOCUMENT = """He helps me solve this problem.
+He helps me solve this problem!
+He helps me solve this problem?
+I enjoy    reading books.
+You stopped to drink coffee
+They ask me to share documents.
+I live in Tokyo.
+He is a professor.
+I had to study math.
+We should sleep now.
+"""
+
+
+@pytest.fixture
+def raw_dir(tmp_path: Path) -> Path:
+    """sample_1.txt / sample_2.txt / sample_3.tsv を置いた一時ディレクトリ（sample_4.txt は存在しない）。"""
+    for name in ("sample_1.txt", "sample_2.txt", "sample_3.tsv"):
+        (tmp_path / name).write_text(SAMPLE_DOCUMENT, encoding="utf-8")
+    return tmp_path
+
 def test_to_path(document_loader):
     # 正常系
-    result = document_loader.to_path("data/raw/sample_1.txt")
+    result = document_loader.to_path("sample_1.txt")
     assert isinstance(result, Path)
 
-    result = document_loader.to_path(Path("data/raw/sample_1.txt"))
+    result = document_loader.to_path(Path("sample_1.txt"))
     assert isinstance(result, Path)
 
     # 異常系
@@ -37,39 +57,39 @@ def test_to_path(document_loader):
         assert "is not str or os.PathLike object, but" in str(excinfo.value)
 
     with pytest.raises(ValueError) as excinfo:
-        document_loader.to_path(b"data/raw/sample_1.txt")
+        document_loader.to_path(b"sample_1.txt")
         assert "is not str or os.PathLike object, but" in str(excinfo.value)
 
-def test_check_is_exist(document_loader):
+def test_check_is_exist(document_loader, raw_dir):
     # 正常系
-    result = document_loader.check_is_exist(Path("data/raw/sample_1.txt"))
+    result = document_loader.check_is_exist(raw_dir / "sample_1.txt")
     assert result is None
 
-    result = document_loader.check_is_exist(Path("data/raw/sample_2.txt"))
+    result = document_loader.check_is_exist(raw_dir / "sample_2.txt")
     assert result is None
 
-    result = document_loader.check_is_exist(Path("data/raw/sample_3.tsv"))
+    result = document_loader.check_is_exist(raw_dir / "sample_3.tsv")
     assert result is None
 
     # 異常系
     with pytest.raises(FileNotFoundError) as excinfo:
-        document_loader.check_is_exist(Path("data/raw/sample_4.txt"))
+        document_loader.check_is_exist(raw_dir / "sample_4.txt")
         assert "was not found." in str(excinfo.value)
 
-def test_check_is_txt_file(document_loader):
+def test_check_is_txt_file(document_loader, raw_dir):
     # 正常系
-    result = document_loader.check_is_txt_file(Path("data/raw/sample_1.txt"))
+    result = document_loader.check_is_txt_file(raw_dir / "sample_1.txt")
     assert result is None
 
-    result = document_loader.check_is_txt_file(Path("data/raw/sample_2.txt"))
+    result = document_loader.check_is_txt_file(raw_dir / "sample_2.txt")
     assert result is None
 
-    result = document_loader.check_is_txt_file(Path("data/raw/sample_4.txt"))
+    result = document_loader.check_is_txt_file(raw_dir / "sample_4.txt")
     assert result is None
 
     # 異常系
     with pytest.raises(InvalidExtensionError) as excinfo:
-        document_loader.check_is_txt_file(Path("data/raw/sample_3.tsv"))
+        document_loader.check_is_txt_file(raw_dir / "sample_3.tsv")
         assert "is invalid extension. Use .txt file." in str(excinfo.value)
 
 @pytest.mark.parametrize(("sentence_raw", "expected"),[
@@ -134,7 +154,7 @@ def test_concat_sentences(document_loader):
     assert result == expected
 
 # 上記メソッドの統合テスト
-def test_load_document(document_loader):
+def test_load_document(document_loader, raw_dir):
     expected = [
         "He helps me solve this problem. He helps me solve this problem! He helps me solve this problem? ",
         "I enjoy reading books. You stopped to drink coffee. They ask me to share documents. I live in Tokyo. ",
@@ -142,11 +162,11 @@ def test_load_document(document_loader):
     ]
 
     # 正常系
-    doc_str_raw_1 = "data/raw/sample_1.txt"
+    doc_str_raw_1 = str(raw_dir / "sample_1.txt")
     result_1 = document_loader.load_document(doc_str_raw_1)
     assert result_1 == expected
 
-    doc_str_raw_2 = Path("data/raw/sample_2.txt")
+    doc_str_raw_2 = raw_dir / "sample_2.txt"
     result_2 = document_loader.load_document(doc_str_raw_2)
     assert result_2 == expected
 
@@ -162,19 +182,19 @@ def test_load_document(document_loader):
         document_loader.load_document(doc_str_raw_4)
         assert "is not str or os.PathLike object, but" in str(excinfo.value)
 
-    doc_str_raw_5 = b"/data/raw/sample_1.txt"
+    doc_str_raw_5 = b"sample_1.txt"
     with pytest.raises(ValueError) as excinfo:
         document_loader.load_document(doc_str_raw_5)
         assert "is not str or os.PathLike object, but" in str(excinfo.value)
 
     ## 存在しないパスが入力された場合
-    doc_str_raw_6 = Path("data/raw/sample_4.txt")
+    doc_str_raw_6 = raw_dir / "sample_4.txt"
     with pytest.raises(FileNotFoundError) as excinfo:
         document_loader.load_document(doc_str_raw_6)
         assert "was not found." in str(excinfo.value)
 
     ## txt ファイル以外が入力された場合
-    doc_str_raw_6 = Path("data/raw/sample_3.tsv")
+    doc_str_raw_6 = raw_dir / "sample_3.tsv"
     with pytest.raises(InvalidExtensionError) as excinfo:
         document_loader.load_document(doc_str_raw_6)
         assert "is invalid extension. Use .txt file." in str(excinfo.value)
