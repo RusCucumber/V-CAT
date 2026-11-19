@@ -1,34 +1,94 @@
-# Research Project Template
+# V-CAT: Verb–Construction Analysis Tool
 
-This repository is a research project template using R and Python.
+V-CAT extracts verb–argument constructions from English texts and builds verb–construction frequency tables for
+corpus and second language (L2) research.
 
-Evaluation scripts and data pipelines live in a separate repository:
-[RusCucumber/v-cat-evaluation](https://github.com/RusCucumber/v-cat-evaluation) (private).
+For each input text, V-CAT:
 
-## Headless CLI / library usage
+1. parses sentences with a spaCy dependency parser trained on L1 and L2 English (`en_ud_L1_combined_trf`, Kyle et al.,
+   2022);
+2. identifies verbs and their dependents and encodes each clause as a construction string (e.g. `nsubj-v-obj`);
+3. corrects over-tagged oblique arguments with rule-based detection and a BERT semantic role labeling (SRL) model;
+4. aggregates raw and normalized frequencies of verbs, constructions, and verb–construction pairs, and computes the
+   ΔP association measure between each verb and construction.
 
-Only Python 3.11 is supported. `uv.lock` is generated with a recent uv (0.13 or later).
+V-CAT can be used as a desktop app (GUI), from the command line, or as a Python library.
 
-Run the same extraction, correction, and frequency pipeline as the marimo notebook without starting the GUI:
+## Requirements
+
+- Python 3.11 (other versions are not supported)
+- [uv](https://docs.astral.sh/uv/) 0.13 or later (not needed for the Windows app)
+- A CUDA-capable GPU is optional. V-CAT runs on the CPU, but processing is considerably slower.
+
+> [!IMPORTANT]
+> The parser model `en_ud_L1_combined_trf` is installed from the Hugging Face repository
+> [`RusCucumber/en_ud_L1_combined_trf`](https://huggingface.co/RusCucumber/en_ud_L1_combined_trf), which currently
+> requires access approval. Installation from source fails with `401 Unauthorized` unless your Hugging Face account
+> has been granted access and your credentials are available to uv.
+
+## Installation
+
+### Windows app
+
+Download `v-cat-windows.zip` from the [Releases](https://github.com/RusCucumber/V-CAT/releases) page, extract it, and
+run `v-cat.exe` inside the extracted folder. The app opens the V-CAT interface in your web browser.
+
+### From source
 
 ```bash
-uv run vcat --input-dir DIR --output-dir DIR [--device auto|cpu|cuda] [--recursive] [--min-frequency N] [--normalization-unit N] [--batch-size N]
+git clone https://github.com/RusCucumber/V-CAT.git
+cd V-CAT
+uv sync
 ```
 
-Square brackets mark optional arguments. By default, `.txt` files directly under the input directory are processed
-(the extension is matched case-insensitively); `--recursive` also includes subdirectories. `--device` accepts `auto`,
-`cpu`, `cuda`, `cuda:N`, or an integer of -1 or greater. The default `auto` uses the GPU when CUDA is available and the
-CPU otherwise. `--batch-size` and `--normalization-unit` take positive integers, and `--min-frequency` takes a
-non-negative integer. With `--min-frequency 0` or when it is omitted, no frequency filter is applied.
-`--debug` re-raises runtime errors and shows the traceback.
+To run the CLI without cloning, use `uvx` with a release tag or commit:
 
-Exit codes: `0` for success, `1` for a runtime error or when no `.txt` files are found, and `2` for a usage error
+```bash
+uvx --python 3.11 --from 'git+https://github.com/RusCucumber/V-CAT@<rev>' vcat --input-dir DIR --output-dir DIR
+```
+
+`uvx` / `uv tool` ignore the repository's `uv.lock` and resolve dependencies from the `pyproject.toml` constraints.
+For reproducible results, prefer a checkout at a pinned tag with its lockfile (`uv run --project <path-to-checkout>`).
+
+## Usage
+
+### GUI
+
+From a source checkout:
+
+```bash
+uv run marimo run src/notebook.py
+```
+
+In the app:
+
+1. Set the analysis parameters (**Min Frequency** and **Normalization Unit**).
+2. Select one or more `.txt` files and click **Run Analysis**.
+3. Explore the frequency table and download it, or the token table, as CSV.
+4. Select a verb construction to view its concordance lines.
+
+### Command line
+
+```bash
+uv run vcat --input-dir DIR --output-dir DIR [--recursive] [--device auto|cpu|cuda] \
+  [--min-frequency N] [--normalization-unit N] [--batch-size N] [--debug]
+```
+
+| Option | Description |
+|---|---|
+| `--input-dir` | Directory containing `.txt` files (extension matched case-insensitively). Required. |
+| `--output-dir` | Directory for the output CSV files. Required. |
+| `--recursive` | Also process `.txt` files in subdirectories. |
+| `--device` | `auto` (default; GPU if CUDA is available), `cpu`, `cuda`, `cuda:N`, or an integer of -1 or greater. |
+| `--min-frequency` | Minimum verb–construction frequency to keep (non-negative integer). `0` or omitted applies no filter. |
+| `--normalization-unit` | Normalized frequencies are expressed per this many verb–construction tokens. Default: 1,000,000. |
+| `--batch-size` | Batch size for the SRL model (positive integer). Default: 32. |
+| `--debug` | Re-raise runtime errors and show the traceback. |
+
+Exit codes: `0` on success, `1` on a runtime error or when no `.txt` files are found, and `2` on a usage error
 (including a missing input directory).
 
-The output directory receives `token_table.csv` and `freq_table.csv`. The token table includes `txt_file`, the source
-file's basename.
-
-Use the shared pipeline from Python:
+### Python
 
 ```python
 from pathlib import Path
@@ -40,66 +100,65 @@ token_table.to_csv("token_table.csv", index=False)
 freq_table.to_csv("freq_table.csv", index=True)
 ```
 
-Run from another project with either a Git revision or a local checkout:
+## Output
+
+The CLI writes two CSV files to the output directory.
+
+**`token_table.csv`**: one row per extracted verb–construction token.
+
+| Column | Description |
+|---|---|
+| `verb` | Verb lemma |
+| `construction` | Construction string after correction |
+| `tokens`, `token_ids` | Tokens that make up the construction (the verb as its lemma) and their positions in the sentence |
+| `sentence` | Source sentence |
+| `sentence_tokens`, `sentence_token_ids` | Tokenized sentence and token positions |
+| `txt_file` | Basename of the source file |
+
+**`freq_table.csv`**: one row per verb–construction pair, indexed by `verb`, `construction`, and `verb_construction`.
+
+| Column | Description |
+|---|---|
+| `verb_frequency`, `construction_frequency`, `verb_construction_frequency` | Raw frequencies |
+| `normalized_verb_frequency`, `normalized_construction_frequency`, `normalized_verb_construction_frequency` | Frequencies normalized per `--normalization-unit` verb–construction tokens |
+| `delta_p` | ΔP: P(construction \| verb) − P(construction \| other verbs) |
+
+> [!NOTE]
+> ΔP is computed from the full frequency table. When `--min-frequency` is greater than 0, the filtered rows are
+> excluded from the totals, so ΔP values may be inaccurate.
+
+## Models
+
+| Model | Purpose | Source |
+|---|---|---|
+| `en_ud_L1_combined_trf` | POS tagging and dependency parsing | Kyle et al. (2022), trained with [LCR-ADS-Lab/l2-nlp-training-spacy](https://github.com/LCR-ADS-Lab/l2-nlp-training-spacy); installed as a package dependency |
+| `dannashao/bert-base-uncased-finetuned-advanced-srl_arg` | Semantic role labeling for argument correction | [Hugging Face](https://huggingface.co/dannashao/bert-base-uncased-finetuned-advanced-srl_arg); downloaded to the Hugging Face cache on first run |
+
+## Citation
+
+If you use V-CAT in your research, please cite the following article. The full metadata is in
+[`CITATION.cff`](CITATION.cff) (GitHub shows a "Cite this repository" button in the sidebar).
+
+> Matsuura, R., & Murao, R. Beyond single words and fixed phrases: Developing a verb-construction analysis tool and
+> frequency list.
+
+Please also cite the parser model:
+
+> Kyle, K., Eguchi, M., Miller, A., & Sither, T. (2022). A dependency treebank of spoken second language English. In
+> *Proceedings of the 17th Workshop on Innovative Use of NLP for Building Educational Applications (BEA 2022)*
+> (pp. 39–45). Association for Computational Linguistics. https://doi.org/10.18653/v1/2022.bea-1.7
+
+## Acknowledgements
+
+This work was supported by JSPS KAKENHI Grant Number 24K00085.
+
+## Development
 
 ```bash
-uvx --python 3.11 --from 'git+https://github.com/RusCucumber/V-CAT@<rev>' vcat --input-dir DIR --output-dir DIR
-uv run --project <path-to-checkout> vcat --input-dir DIR --output-dir DIR
+uv sync
+uv run ruff check src tests
+uv run pytest
 ```
 
-Replace `<rev>` with a commit or tag and `<path-to-checkout>` with the checkout path. `uvx` / `uv tool` ignore the
-repository's `uv.lock` and resolve dependencies from `pyproject.toml` constraints. For reproducibility, prefer
-`uv run --project` with a checkout at a pinned commit and its matching lockfile.
-
-The `en_ud_L1_combined_trf` model wheel is hosted on Hugging Face and installed as a package dependency. The BERT SRL
-model `dannashao/bert-base-uncased-finetuned-advanced-srl_arg` is downloaded to the Hugging Face cache on first run.
-Both model locations are independent of the current working directory.
-
-# How to Start?
-
-## 1. rye
-```{bash}
-rye init .
-rye sync
-```
-
-## 2. Ruff
-1. Run following scripts
-
-```{bash}
-rye add --dev ruff
-rye sync
-```
-
-2. Modify .vscode/settings.json
-```{json}
-{
-    "[python]": {
-        "editor.codeActionsOnSave": {
-            "source.fixAll.ruff": "explicit",
-            "source.organizeImports.ruff": "explicit"
-        }
-    },
-    "python.analysis.extraPaths": [
-        "./src/PROJECT_NAME"
-    ]
-}
-```
-
-3. Commit change
-
-## 3. R
-1. Set renv
-```{R}
-renv::init()
-```
-
-2. Install pacman
-```{r}
-install.packages("pacman")
-```
-
-3. Snapshot installed packages
-```{r}
-renv::snapshot()
-```
+Evaluation scripts and data pipelines used in the V-CAT paper are kept in a separate repository,
+[RusCucumber/v-cat-evaluation](https://github.com/RusCucumber/v-cat-evaluation) (private).

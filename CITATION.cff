@@ -1,0 +1,57 @@
+cff-version: 1.2.0
+message: "If you use V-CAT in your research, please cite the article below and the software."
+title: "V-CAT: Verb–Construction Analysis Tool"
+type: software
+version: 0.2.0
+repository-code: "https://github.com/RusCucumber/V-CAT"
+authors:
+  - family-names: Matsuura
+    given-names: Ryuki
+    affiliation: Carnegie Mellon University
+    orcid: "https://orcid.org/0000-0002-9429-6257"
+  - family-names: Murao
+    given-names: Remi
+    affiliation: Graduate School of Humanities, Nagoya University
+    orcid: "https://orcid.org/0000-0002-0858-8385"
+abstract: >-
+  V-CAT extracts verb–argument constructions from English texts with a dependency
+  parser trained on L1 and L2 English, corrects over-tagged oblique arguments with
+  rule-based detection and a BERT semantic role labeling model, and builds
+  verb–construction frequency tables with the Delta P association measure.
+keywords:
+  - verb-argument constructions
+  - corpus linguistics
+  - second language acquisition
+  - frequency list
+  - dependency parsing
+preferred-citation:
+  type: article
+  title: "Beyond Single Words and Fixed Phrases: Developing a Verb-Construction Analysis Tool and Frequency List"
+  authors:
+    - family-names: Matsuura
+      given-names: Ryuki
+      affiliation: Carnegie Mellon University
+      orcid: "https://orcid.org/0000-0002-9429-6257"
+    - family-names: Murao
+      given-names: Remi
+      affiliation: Graduate School of Humanities, Nagoya University
+      orcid: "https://orcid.org/0000-0002-0858-8385"
+references:
+  - type: conference-paper
+    title: "A Dependency Treebank of Spoken Second Language English"
+    authors:
+      - family-names: Kyle
+        given-names: Kristopher
+      - family-names: Eguchi
+        given-names: Masaki
+      - family-names: Miller
+        given-names: Aaron
+      - family-names: Sither
+        given-names: Theodore
+    collection-title: "Proceedings of the 17th Workshop on Innovative Use of NLP for Building Educational Applications (BEA 2022)"
+    publisher:
+      name: Association for Computational Linguistics
+    year: 2022
+    start: 39
+    end: 45
+    doi: 10.18653/v1/2022.bea-1.7
