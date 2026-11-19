@@ -24,7 +24,7 @@ The codebase follows a **4-stage pipeline architecture** with abstract base clas
 - **VSFFrequencyTableMaker** ([vsf_frequency_table_maker.py](../src/vsf_freq_counter/pipeline/vsf_frequency_table_maker.py)): Aggregates frequencies with pandas
   - Supports min frequency filtering and normalization (per million)
   
-- **VSFFrequencyCorpusBuilder** ([vsf_frequency_corpus_builder.py](../src/vsf_freq_counter/vsf_frequency_corpus_builder.py)): Facade pattern combining constructor + frequency table maker
+- **run_vcat** ([vcat.py](../src/vsf_freq_counter/vcat.py)): Shared entry point used by the `vcat` CLI and the notebook (extraction, correction, frequency tables)
 
 ### Two Flavors of VSF Construction
 
@@ -133,8 +133,7 @@ Concrete implementations store dependencies as `self._private_attr` with public 
 **Add new VSFConstructor variant**:
 1. Create subclass in [vsf_constructor.py](../src/vsf_freq_counter/pipeline/vsf_constructor.py)
 2. Implement required properties: `parser`, `verb_detector`, `verb_dependent_token_identifier`, `vsf_string_constructor`
-3. Add corresponding `*FrequencyCorpusBuilder` in [vsf_frequency_corpus_builder.py](../src/vsf_freq_counter/vsf_frequency_corpus_builder.py)
-4. Write integration test following [test_vsf_constructor.py](../tests/test_vsf_constructor.py) pattern
+3. Write integration test following [test_vsf_constructor.py](../tests/test_vsf_constructor.py) pattern
 
 **Modify VSF string format**:
 - Edit subclasses in [vsf_string_constructor.py](../src/vsf_freq_counter/pipeline/vsf_constructor_modules/vsf_string_constructor.py)
