@@ -2,6 +2,9 @@
 
 This repository is a research project template using R and Python.
 
+Evaluation scripts and data pipelines live in a separate repository:
+[RusCucumber/v-cat-evaluation](https://github.com/RusCucumber/v-cat-evaluation) (private).
+
 ## Headless CLI / library usage
 
 Only Python 3.11 is supported. `uv.lock` is generated with a recent uv (0.13 or later).
