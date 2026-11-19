@@ -39,3 +39,6 @@ logs/
 
 # backups
 *.backup*
+
+# local manual annotation data (not for publication)
+scripts/build_manual_dataset/*.csv
