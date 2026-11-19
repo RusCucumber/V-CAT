@@ -1,6 +1,4 @@
-/data/**
-!/data/**/
-!/data/**/.gitkeep
+/data/
 
 environment/**
 !environment/**/
@@ -42,3 +40,13 @@ logs/
 
 # local manual annotation data (not for publication)
 scripts/build_manual_dataset/*.csv
+
+# local AI agent and editor settings (not part of the published tool)
+.claude/
+.claudeignore
+.github/copilot-instructions.md
+.github/skills/
+.kiro/
+AGENTS.md
+.zed/
+.vscode/
