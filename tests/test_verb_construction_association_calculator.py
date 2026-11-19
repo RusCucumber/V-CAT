@@ -4,7 +4,7 @@ from abc import ABCMeta
 import pandas as pd
 import pytest
 
-from vsf_freq_counter.pipeline.verb_construction_association_calculator import (
+from v_cat.pipeline.verb_construction_association_calculator import (
     DeltaPCalculator,
     VerbConstructionAssociationMeasureCalculator,
     VerbPrepositionMutualInformationCalculator,

@@ -1,6 +1,6 @@
 [project]
-name = "vsf-freq-counter"
-version = "0.1.0"
+name = "v-cat"
+version = "0.2.0"
 description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
@@ -24,7 +24,7 @@ dependencies = [
 ]
 
 [project.scripts]
-vcat = "vsf_freq_counter.cli:main"
+vcat = "v_cat.cli:main"
 
 [dependency-groups]
 dev = [
@@ -46,7 +46,7 @@ build-backend = "hatchling.build"
 allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/vsf_freq_counter"]
+packages = ["src/v_cat"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

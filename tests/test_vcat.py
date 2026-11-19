@@ -6,8 +6,8 @@ from unittest.mock import MagicMock, patch
 import pandas as pd
 import pytest
 
-from vsf_freq_counter.pipeline import BasicMultiFileVSFProcessor
-from vsf_freq_counter.vcat import TOKEN_TABLE_COLUMNS, build_corrector, build_processor, resolve_device, run_vcat
+from v_cat.pipeline import BasicMultiFileVSFProcessor
+from v_cat.vcat import TOKEN_TABLE_COLUMNS, build_corrector, build_processor, resolve_device, run_vcat
 
 
 @pytest.fixture(scope="module")
@@ -41,7 +41,7 @@ def test_resolve_device_rejects_unsupported(device) -> None:
 def test_parse_device_auto_does_not_import_torch() -> None:
     import builtins
 
-    from vsf_freq_counter.vcat import parse_device
+    from v_cat.vcat import parse_device
 
     original_import = builtins.__import__
 
@@ -55,7 +55,7 @@ def test_parse_device_auto_does_not_import_torch() -> None:
 
 def test_build_corrector_configuration() -> None:
     with patch(
-        "vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector._build_pipeline"
+        "v_cat.pipeline.verb_construction_correction_modules.llm_error_corrector._build_pipeline"
     ) as build:
         corrector = build_corrector(device="cuda:2", batch_size=16)
     build.assert_called_once_with("dannashao/bert-base-uncased-finetuned-advanced-srl_arg", 2)
@@ -65,7 +65,7 @@ def test_build_corrector_configuration() -> None:
 def test_build_processor_uses_injected_constructor() -> None:
     constructor = MagicMock()
     constructor.__bool__.return_value = False
-    with patch("vsf_freq_counter.vcat.VerbTypeTaggedVSFConstructor") as build:
+    with patch("v_cat.vcat.VerbTypeTaggedVSFConstructor") as build:
         processor = build_processor(vsf_constructor=constructor)
     assert processor.vsf_constructor is constructor
     build.assert_not_called()
@@ -73,7 +73,7 @@ def test_build_processor_uses_injected_constructor() -> None:
 
 @pytest.mark.parametrize("batch_size", [0, -1])
 def test_build_corrector_rejects_non_positive_batch_size(batch_size: int) -> None:
-    with patch("vsf_freq_counter.vcat.BertSrlCorrector") as build:
+    with patch("v_cat.vcat.BertSrlCorrector") as build:
         with pytest.raises(ValueError, match="batch_size must be positive"):
             build_corrector(device="cpu", batch_size=batch_size)
     build.assert_not_called()
@@ -89,10 +89,10 @@ def test_run_vcat_real_processor(tmp_path: Path, processor: BasicMultiFileVSFPro
 
     with (
         patch(
-            "vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector._build_pipeline",
+            "v_cat.pipeline.verb_construction_correction_modules.llm_error_corrector._build_pipeline",
             return_value=fake_pipe,
         ) as build,
-        patch("vsf_freq_counter.vcat.build_corrector", wraps=build_corrector) as build_corr,
+        patch("v_cat.vcat.build_corrector", wraps=build_corrector) as build_corr,
     ):
         token_table, freq_table = run_vcat(
             [first, str(second)], device=-1, batch_size=7, processor=processor, progress_callback=callback
@@ -130,8 +130,8 @@ def test_run_vcat_injected_components() -> None:
     processor.association_calculator.calculate.return_value = summarized.assign(delta_p=0.5)
 
     with (
-        patch("vsf_freq_counter.vcat.build_processor") as build_proc,
-        patch("vsf_freq_counter.vcat.build_corrector") as build_corr,
+        patch("v_cat.vcat.build_processor") as build_proc,
+        patch("v_cat.vcat.build_corrector") as build_corr,
     ):
         result, freq = run_vcat(
             (name for name in ["first.txt", "second.txt"]),
@@ -162,6 +162,6 @@ def test_run_vcat_injected_components() -> None:
 
 
 def test_run_vcat_package_export() -> None:
-    from vsf_freq_counter import run_vcat as exported
+    from v_cat import run_vcat as exported
 
     assert exported is run_vcat

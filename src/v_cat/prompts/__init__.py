@@ -14,4 +14,4 @@ def load_prompt(name: str) -> str:
     """既知のプロンプト名に対応する UTF-8 テキストを返す。"""
     if name not in _PROMPT_NAMES:
         raise FileNotFoundError(f"Unknown prompt: {name!r}")
-    return files("vsf_freq_counter.prompts").joinpath(name).read_text(encoding="utf-8")
+    return files("v_cat.prompts").joinpath(name).read_text(encoding="utf-8")

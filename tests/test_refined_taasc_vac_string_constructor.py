@@ -2,7 +2,7 @@ import pytest
 import spacy
 from spacy.tokens import Doc
 
-from vsf_freq_counter.pipeline.vsf_constructor_modules.vsf_string_constructor import RefinedTAASSCVACStringConstructor
+from v_cat.pipeline.vsf_constructor_modules.vsf_string_constructor import RefinedTAASSCVACStringConstructor
 
 
 @pytest.fixture(scope="module")

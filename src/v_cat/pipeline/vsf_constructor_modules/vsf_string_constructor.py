@@ -3,7 +3,7 @@ from collections.abc import Collection
 
 from spacy.tokens import Token
 
-from vsf_freq_counter.common.value_checker import validate_all_lengths_same
+from v_cat.common.value_checker import validate_all_lengths_same
 
 DEFAULT_VALID_DEP_SET = {"obj", "iobj", "ccomp", "xcomp", "obl", "compound:prt"}
 

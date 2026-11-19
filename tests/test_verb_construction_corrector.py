@@ -11,25 +11,25 @@ from unittest.mock import MagicMock, patch
 import pandas as pd
 import pytest
 
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import (
+from v_cat.pipeline.verb_construction_correction_modules.llm_error_corrector import (
     LLMErrorCorrector,
     OllamaCorrectionConfig,
     OllamaLLMErrorCorrector,
 )
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_detector import (
+from v_cat.pipeline.verb_construction_correction_modules.llm_error_detector import (
     LLMErrorDetector,
     OllamaDetectionConfig,
     OllamaLLMErrorDetector,
 )
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
+from v_cat.pipeline.verb_construction_correction_modules.rule_based_corrector import (
     OvertaggedElementRemover,
     RuleBasedCorrector,
 )
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import (
+from v_cat.pipeline.verb_construction_correction_modules.rule_based_detector import (
     RuleBasedDetector,
     WhitelistRuleBasedDetector,
 )
-from vsf_freq_counter.pipeline.verb_construction_corrector import (
+from v_cat.pipeline.verb_construction_corrector import (
     BasicVerbConstructionCorrector,
     _build_indexed_columns,
     _restore_columns,

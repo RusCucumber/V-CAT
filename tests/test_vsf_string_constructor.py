@@ -4,7 +4,7 @@ import pytest
 import spacy
 from spacy.tokens import Doc, Token
 
-from vsf_freq_counter.pipeline.vsf_constructor_modules.vsf_string_constructor import (
+from v_cat.pipeline.vsf_constructor_modules.vsf_string_constructor import (
     VerbTypeTaggedVSFStringConstuctor,
     VSFStringConstructor,
 )

@@ -9,7 +9,7 @@ import httpx
 import pandas as pd
 import pytest
 
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import (
+from v_cat.pipeline.verb_construction_correction_modules.llm_error_corrector import (
     BertSrlConfig,
     BertSrlCorrector,
     OllamaCorrectionConfig,
@@ -485,7 +485,7 @@ class TestOllamaLLMErrorCorrectorHttpError:
 # BertSrlCorrector のテスト
 # --------------------------------------------------------------------------- #
 
-_MODULE = "vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector"
+_MODULE = "v_cat.pipeline.verb_construction_correction_modules.llm_error_corrector"
 
 
 # --- _build_token_char_spans ------------------------------------------------

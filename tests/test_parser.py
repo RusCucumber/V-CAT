@@ -1,6 +1,6 @@
 import pytest
 
-from vsf_freq_counter.pipeline.vsf_constructor_modules.parser import (
+from v_cat.pipeline.vsf_constructor_modules.parser import (
     BatchProcessingEnUdL1CombinedTrfParser,
     EnUdL1CombinedTrfParser,
 )

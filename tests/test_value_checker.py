@@ -2,7 +2,7 @@ from contextlib import nullcontext
 
 import pytest
 
-from vsf_freq_counter.common.value_checker import (
+from v_cat.common.value_checker import (
     validate_all_lengths_same,
     validate_natural_number,
     validate_none_synchronized,

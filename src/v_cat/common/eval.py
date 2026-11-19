@@ -1,7 +1,7 @@
 from ast import literal_eval
 from typing import Any
 
-from vsf_freq_counter.common.type_checker import validate_collection_of_int, validate_collection_of_str
+from v_cat.common.type_checker import validate_collection_of_int, validate_collection_of_str
 
 
 def _cast_list_elements_to_int(lst: list[Any]) -> list[int]:

@@ -4,7 +4,7 @@ import pytest
 import spacy
 from spacy.tokens import Doc, Token
 
-from vsf_freq_counter.pipeline.vsf_constructor_modules.verb_detector import TargetVerbDetector
+from v_cat.pipeline.vsf_constructor_modules.verb_detector import TargetVerbDetector
 
 Token.set_extension("dep_udv2_", default="", force=True)
 

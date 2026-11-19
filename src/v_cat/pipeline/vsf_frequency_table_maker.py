@@ -4,7 +4,7 @@ from typing import Optional
 import pandas as pd
 from spacy.tokens import Token
 
-from vsf_freq_counter.common.value_checker import validate_all_lengths_same, validate_natural_number
+from v_cat.common.value_checker import validate_all_lengths_same, validate_natural_number
 
 
 class VSFFrequencyTableMaker(metaclass=ABCMeta):

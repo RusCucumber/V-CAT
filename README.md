@@ -33,7 +33,7 @@ Use the shared pipeline from Python:
 ```python
 from pathlib import Path
 
-from vsf_freq_counter import run_vcat
+from v_cat import run_vcat
 
 token_table, freq_table = run_vcat(sorted(Path("corpus").glob("*.txt")), device="auto")
 token_table.to_csv("token_table.csv", index=False)
