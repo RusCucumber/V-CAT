@@ -7,8 +7,8 @@ from abc import ABCMeta
 import pandas as pd
 import pytest
 
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import LLMErrorCorrector
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.obl_filter_corrector import OblFilterCorrector
+from v_cat.pipeline.verb_construction_correction_modules.llm_error_corrector import LLMErrorCorrector
+from v_cat.pipeline.verb_construction_correction_modules.obl_filter_corrector import OblFilterCorrector
 
 # ---------------------------------------------------------------------------
 # テスト用の具象サブクラス

@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from vsf_freq_counter.pipeline.vsf_frequency_table_summarizer import BasicVSFFrequencyTableSummarizer
+from v_cat.pipeline.vsf_frequency_table_summarizer import BasicVSFFrequencyTableSummarizer
 
 
 @pytest.fixture

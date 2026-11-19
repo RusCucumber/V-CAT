@@ -4,19 +4,19 @@ from typing import Optional
 
 from spacy.tokens import Token
 
-from vsf_freq_counter.pipeline.vsf_constructor_modules.parser import (
+from v_cat.pipeline.vsf_constructor_modules.parser import (
     BatchProcessingEnUdL1CombinedTrfParser,
     BatchProcessingParser,
     EnUdL1CombinedTrfParser,
     Parser,
 )
-from vsf_freq_counter.pipeline.vsf_constructor_modules.verb_dependent_token_identifier import (
+from v_cat.pipeline.vsf_constructor_modules.verb_dependent_token_identifier import (
     RightwardVerbDependentTokenIdentifier,
     TAASSCLikeVerbDependentTokenIdentifier,
     VerbDependentTokenIdentifier,
 )
-from vsf_freq_counter.pipeline.vsf_constructor_modules.verb_detector import TargetVerbDetector, VerbDetector
-from vsf_freq_counter.pipeline.vsf_constructor_modules.vsf_string_constructor import (
+from v_cat.pipeline.vsf_constructor_modules.verb_detector import TargetVerbDetector, VerbDetector
+from v_cat.pipeline.vsf_constructor_modules.vsf_string_constructor import (
     RefinedTAASSCVACStringConstructor,
     VerbTypeTaggedVSFStringConstuctor,
     VSFStringConstructor,

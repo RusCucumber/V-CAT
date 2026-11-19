@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from vsf_freq_counter.pipeline.document_loader import (
+from v_cat.pipeline.document_loader import (
     COCATxtFileDocumentLoader,
     InvalidExtensionError,
     TxtFileDocumentLoader,

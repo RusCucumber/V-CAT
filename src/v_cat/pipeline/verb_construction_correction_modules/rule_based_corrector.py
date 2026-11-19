@@ -5,10 +5,10 @@ from abc import ABCMeta, abstractmethod
 
 import pandas as pd
 
-from vsf_freq_counter.pipeline.verb_construction_association_calculator import (
+from v_cat.pipeline.verb_construction_association_calculator import (
     VerbPrepositionMutualInformationCalculator,
 )
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import (
+from v_cat.pipeline.verb_construction_correction_modules.rule_based_detector import (
     VERB_ARG_ELEMENTS,
     _split_syntax_elements,
 )

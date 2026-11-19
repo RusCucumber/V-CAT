@@ -10,7 +10,7 @@ datas_marimo, binaries_marimo, hiddenimports_marimo = collect_all("marimo")
 datas_sm, _, hiddenimports_sm = collect_all("en_core_web_sm")
 datas_trf, _, hiddenimports_trf = collect_all("en_core_web_trf")
 datas_l1, _, hiddenimports_l1 = collect_all("en_ud_L1_combined_trf")
-datas_vsf, binaries_vsf, hiddenimports_vsf = collect_all("vsf_freq_counter")
+datas_vsf, binaries_vsf, hiddenimports_vsf = collect_all("v_cat")
 datas_spacy_trf, binaries_spacy_trf, hiddenimports_spacy_trf = collect_all("spacy_transformers")
 datas_spacy_align, binaries_spacy_align, hiddenimports_spacy_align = collect_all("spacy_alignments")
 # spacy_legacy: モジュール + メタデータ（エントリポイント）を含める

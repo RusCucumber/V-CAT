@@ -2,15 +2,15 @@ from pathlib import Path
 
 import pytest
 
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import (
+from v_cat.pipeline.verb_construction_correction_modules.llm_error_corrector import (
     OllamaCorrectionConfig,
     OllamaLLMErrorCorrector,
 )
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_detector import (
+from v_cat.pipeline.verb_construction_correction_modules.llm_error_detector import (
     OllamaDetectionConfig,
     OllamaLLMErrorDetector,
 )
-from vsf_freq_counter.prompts import (
+from v_cat.prompts import (
     ANNOTATION_SYSTEM_PROMPT,
     ERROR_CORRECTION_SYSTEM_PROMPT,
     ERROR_DETECTION_SYSTEM_PROMPT,

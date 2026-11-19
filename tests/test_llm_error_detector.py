@@ -9,7 +9,7 @@ import httpx
 import pandas as pd
 import pytest
 
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_detector import (
+from v_cat.pipeline.verb_construction_correction_modules.llm_error_detector import (
     OllamaDetectionConfig,
     OllamaLLMErrorDetector,
     PseudoLLMErrorDetector,

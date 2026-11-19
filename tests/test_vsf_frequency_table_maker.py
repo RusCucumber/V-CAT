@@ -3,7 +3,7 @@ import pytest
 import spacy
 from spacy.tokens import Doc
 
-from vsf_freq_counter.pipeline.vsf_frequency_table_maker import BasicVSFFrequencyTableMaker
+from v_cat.pipeline.vsf_frequency_table_maker import BasicVSFFrequencyTableMaker
 
 
 @pytest.fixture

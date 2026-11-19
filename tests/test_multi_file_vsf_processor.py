@@ -4,8 +4,8 @@ from unittest.mock import MagicMock
 import pandas as pd
 import pytest
 
-from vsf_freq_counter.pipeline import DeltaPCalculator
-from vsf_freq_counter.pipeline.multi_file_vsf_processor import (
+from v_cat.pipeline import DeltaPCalculator
+from v_cat.pipeline.multi_file_vsf_processor import (
     BasicMultiFileVSFProcessor,
     BatchProcessingMultiFileVSFProcessor,
     MultiFileVSFProcessor,

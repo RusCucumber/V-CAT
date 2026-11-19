@@ -4,7 +4,7 @@ from typing import Optional
 
 from spacy.tokens import Doc, Token
 
-from vsf_freq_counter.common.type_checker import validate_collection_of_str
+from v_cat.common.type_checker import validate_collection_of_str
 
 
 class VerbDetector(metaclass=ABCMeta):

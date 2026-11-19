@@ -3,7 +3,7 @@ from contextlib import nullcontext
 import numpy as np
 import pytest
 
-from vsf_freq_counter.common.type_checker import validate_collection_of_int, validate_collection_of_str
+from v_cat.common.type_checker import validate_collection_of_int, validate_collection_of_str
 
 
 @pytest.mark.parametrize(("value", "expectation"), [

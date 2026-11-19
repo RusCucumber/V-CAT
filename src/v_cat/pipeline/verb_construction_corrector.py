@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pandas as pd
 
-from vsf_freq_counter.common.eval import int_safe_literal_list_eval, str_safe_literal_list_eval
-from vsf_freq_counter.common.value_checker import validate_all_lengths_same
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import LLMErrorCorrector
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_detector import LLMErrorDetector
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import RuleBasedCorrector
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import RuleBasedDetector
+from v_cat.common.eval import int_safe_literal_list_eval, str_safe_literal_list_eval
+from v_cat.common.value_checker import validate_all_lengths_same
+from v_cat.pipeline.verb_construction_correction_modules.llm_error_corrector import LLMErrorCorrector
+from v_cat.pipeline.verb_construction_correction_modules.llm_error_detector import LLMErrorDetector
+from v_cat.pipeline.verb_construction_correction_modules.rule_based_corrector import RuleBasedCorrector
+from v_cat.pipeline.verb_construction_correction_modules.rule_based_detector import RuleBasedDetector
 
 _REQUIRED_COLUMNS = frozenset(
     ["verb", "construction", "tokens", "token_ids", "sentence", "sentence_tokens", "sentence_token_ids", "txt_file"]
@@ -168,18 +168,18 @@ def main() -> None:
     parser.add_argument("--output", required=True, type=Path, help="Output CSV path")
     args = parser.parse_args()
 
-    from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import (
+    from v_cat.pipeline.verb_construction_correction_modules.llm_error_corrector import (
         OllamaCorrectionConfig,
         OllamaLLMErrorCorrector,
     )
-    from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_detector import (
+    from v_cat.pipeline.verb_construction_correction_modules.llm_error_detector import (
         OllamaDetectionConfig,
         OllamaLLMErrorDetector,
     )
-    from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
+    from v_cat.pipeline.verb_construction_correction_modules.rule_based_corrector import (
         OvertaggedElementRemover,
     )
-    from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import (
+    from v_cat.pipeline.verb_construction_correction_modules.rule_based_detector import (
         WhitelistRuleBasedDetector,
     )
 

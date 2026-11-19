@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from vsf_freq_counter.pipeline import (
+from v_cat.pipeline import (
     BasicMultiFileVSFProcessor,
     BasicVerbConstructionTokenTableBuilder,
     BasicVSFFrequencyTableMaker,
@@ -16,18 +16,18 @@ from vsf_freq_counter.pipeline import (
     VerbTypeTaggedVSFConstructor,
     VSFConstructor,
 )
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import (
+from v_cat.pipeline.verb_construction_correction_modules.llm_error_corrector import (
     BertSrlConfig,
     BertSrlCorrector,
 )
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_detector import PseudoLLMErrorDetector
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
+from v_cat.pipeline.verb_construction_correction_modules.llm_error_detector import PseudoLLMErrorDetector
+from v_cat.pipeline.verb_construction_correction_modules.rule_based_corrector import (
     OvertaggedElementRemover,
 )
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import (
+from v_cat.pipeline.verb_construction_correction_modules.rule_based_detector import (
     WhitelistOblRuleBasedDetector,
 )
-from vsf_freq_counter.pipeline.verb_construction_corrector import BasicVerbConstructionCorrector
+from v_cat.pipeline.verb_construction_corrector import BasicVerbConstructionCorrector
 
 TOKEN_TABLE_COLUMNS = [
     "verb",

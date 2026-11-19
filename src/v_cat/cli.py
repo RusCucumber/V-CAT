@@ -5,7 +5,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from vsf_freq_counter.vcat import parse_device, run_vcat
+from v_cat.vcat import parse_device, run_vcat
 
 
 def positive_int(value: str) -> int:

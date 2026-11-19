@@ -4,14 +4,14 @@ from pathlib import Path
 
 import pandas as pd
 
-from vsf_freq_counter.pipeline.document_loader import DocumentLoader
-from vsf_freq_counter.pipeline.verb_construction_association_calculator import (
+from v_cat.pipeline.document_loader import DocumentLoader
+from v_cat.pipeline.verb_construction_association_calculator import (
     VerbConstructionAssociationMeasureCalculator,
 )
-from vsf_freq_counter.pipeline.verb_construction_token_table_builder import VerbConstructionTokenTableBuilder
-from vsf_freq_counter.pipeline.vsf_constructor import BatchVSFConstructor, VSFConstructor
-from vsf_freq_counter.pipeline.vsf_frequency_table_maker import VSFFrequencyTableMaker
-from vsf_freq_counter.pipeline.vsf_frequency_table_summarizer import VSFFrequencyTableSummarizer
+from v_cat.pipeline.verb_construction_token_table_builder import VerbConstructionTokenTableBuilder
+from v_cat.pipeline.vsf_constructor import BatchVSFConstructor, VSFConstructor
+from v_cat.pipeline.vsf_frequency_table_maker import VSFFrequencyTableMaker
+from v_cat.pipeline.vsf_frequency_table_summarizer import VSFFrequencyTableSummarizer
 
 
 class MultiFileVSFProcessor(metaclass=ABCMeta):

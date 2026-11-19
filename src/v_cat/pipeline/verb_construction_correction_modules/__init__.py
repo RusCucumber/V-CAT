@@ -1,15 +1,15 @@
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.obl_filter_corrector import (
+from v_cat.pipeline.verb_construction_correction_modules.obl_filter_corrector import (
     OblFilterCorrector,
     PmiCoverage,
     PmiOblCorrector,
     VerbNetFrameNetOblCorrector,
 )
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
+from v_cat.pipeline.verb_construction_correction_modules.rule_based_corrector import (
     OvertaggedElementRemover,
     PMIBasedOblRemover,
     RuleBasedCorrector,
 )
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import (
+from v_cat.pipeline.verb_construction_correction_modules.rule_based_detector import (
     RuleBasedDetector,
     WhitelistRuleBasedDetector,
 )

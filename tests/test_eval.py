@@ -1,7 +1,7 @@
 
 import pytest
 
-from vsf_freq_counter.common.eval import int_safe_literal_list_eval, str_safe_literal_list_eval
+from v_cat.common.eval import int_safe_literal_list_eval, str_safe_literal_list_eval
 
 # xxxx_safe_literal_list_eval() は、リテラル表現の文字列を、指定された型の Python オブジェクトに変換する関数
 # 基本的な仕様は literal_eval() と同様

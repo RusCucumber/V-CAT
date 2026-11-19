@@ -8,7 +8,7 @@ from abc import ABCMeta
 import pandas as pd
 import pytest
 
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_corrector import (
+from v_cat.pipeline.verb_construction_correction_modules.rule_based_corrector import (
     OvertaggedElementRemover,
     PMIBasedOblRemover,
     RuleBasedCorrector,

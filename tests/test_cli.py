@@ -8,14 +8,14 @@ from unittest.mock import MagicMock, patch
 import pandas as pd
 import pytest
 
-from vsf_freq_counter.cli import main
+from v_cat.cli import main
 
 
 @pytest.fixture
 def mocked_pipeline():
     token_table = pd.DataFrame({"verb": ["eat"], "txt_file": ["a.txt"]})
     freq_table = pd.DataFrame({"verb_construction_frequency": [1]}, index=pd.Index(["eat"], name="verb"))
-    with patch("vsf_freq_counter.cli.run_vcat", return_value=(token_table, freq_table)) as run:
+    with patch("v_cat.cli.run_vcat", return_value=(token_table, freq_table)) as run:
         yield run, token_table, freq_table
 
 
@@ -123,7 +123,7 @@ def test_main_real_pipeline(tmp_path: Path, capsys) -> None:
     fake_pipe = MagicMock(side_effect=lambda sentences, **kwargs: [[] for _ in sentences])
 
     with patch(
-        "vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector._build_pipeline",
+        "v_cat.pipeline.verb_construction_correction_modules.llm_error_corrector._build_pipeline",
         return_value=fake_pipe,
     ) as build:
         assert main(["--input-dir", str(input_dir), "--output-dir", str(output_dir), "--device", "cpu"]) == 0
@@ -190,8 +190,8 @@ def test_main_zero_min_frequency_disables_filter(tmp_path: Path, mocked_pipeline
 def test_importing_module_entry_point_does_not_run_cli() -> None:
     import runpy
 
-    with patch("vsf_freq_counter.cli.main") as run:
-        runpy.run_module("vsf_freq_counter.__main__", run_name="imported_entry_point")
+    with patch("v_cat.cli.main") as run:
+        runpy.run_module("v_cat.__main__", run_name="imported_entry_point")
     run.assert_not_called()
 
 
@@ -219,7 +219,7 @@ def test_main_accepts_uppercase_txt(tmp_path: Path, mocked_pipeline, recursive: 
 
 def test_module_help_from_other_directory(tmp_path: Path) -> None:
     result = subprocess.run(
-        [sys.executable, "-m", "vsf_freq_counter", "--help"],
+        [sys.executable, "-m", "v_cat", "--help"],
         cwd=tmp_path,
         capture_output=True,
         text=True,

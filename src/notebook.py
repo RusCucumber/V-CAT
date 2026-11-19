@@ -28,8 +28,8 @@ def highlight_sentence(
     """
     import html as _html
 
-    from vsf_freq_counter.common.eval import int_safe_literal_list_eval, str_safe_literal_list_eval
-    from vsf_freq_counter.common.value_checker import validate_all_lengths_same
+    from v_cat.common.eval import int_safe_literal_list_eval, str_safe_literal_list_eval
+    from v_cat.common.value_checker import validate_all_lengths_same
 
     try:
         tokens: list[str] = str_safe_literal_list_eval(sentence_tokens)
@@ -155,8 +155,8 @@ def pipeline_setting_uis(mo):
 
 @app.cell
 def pipeline(mo, min_frequency_input, normalization_unit_input):
-    from vsf_freq_counter.pipeline import VerbTypeTaggedVSFConstructor
-    from vsf_freq_counter.vcat import build_processor
+    from v_cat.pipeline import VerbTypeTaggedVSFConstructor
+    from v_cat.vcat import build_processor
 
     @mo.persistent_cache
     def load_vsf_constructor() -> VerbTypeTaggedVSFConstructor:
@@ -183,7 +183,7 @@ def pipeline(mo, min_frequency_input, normalization_unit_input):
 
 @app.cell
 def corrector_loader(mo):
-    from vsf_freq_counter.vcat import build_corrector
+    from v_cat.vcat import build_corrector
 
     @mo.persistent_cache
     def load_corrector():
@@ -252,7 +252,7 @@ def processing(
     set_freq_table,
     set_token_table,
 ):
-    from vsf_freq_counter.vcat import run_vcat
+    from v_cat.vcat import run_vcat
 
     mo.stop(not process_button.value)
 

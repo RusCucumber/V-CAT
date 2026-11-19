@@ -8,8 +8,8 @@ from typing import Any
 
 import pandas as pd
 
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.llm_error_corrector import LLMErrorCorrector
-from vsf_freq_counter.pipeline.verb_construction_correction_modules.rule_based_detector import (
+from v_cat.pipeline.verb_construction_correction_modules.llm_error_corrector import LLMErrorCorrector
+from v_cat.pipeline.verb_construction_correction_modules.rule_based_detector import (
     _split_syntax_elements,
 )
 

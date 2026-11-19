@@ -2,10 +2,10 @@ import pytest
 import spacy
 from spacy.tokens import Doc
 
-from vsf_freq_counter.pipeline.vsf_constructor_modules.verb_dependent_token_identifier import (
+from v_cat.pipeline.vsf_constructor_modules.verb_dependent_token_identifier import (
     RightwardVerbDependentTokenIdentifier,
 )
-from vsf_freq_counter.pipeline.vsf_constructor_modules.vsf_string_constructor import VerbTypeTaggedVSFStringConstuctor
+from v_cat.pipeline.vsf_constructor_modules.vsf_string_constructor import VerbTypeTaggedVSFStringConstuctor
 
 
 @pytest.fixture(scope="module")

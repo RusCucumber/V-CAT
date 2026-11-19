@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, PropertyMock
 import pandas as pd
 import pytest
 
-from vsf_freq_counter.pipeline.verb_construction_token_table_builder import (
+from v_cat.pipeline.verb_construction_token_table_builder import (
     BasicVerbConstructionTokenTableBuilder,
     VerbConstructionTokenTableBuilder,
 )

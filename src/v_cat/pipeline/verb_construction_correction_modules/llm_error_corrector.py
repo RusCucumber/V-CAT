@@ -13,7 +13,7 @@ from pathlib import Path
 import httpx
 import pandas as pd
 
-from vsf_freq_counter.prompts import ERROR_CORRECTION_SYSTEM_PROMPT, load_prompt
+from v_cat.prompts import ERROR_CORRECTION_SYSTEM_PROMPT, load_prompt
 
 _OLLAMA_CHAT_PATH = "/api/chat"
 _REQUIRED_CSV_COLUMNS = {"row_id", "construction", "indexed_token"}

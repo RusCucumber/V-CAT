@@ -4,7 +4,7 @@ import pytest
 import spacy
 from spacy.tokens import Doc
 
-from vsf_freq_counter.pipeline.vsf_constructor_modules.verb_dependent_token_identifier import (
+from v_cat.pipeline.vsf_constructor_modules.verb_dependent_token_identifier import (
     RightwardVerbDependentTokenIdentifier,
     TAASSCLikeVerbDependentTokenIdentifier,
 )
