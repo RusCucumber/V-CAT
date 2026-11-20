@@ -42,7 +42,7 @@ V-CAT runs as a **desktop app** (GUI), from the **command line**, or as a **Pyth
 ## Requirements
 
 - Python 3.11 (other versions are not supported)
-- [uv](https://docs.astral.sh/uv/) 0.13 or later (not needed for the Windows app)
+- [uv](https://docs.astral.sh/uv/) 0.13 or later (not needed for the Windows and macOS apps)
 - A CUDA-capable GPU is optional. V-CAT runs on the CPU, but processing is considerably slower.
 
 ## Installation
@@ -55,6 +55,30 @@ V-CAT runs as a **desktop app** (GUI), from the **command line**, or as a **Pyth
 
 Download `v-cat-windows.zip` from the [Releases](https://github.com/RusCucumber/V-CAT/releases) page, extract it, and
 run `v-cat.exe` inside the extracted folder. The app opens the V-CAT interface in your web browser.
+
+### macOS app (Apple Silicon)
+
+Download `v-cat-macos-arm64.zip` from the [Releases](https://github.com/RusCucumber/V-CAT/releases) page and extract
+it. Then run the `v-cat` executable inside the extracted `v-cat` folder, either by double-clicking it in Finder or from
+a terminal:
+
+```bash
+./v-cat/v-cat
+```
+
+The app opens the V-CAT interface in your web browser (default: http://localhost:2718). To quit, close the terminal
+window or press `Ctrl+C`.
+
+> [!WARNING]
+> The macOS app runs only on Apple Silicon (M1 or later) Macs, and it is not notarized by Apple. If macOS blocks it
+> ("cannot be opened because the developer cannot be verified"), remove the quarantine attribute from the extracted
+> folder and run it again:
+>
+> ```bash
+> xattr -dr com.apple.quarantine v-cat
+> ```
+>
+> Alternatively, allow it under **System Settings → Privacy & Security**. On Intel Macs, install from source instead.
 
 ### From source
 
@@ -217,7 +241,7 @@ the training data of Kyle & Eguchi (2024):
 
 </details>
 
-Third-party packages installed as dependencies, or bundled in the Windows app, remain under their own licenses.
+Third-party packages installed as dependencies, or bundled in the Windows and macOS apps, remain under their own licenses.
 
 ## Development
 
