@@ -159,4 +159,4 @@ uv run pytest
 ```
 
 Evaluation scripts and data pipelines used in the V-CAT paper are kept in a separate repository,
-[RusCucumber/v-cat-evaluation](https://github.com/RusCucumber/v-cat-evaluation) (private).
+[RusCucumber/v-cat-evaluation](https://github.com/RusCucumber/v-cat-evaluation).
