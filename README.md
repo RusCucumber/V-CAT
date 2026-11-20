@@ -1,5 +1,11 @@
 # V-CAT: Verb–Construction Analysis Tool
 
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
+![uv](https://img.shields.io/badge/uv-managed-DE5FE9?logo=uv&logoColor=white)
+[![Model on HF](https://img.shields.io/badge/%F0%9F%A4%97%20Model-en__ud__trf__l1-FFD21E)](https://huggingface.co/RusCucumber/en_ud_trf_l1)
+[![Code license: CC BY-NC-SA 4.0](https://img.shields.io/badge/code-CC%20BY--NC--SA%204.0-lightgrey)](LICENSE)
+[![Model license: CC BY-NC-SA 4.0](https://img.shields.io/badge/model-CC%20BY--NC--SA%204.0-lightgrey)](https://huggingface.co/RusCucumber/en_ud_trf_l1)
+
 V-CAT extracts verb–argument constructions from English texts and builds verb–construction frequency tables for
 corpus and second language (L2) research.
 
@@ -123,10 +129,10 @@ The CLI writes two CSV files to the output directory.
 
 ## Models
 
-| Model                                                    | Purpose                                        | Source                                                                                                                                                                                                    |
-| -------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `en_ud_trf_l1`                                           | POS tagging (PTB) and dependency parsing (UD)  | [Hugging Face](https://huggingface.co/RusCucumber/en_ud_trf_l1); training data follow Kyle & Eguchi (2024) (see [License](#license)); installed as a package dependency                                   |
-| `dannashao/bert-base-uncased-finetuned-advanced-srl_arg` | Semantic role labeling for argument correction | [Hugging Face](https://huggingface.co/dannashao/bert-base-uncased-finetuned-advanced-srl_arg); downloaded to the Hugging Face cache on first run                                                          |
+| Model                                                    | Purpose                                        | Source                                                                                                                                                                  |
+| -------------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `en_ud_trf_l1`                                           | POS tagging (PTB) and dependency parsing (UD)  | [Hugging Face](https://huggingface.co/RusCucumber/en_ud_trf_l1); training data follow Kyle & Eguchi (2024) (see [License](#license)); installed as a package dependency |
+| `dannashao/bert-base-uncased-finetuned-advanced-srl_arg` | Semantic role labeling for argument correction | [Hugging Face](https://huggingface.co/dannashao/bert-base-uncased-finetuned-advanced-srl_arg); downloaded to the Hugging Face cache on first run                        |
 
 ## Citation
 
