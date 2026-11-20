@@ -4,6 +4,7 @@ title: "V-CAT: Verb–Construction Analysis Tool"
 type: software
 version: 0.2.0
 repository-code: "https://github.com/RusCucumber/V-CAT"
+license: CC-BY-NC-SA-4.0
 authors:
   - family-names: Matsuura
     given-names: Ryuki

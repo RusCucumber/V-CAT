@@ -150,6 +150,26 @@ Please also cite the parser model:
 
 This work was supported by JSPS KAKENHI Grant Number 24K00085.
 
+## License
+
+V-CAT is licensed under the [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License](LICENSE)
+(CC BY-NC-SA 4.0). You may use, share, and adapt it for non-commercial purposes with attribution, and adaptations must
+be distributed under the same license. Commercial use requires permission from the authors; please contact
+Ryuki Matsuura (rmatsuur@andrew.cmu.edu).
+
+The parser model is also distributed under CC BY-NC-SA 4.0. It is fine-tuned from
+[`roberta-base`](https://huggingface.co/roberta-base) (MIT) on the following Universal Dependencies treebanks, following
+the training data of Kyle & Eguchi (2024):
+
+| Treebank | License |
+|---|---|
+| [UD_English-EWT](https://github.com/UniversalDependencies/UD_English-EWT) | CC BY-SA 4.0 |
+| [UD_English-GUM](https://github.com/UniversalDependencies/UD_English-GUM) | CC BY-NC-SA 4.0 |
+| [UD_English-PUD](https://github.com/UniversalDependencies/UD_English-PUD) | CC BY-SA 3.0 |
+| [UD_English-Pronouns](https://github.com/UniversalDependencies/UD_English-Pronouns) | CC BY-SA 4.0 |
+
+Third-party packages installed as dependencies, or bundled in the Windows app, remain under their own licenses.
+
 ## Development
 
 ```bash

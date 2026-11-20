@@ -3,6 +3,8 @@ name = "v-cat"
 version = "0.2.0"
 description = "Verb–Construction Analysis Tool: extract verb–argument constructions from English texts and build frequency tables"
 readme = "README.md"
+license = "CC-BY-NC-SA-4.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.11,<3.12"
 authors = [{ name = "Ryuki Matsuura", email = "rmatsuur@andrew.cmu.edu" }, { name = "Remi Murao" }]
 dependencies = [
