@@ -1,8 +1,8 @@
 import pytest
 
 from v_cat.pipeline.vsf_constructor_modules.parser import (
-    BatchProcessingEnUdL1CombinedTrfParser,
-    EnUdL1CombinedTrfParser,
+    BatchProcessingEnUdTrfL1Parser,
+    EnUdTrfL1Parser,
 )
 
 
@@ -66,12 +66,12 @@ def udv2_dep_list():
 
 @pytest.fixture(scope="module")
 def parser():
-    return EnUdL1CombinedTrfParser()
+    return EnUdTrfL1Parser()
 
 
 @pytest.fixture(scope="module")
 def batch_parser():
-    return BatchProcessingEnUdL1CombinedTrfParser(batch_size=2)
+    return BatchProcessingEnUdTrfL1Parser(batch_size=2)
 
 
 @pytest.mark.parametrize(

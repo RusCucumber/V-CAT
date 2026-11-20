@@ -10,7 +10,7 @@ from v_cat.pipeline.vsf_constructor_modules.vsf_string_constructor import VerbTy
 
 @pytest.fixture(scope="module")
 def nlp():
-    nlp = spacy.load("en_ud_L1_combined_trf")
+    nlp = spacy.load("en_ud_trf_l1")
     return nlp
 
 
@@ -1285,8 +1285,8 @@ def test_integration_comp_subtag_aux_verb_fixes(
         pytest.param(
             "I felt my heart beat fast.",
             1,
-            "v-comp[that]",
-            id="ect-perception-felt-vbd-limitation",
+            "v-obj-comp[bare-inf]",
+            id="ect-perception-felt",
         ),
         pytest.param(
             "He heard someone sing a song.",

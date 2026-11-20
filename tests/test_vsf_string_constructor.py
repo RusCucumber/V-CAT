@@ -33,7 +33,7 @@ def test_vsf_string_constructor_abstract_return_type_annotations():
 
 @pytest.fixture(scope="module")
 def nlp():
-    nlp = spacy.load("en_ud_L1_combined_trf")
+    nlp = spacy.load("en_ud_trf_l1")
     return nlp
 
 

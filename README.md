@@ -5,7 +5,8 @@ corpus and second language (L2) research.
 
 For each input text, V-CAT:
 
-1. parses sentences with the transformer-based spaCy parser `en_ud_L1_combined_trf` (Kyle & Eguchi, 2024);
+1. parses sentences with the transformer-based spaCy parser [`en_ud_trf_l1`](https://huggingface.co/RusCucumber/en_ud_trf_l1),
+   trained on the Universal Dependencies treebanks used by Kyle & Eguchi (2024);
 2. identifies verbs and their dependents and encodes each clause as a construction string (e.g. `nsubj-v-obj`);
 3. corrects over-tagged oblique arguments with rule-based detection and a BERT semantic role labeling (SRL) model;
 4. aggregates raw and normalized frequencies of verbs, constructions, and verb–construction pairs, and computes the
@@ -18,12 +19,6 @@ V-CAT can be used as a desktop app (GUI), from the command line, or as a Python 
 - Python 3.11 (other versions are not supported)
 - [uv](https://docs.astral.sh/uv/) 0.13 or later (not needed for the Windows app)
 - A CUDA-capable GPU is optional. V-CAT runs on the CPU, but processing is considerably slower.
-
-> [!IMPORTANT]
-> The parser model `en_ud_L1_combined_trf` is installed from the Hugging Face repository
-> [`RusCucumber/en_ud_L1_combined_trf`](https://huggingface.co/RusCucumber/en_ud_L1_combined_trf), which currently
-> requires access approval. Installation from source fails with `401 Unauthorized` unless your Hugging Face account
-> has been granted access and your credentials are available to uv.
 
 ## Installation
 
@@ -73,16 +68,16 @@ uv run vcat --input-dir DIR --output-dir DIR [--recursive] [--device auto|cpu|cu
   [--min-frequency N] [--normalization-unit N] [--batch-size N] [--debug]
 ```
 
-| Option | Description |
-|---|---|
-| `--input-dir` | Directory containing `.txt` files (extension matched case-insensitively). Required. |
-| `--output-dir` | Directory for the output CSV files. Required. |
-| `--recursive` | Also process `.txt` files in subdirectories. |
-| `--device` | `auto` (default; GPU if CUDA is available), `cpu`, `cuda`, `cuda:N`, or an integer of -1 or greater. |
-| `--min-frequency` | Minimum verb–construction frequency to keep (non-negative integer). `0` or omitted applies no filter. |
-| `--normalization-unit` | Normalized frequencies are expressed per this many verb–construction tokens. Default: 1,000,000. |
-| `--batch-size` | Batch size for the SRL model (positive integer). Default: 32. |
-| `--debug` | Re-raise runtime errors and show the traceback. |
+| Option                 | Description                                                                                           |
+| ---------------------- | ----------------------------------------------------------------------------------------------------- |
+| `--input-dir`          | Directory containing `.txt` files (extension matched case-insensitively). Required.                   |
+| `--output-dir`         | Directory for the output CSV files. Required.                                                         |
+| `--recursive`          | Also process `.txt` files in subdirectories.                                                          |
+| `--device`             | `auto` (default; GPU if CUDA is available), `cpu`, `cuda`, `cuda:N`, or an integer of -1 or greater.  |
+| `--min-frequency`      | Minimum verb–construction frequency to keep (non-negative integer). `0` or omitted applies no filter. |
+| `--normalization-unit` | Normalized frequencies are expressed per this many verb–construction tokens. Default: 1,000,000.      |
+| `--batch-size`         | Batch size for the SRL model (positive integer). Default: 32.                                         |
+| `--debug`              | Re-raise runtime errors and show the traceback.                                                       |
 
 Exit codes: `0` on success, `1` on a runtime error or when no `.txt` files are found, and `2` on a usage error
 (including a missing input directory).
@@ -105,22 +100,22 @@ The CLI writes two CSV files to the output directory.
 
 **`token_table.csv`**: one row per extracted verb–construction token.
 
-| Column | Description |
-|---|---|
-| `verb` | Verb lemma |
-| `construction` | Construction string after correction |
-| `tokens`, `token_ids` | Tokens that make up the construction (the verb as its lemma) and their positions in the sentence |
-| `sentence` | Source sentence |
-| `sentence_tokens`, `sentence_token_ids` | Tokenized sentence and token positions |
-| `txt_file` | Basename of the source file |
+| Column                                  | Description                                                                                      |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `verb`                                  | Verb lemma                                                                                       |
+| `construction`                          | Construction string after correction                                                             |
+| `tokens`, `token_ids`                   | Tokens that make up the construction (the verb as its lemma) and their positions in the sentence |
+| `sentence`                              | Source sentence                                                                                  |
+| `sentence_tokens`, `sentence_token_ids` | Tokenized sentence and token positions                                                           |
+| `txt_file`                              | Basename of the source file                                                                      |
 
 **`freq_table.csv`**: one row per verb–construction pair, indexed by `verb`, `construction`, and `verb_construction`.
 
-| Column | Description |
-|---|---|
-| `verb_frequency`, `construction_frequency`, `verb_construction_frequency` | Raw frequencies |
+| Column                                                                                                     | Description                                                                |
+| ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `verb_frequency`, `construction_frequency`, `verb_construction_frequency`                                  | Raw frequencies                                                            |
 | `normalized_verb_frequency`, `normalized_construction_frequency`, `normalized_verb_construction_frequency` | Frequencies normalized per `--normalization-unit` verb–construction tokens |
-| `delta_p` | ΔP: P(construction \| verb) − P(construction \| other verbs) |
+| `delta_p`                                                                                                  | ΔP: P(construction \| verb) − P(construction \| other verbs)               |
 
 > [!NOTE]
 > ΔP is computed from the full frequency table. When `--min-frequency` is greater than 0, the filtered rows are
@@ -128,10 +123,10 @@ The CLI writes two CSV files to the output directory.
 
 ## Models
 
-| Model | Purpose | Source |
-|---|---|---|
-| `en_ud_L1_combined_trf` | POS tagging and dependency parsing | Kyle & Eguchi (2024); training code: [LCR-ADS-Lab/l2-nlp-training-spacy](https://github.com/LCR-ADS-Lab/l2-nlp-training-spacy), analyses: [OSF](https://osf.io/axw3g/); installed as a package dependency |
-| `dannashao/bert-base-uncased-finetuned-advanced-srl_arg` | Semantic role labeling for argument correction | [Hugging Face](https://huggingface.co/dannashao/bert-base-uncased-finetuned-advanced-srl_arg); downloaded to the Hugging Face cache on first run |
+| Model                                                    | Purpose                                        | Source                                                                                                                                                                                                    |
+| -------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `en_ud_trf_l1`                                           | POS tagging (PTB) and dependency parsing (UD)  | [Hugging Face](https://huggingface.co/RusCucumber/en_ud_trf_l1); training data follow Kyle & Eguchi (2024) (see [License](#license)); installed as a package dependency                                   |
+| `dannashao/bert-base-uncased-finetuned-advanced-srl_arg` | Semantic role labeling for argument correction | [Hugging Face](https://huggingface.co/dannashao/bert-base-uncased-finetuned-advanced-srl_arg); downloaded to the Hugging Face cache on first run                                                          |
 
 ## Citation
 
@@ -139,12 +134,12 @@ If you use V-CAT in your research, please cite the following article. The full m
 [`CITATION.cff`](CITATION.cff) (GitHub shows a "Cite this repository" button in the sidebar).
 
 > Matsuura, R., & Murao, R. (in press). Beyond single words and fixed phrases: Developing a verb–construction analysis
-> tool and frequency list. *Research Methods in Applied Linguistics*.
+> tool and frequency list. _Research Methods in Applied Linguistics_.
 
-Please also cite the parser model:
+The training data of the parser model follow:
 
-> Kyle, K., & Eguchi, M. (2024). Evaluating NLP models with written and spoken L2 samples. *Research Methods in Applied
-> Linguistics*, *3*(2), 100120. https://doi.org/10.1016/j.rmal.2024.100120
+> Kyle, K., & Eguchi, M. (2024). Evaluating NLP models with written and spoken L2 samples. _Research Methods in Applied
+> Linguistics_, _3_(2), 100120. https://doi.org/10.1016/j.rmal.2024.100120
 
 ## Acknowledgements
 
@@ -155,18 +150,19 @@ This work was supported by JSPS KAKENHI Grant Number 24K00085.
 V-CAT is licensed under the [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License](LICENSE)
 (CC BY-NC-SA 4.0). You may use, share, and adapt it for non-commercial purposes with attribution, and adaptations must
 be distributed under the same license. Commercial use requires permission from the authors; please contact
-Ryuki Matsuura (rmatsuur@andrew.cmu.edu).
+Ryuki Matsuura (rmatsuur\[at\]andrew.cmu.edu).
 
-The parser model is also distributed under CC BY-NC-SA 4.0. It is fine-tuned from
+The parser model [`en_ud_trf_l1`](https://huggingface.co/RusCucumber/en_ud_trf_l1) is also distributed under
+CC BY-NC-SA 4.0. It is fine-tuned from
 [`roberta-base`](https://huggingface.co/roberta-base) (MIT) on the following Universal Dependencies treebanks, following
 the training data of Kyle & Eguchi (2024):
 
-| Treebank | License |
-|---|---|
-| [UD_English-EWT](https://github.com/UniversalDependencies/UD_English-EWT) | CC BY-SA 4.0 |
-| [UD_English-GUM](https://github.com/UniversalDependencies/UD_English-GUM) | CC BY-NC-SA 4.0 |
-| [UD_English-PUD](https://github.com/UniversalDependencies/UD_English-PUD) | CC BY-SA 3.0 |
-| [UD_English-Pronouns](https://github.com/UniversalDependencies/UD_English-Pronouns) | CC BY-SA 4.0 |
+| Treebank                                                                            | License         |
+| ----------------------------------------------------------------------------------- | --------------- |
+| [UD_English-EWT](https://github.com/UniversalDependencies/UD_English-EWT)           | CC BY-SA 4.0    |
+| [UD_English-GUM](https://github.com/UniversalDependencies/UD_English-GUM)           | CC BY-NC-SA 4.0 |
+| [UD_English-PUD](https://github.com/UniversalDependencies/UD_English-PUD)           | CC BY-SA 3.0    |
+| [UD_English-Pronouns](https://github.com/UniversalDependencies/UD_English-Pronouns) | CC BY-SA 4.0    |
 
 Third-party packages installed as dependencies, or bundled in the Windows app, remain under their own licenses.
 
