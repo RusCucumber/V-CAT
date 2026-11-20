@@ -1,4 +1,9 @@
-# V-CAT: Verb–Construction Analysis Tool
+<div align="center">
+
+<img src="assets/v-cat_logo.png" alt="V-CAT: Verb–Construction Analysis Tool" width="360">
+
+<p><strong>Extract verb–argument constructions from English texts and build verb–construction frequency lists</strong><br>
+for corpus linguistics and second language (L2) research.</p>
 
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![uv](https://img.shields.io/badge/uv-managed-DE5FE9?logo=uv&logoColor=white)
@@ -6,19 +11,33 @@
 [![Code license: CC BY-NC-SA 4.0](https://img.shields.io/badge/code-CC%20BY--NC--SA%204.0-lightgrey)](LICENSE)
 [![Model license: CC BY-NC-SA 4.0](https://img.shields.io/badge/model-CC%20BY--NC--SA%204.0-lightgrey)](https://huggingface.co/RusCucumber/en_ud_trf_l1)
 
-V-CAT extracts verb–argument constructions from English texts and builds verb–construction frequency tables for
-corpus and second language (L2) research.
+[Installation](#installation) · [Usage](#usage) · [Output](#output) · [Models](#models) · [Citation](#citation) · [License](#license)
 
-For each input text, V-CAT:
+</div>
 
-1. parses sentences with the transformer-based spaCy parser [`en_ud_trf_l1`](https://huggingface.co/RusCucumber/en_ud_trf_l1),
-   trained on the Universal Dependencies treebanks used by Kyle & Eguchi (2024);
-2. identifies verbs and their dependents and encodes each clause as a construction string (e.g. `nsubj-v-obj`);
-3. corrects over-tagged oblique arguments with rule-based detection and a BERT semantic role labeling (SRL) model;
-4. aggregates raw and normalized frequencies of verbs, constructions, and verb–construction pairs, and computes the
+---
+
+## Overview
+
+V-CAT turns raw `.txt` files into a verb–construction frequency list. For each input text, it:
+
+1. 🧩 **Parses** sentences with the transformer-based spaCy parser
+   [`en_ud_trf_l1`](https://huggingface.co/RusCucumber/en_ud_trf_l1), trained on the Universal Dependencies treebanks
+   used by Kyle & Eguchi (2024).
+2. 🔎 **Identifies** verbs and their dependents and encodes each clause as a construction string (e.g. `nsubj-v-obj`).
+3. 🛠️ **Corrects** over-tagged oblique arguments with rule-based detection and a BERT semantic role labeling (SRL) model.
+4. 📊 **Counts** raw and normalized frequencies of verbs, constructions, and verb–construction pairs, and computes the
    ΔP association measure between each verb and construction.
 
-V-CAT can be used as a desktop app (GUI), from the command line, or as a Python library.
+```mermaid
+flowchart LR
+    A[".txt files"] --> B["Parse<br/>en_ud_trf_l1"]
+    B --> C["Verbs + dependents<br/>→ construction strings"]
+    C --> D["Correct obliques<br/>rules + SRL"]
+    D --> E["token_table.csv<br/>freq_table.csv"]
+```
+
+V-CAT runs as a **desktop app** (GUI), from the **command line**, or as a **Python library**.
 
 ## Requirements
 
@@ -27,6 +46,10 @@ V-CAT can be used as a desktop app (GUI), from the command line, or as a Python 
 - A CUDA-capable GPU is optional. V-CAT runs on the CPU, but processing is considerably slower.
 
 ## Installation
+
+> [!TIP]
+> **Quick start from source:** `git clone https://github.com/RusCucumber/V-CAT.git && cd V-CAT && uv sync`, then
+> `uv run marimo run src/notebook.py` to open the app.
 
 ### Windows app
 
@@ -74,6 +97,9 @@ uv run vcat --input-dir DIR --output-dir DIR [--recursive] [--device auto|cpu|cu
   [--min-frequency N] [--normalization-unit N] [--batch-size N] [--debug]
 ```
 
+<details>
+<summary><strong>All options</strong></summary>
+
 | Option                 | Description                                                                                           |
 | ---------------------- | ----------------------------------------------------------------------------------------------------- |
 | `--input-dir`          | Directory containing `.txt` files (extension matched case-insensitively). Required.                   |
@@ -84,6 +110,8 @@ uv run vcat --input-dir DIR --output-dir DIR [--recursive] [--device auto|cpu|cu
 | `--normalization-unit` | Normalized frequencies are expressed per this many verb–construction tokens. Default: 1,000,000.      |
 | `--batch-size`         | Batch size for the SRL model (positive integer). Default: 32.                                         |
 | `--debug`              | Re-raise runtime errors and show the traceback.                                                       |
+
+</details>
 
 Exit codes: `0` on success, `1` on a runtime error or when no `.txt` files are found, and `2` on a usage error
 (including a missing input directory).
@@ -142,6 +170,20 @@ If you use V-CAT in your research, please cite the following article. The full m
 > Matsuura, R., & Murao, R. (in press). Beyond single words and fixed phrases: Developing a verb–construction analysis
 > tool and frequency list. _Research Methods in Applied Linguistics_.
 
+<details>
+<summary>BibTeX</summary>
+
+```bibtex
+@article{matsuura_beyond_inpress,
+  author  = {Matsuura, Ryuki and Murao, Remi},
+  title   = {Beyond Single Words and Fixed Phrases: Developing a Verb--Construction Analysis Tool and Frequency List},
+  journal = {Research Methods in Applied Linguistics},
+  note    = {In press}
+}
+```
+
+</details>
+
 The training data of the parser model follow:
 
 > Kyle, K., & Eguchi, M. (2024). Evaluating NLP models with written and spoken L2 samples. _Research Methods in Applied
@@ -163,12 +205,17 @@ CC BY-NC-SA 4.0. It is fine-tuned from
 [`roberta-base`](https://huggingface.co/roberta-base) (MIT) on the following Universal Dependencies treebanks, following
 the training data of Kyle & Eguchi (2024):
 
+<details>
+<summary>Training treebanks and their licenses</summary>
+
 | Treebank                                                                            | License         |
 | ----------------------------------------------------------------------------------- | --------------- |
 | [UD_English-EWT](https://github.com/UniversalDependencies/UD_English-EWT)           | CC BY-SA 4.0    |
 | [UD_English-GUM](https://github.com/UniversalDependencies/UD_English-GUM)           | CC BY-NC-SA 4.0 |
 | [UD_English-PUD](https://github.com/UniversalDependencies/UD_English-PUD)           | CC BY-SA 3.0    |
 | [UD_English-Pronouns](https://github.com/UniversalDependencies/UD_English-Pronouns) | CC BY-SA 4.0    |
+
+</details>
 
 Third-party packages installed as dependencies, or bundled in the Windows app, remain under their own licenses.
 
