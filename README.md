@@ -138,8 +138,8 @@ The CLI writes two CSV files to the output directory.
 If you use V-CAT in your research, please cite the following article. The full metadata is in
 [`CITATION.cff`](CITATION.cff) (GitHub shows a "Cite this repository" button in the sidebar).
 
-> Matsuura, R., & Murao, R. Beyond single words and fixed phrases: Developing a verb-construction analysis tool and
-> frequency list.
+> Matsuura, R., & Murao, R. (in press). Beyond single words and fixed phrases: Developing a verb–construction analysis
+> tool and frequency list. *Research Methods in Applied Linguistics*.
 
 Please also cite the parser model:
 

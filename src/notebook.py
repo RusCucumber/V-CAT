@@ -98,9 +98,9 @@ def base_imports():
 @app.cell
 def _(mo):
     mo.md(r"""
-    # Verb Construction Analyzer
+    # V-CAT: Verb–Construction Analysis Tool
 
-    **Verb Construction Analyzer** extracts and counts `Verb Constructions` from English texts.
+    **V-CAT** extracts and counts `Verb Constructions` from English texts.
 
     ## Workflow
 
@@ -128,7 +128,7 @@ def _(mo):
       Default: 0.
     - **Normalization Unit**: The multiplier used when computing normalized frequency.
       Frequency is normalized as `(count / total_verb_construction_tokens) × unit`,
-      and the result is expressed per *N* extracted verb-construction tokens.
+      and the result is expressed per *N* extracted verb–construction tokens.
       Default: 1,000,000 units.
     """)
     return

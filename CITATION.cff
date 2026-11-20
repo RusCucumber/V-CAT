@@ -26,7 +26,9 @@ keywords:
   - dependency parsing
 preferred-citation:
   type: article
-  title: "Beyond Single Words and Fixed Phrases: Developing a Verb-Construction Analysis Tool and Frequency List"
+  title: "Beyond Single Words and Fixed Phrases: Developing a Verb–Construction Analysis Tool and Frequency List"
+  journal: Research Methods in Applied Linguistics
+  status: in-press
   authors:
     - family-names: Matsuura
       given-names: Ryuki
