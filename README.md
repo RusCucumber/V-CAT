@@ -5,8 +5,7 @@ corpus and second language (L2) research.
 
 For each input text, V-CAT:
 
-1. parses sentences with a spaCy dependency parser trained on L1 and L2 English (`en_ud_L1_combined_trf`, Kyle et al.,
-   2022);
+1. parses sentences with the transformer-based spaCy parser `en_ud_L1_combined_trf` (Kyle & Eguchi, 2024);
 2. identifies verbs and their dependents and encodes each clause as a construction string (e.g. `nsubj-v-obj`);
 3. corrects over-tagged oblique arguments with rule-based detection and a BERT semantic role labeling (SRL) model;
 4. aggregates raw and normalized frequencies of verbs, constructions, and verb–construction pairs, and computes the
@@ -131,7 +130,7 @@ The CLI writes two CSV files to the output directory.
 
 | Model | Purpose | Source |
 |---|---|---|
-| `en_ud_L1_combined_trf` | POS tagging and dependency parsing | Kyle et al. (2022), trained with [LCR-ADS-Lab/l2-nlp-training-spacy](https://github.com/LCR-ADS-Lab/l2-nlp-training-spacy); installed as a package dependency |
+| `en_ud_L1_combined_trf` | POS tagging and dependency parsing | Kyle & Eguchi (2024); training code: [LCR-ADS-Lab/l2-nlp-training-spacy](https://github.com/LCR-ADS-Lab/l2-nlp-training-spacy), analyses: [OSF](https://osf.io/axw3g/); installed as a package dependency |
 | `dannashao/bert-base-uncased-finetuned-advanced-srl_arg` | Semantic role labeling for argument correction | [Hugging Face](https://huggingface.co/dannashao/bert-base-uncased-finetuned-advanced-srl_arg); downloaded to the Hugging Face cache on first run |
 
 ## Citation
@@ -144,9 +143,8 @@ If you use V-CAT in your research, please cite the following article. The full m
 
 Please also cite the parser model:
 
-> Kyle, K., Eguchi, M., Miller, A., & Sither, T. (2022). A dependency treebank of spoken second language English. In
-> *Proceedings of the 17th Workshop on Innovative Use of NLP for Building Educational Applications (BEA 2022)*
-> (pp. 39–45). Association for Computational Linguistics. https://doi.org/10.18653/v1/2022.bea-1.7
+> Kyle, K., & Eguchi, M. (2024). Evaluating NLP models with written and spoken L2 samples. *Research Methods in Applied
+> Linguistics*, *3*(2), 100120. https://doi.org/10.1016/j.rmal.2024.100120
 
 ## Acknowledgements
 

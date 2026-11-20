@@ -14,8 +14,8 @@ authors:
     affiliation: Graduate School of Humanities, Nagoya University
     orcid: "https://orcid.org/0000-0002-0858-8385"
 abstract: >-
-  V-CAT extracts verb–argument constructions from English texts with a dependency
-  parser trained on L1 and L2 English, corrects over-tagged oblique arguments with
+  V-CAT extracts verb–argument constructions from English texts with a
+  transformer-based spaCy dependency parser, corrects over-tagged oblique arguments with
   rule-based detection and a BERT semantic role labeling model, and builds
   verb–construction frequency tables with the Delta P association measure.
 keywords:
@@ -37,21 +37,16 @@ preferred-citation:
       affiliation: Graduate School of Humanities, Nagoya University
       orcid: "https://orcid.org/0000-0002-0858-8385"
 references:
-  - type: conference-paper
-    title: "A Dependency Treebank of Spoken Second Language English"
+  - type: article
+    title: "Evaluating NLP models with written and spoken L2 samples"
     authors:
       - family-names: Kyle
         given-names: Kristopher
       - family-names: Eguchi
         given-names: Masaki
-      - family-names: Miller
-        given-names: Aaron
-      - family-names: Sither
-        given-names: Theodore
-    collection-title: "Proceedings of the 17th Workshop on Innovative Use of NLP for Building Educational Applications (BEA 2022)"
-    publisher:
-      name: Association for Computational Linguistics
-    year: 2022
-    start: 39
-    end: 45
-    doi: 10.18653/v1/2022.bea-1.7
+    journal: Research Methods in Applied Linguistics
+    year: 2024
+    volume: 3
+    issue: 2
+    start: 100120
+    doi: 10.1016/j.rmal.2024.100120
