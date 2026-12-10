@@ -16,13 +16,13 @@ class BatchProcessingParser(metaclass=ABCMeta):
         raise NotImplementedError
 
 
-class EnUdL1CombinedTrfParser(Parser):
+class EnUdTrfL1Parser(Parser):
     def __init__(self):
         spacy.prefer_gpu()  # type: ignore
 
         # NOTE: lemmatizer が実装されていないため，en_core_web_sm から取得
         #       英語の lemmatizer はルールベースのため，処理には影響を与えないだろう
-        self.nlp = spacy.load("en_ud_L1_combined_trf")
+        self.nlp = spacy.load("en_ud_trf_l1")
         source_nlp = spacy.load("en_core_web_sm")
 
         self.nlp.add_pipe("attribute_ruler", source=source_nlp)
@@ -36,13 +36,13 @@ class EnUdL1CombinedTrfParser(Parser):
         return self.parse(doc)
 
 
-class BatchProcessingEnUdL1CombinedTrfParser(BatchProcessingParser):
+class BatchProcessingEnUdTrfL1Parser(BatchProcessingParser):
     def __init__(self, batch_size: int = 32):
         spacy.prefer_gpu()  # type: ignore
 
         # NOTE: lemmatizer が実装されていないため，en_core_web_sm から取得
         #       英語の lemmatizer はルールベースのため，処理には影響を与えないだろう
-        self.nlp = spacy.load("en_ud_L1_combined_trf")
+        self.nlp = spacy.load("en_ud_trf_l1")
         source_nlp = spacy.load("en_core_web_sm")
 
         self.nlp.add_pipe("attribute_ruler", source=source_nlp)

@@ -5,9 +5,9 @@ from typing import Optional
 from spacy.tokens import Token
 
 from v_cat.pipeline.vsf_constructor_modules.parser import (
-    BatchProcessingEnUdL1CombinedTrfParser,
+    BatchProcessingEnUdTrfL1Parser,
     BatchProcessingParser,
-    EnUdL1CombinedTrfParser,
+    EnUdTrfL1Parser,
     Parser,
 )
 from v_cat.pipeline.vsf_constructor_modules.verb_dependent_token_identifier import (
@@ -85,7 +85,7 @@ class RefinedTAASSCVACConstructor(VSFConstructor):
         target_verb_list: Optional[Collection[str]] = None,
         punct_dep_list: Collection[str] = ["punct", "discourse"],
     ) -> None:
-        self._parser = EnUdL1CombinedTrfParser()
+        self._parser = EnUdTrfL1Parser()
         self._verb_detector = TargetVerbDetector(verb_xpos_list, ineligible_dependency_list, target_verb_list)
         self._verb_dependent_token_identifier = TAASSCLikeVerbDependentTokenIdentifier(punct_dep_list)
         self._vsf_string_constructor = RefinedTAASSCVACStringConstructor()
@@ -123,7 +123,7 @@ class VerbTypeTaggedVSFConstructor(VSFConstructor):
         target_verb_list: Optional[Collection[str]] = None,
         punct_dep_list: Collection[str] = ["punct", "discourse"],
     ) -> None:
-        self._parser = EnUdL1CombinedTrfParser()
+        self._parser = EnUdTrfL1Parser()
         self._verb_detector = TargetVerbDetector(verb_xpos_list, ineligible_dependency_list, target_verb_list)
         self._verb_dependent_token_identifier = RightwardVerbDependentTokenIdentifier(punct_dep_list)
         self._vsf_string_constructor = VerbTypeTaggedVSFStringConstuctor()
@@ -162,13 +162,13 @@ class BatchProcessingVerbTypeTaggedVSFConstructor(BatchVSFConstructor):
         target_verb_list: Optional[Collection[str]] = None,
         punct_dep_list: Collection[str] = ["punct", "discourse"],
     ) -> None:
-        self._parser = BatchProcessingEnUdL1CombinedTrfParser(batch_size)
+        self._parser = BatchProcessingEnUdTrfL1Parser(batch_size)
         self._verb_detector = TargetVerbDetector(verb_xpos_list, ineligible_dependency_list, target_verb_list)
         self._verb_dependent_token_identifier = RightwardVerbDependentTokenIdentifier(punct_dep_list)
         self._vsf_string_constructor = VerbTypeTaggedVSFStringConstuctor()
 
     @property
-    def parser(self) -> BatchProcessingEnUdL1CombinedTrfParser:
+    def parser(self) -> BatchProcessingEnUdTrfL1Parser:
         return self._parser
 
     @property

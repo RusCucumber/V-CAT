@@ -10,7 +10,7 @@ from v_cat.pipeline.vsf_constructor_modules.vsf_string_constructor import VerbTy
 
 @pytest.fixture(scope="module")
 def nlp():
-    nlp = spacy.load("en_ud_L1_combined_trf")
+    nlp = spacy.load("en_ud_trf_l1")
     return nlp
 
 
@@ -1282,6 +1282,8 @@ def test_integration_comp_subtag_aux_verb_fixes(
             "v-obj-comp[bare-inf]",
             id="ect-perception-saw",
         ),
+        # TODO(#242): en_ud_trf_l1 では "beat" が VB と解析され v-obj-comp[bare-inf] となり失敗する。
+        #       期待値 v-comp[that] が理想の挙動のため，モデル再学習または規則側で対応する。
         pytest.param(
             "I felt my heart beat fast.",
             1,

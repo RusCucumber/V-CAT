@@ -1,4 +1,4 @@
-from v_cat.pipeline.vsf_constructor_modules.parser import EnUdL1CombinedTrfParser, Parser
+from v_cat.pipeline.vsf_constructor_modules.parser import EnUdTrfL1Parser, Parser
 from v_cat.pipeline.vsf_constructor_modules.verb_dependent_token_identifier import (
     RightwardVerbDependentTokenIdentifier,
     TAASSCLikeVerbDependentTokenIdentifier,
@@ -13,7 +13,7 @@ from v_cat.pipeline.vsf_constructor_modules.vsf_string_constructor import (
 
 __all__ = [
     "Parser",
-    "EnUdL1CombinedTrfParser",
+    "EnUdTrfL1Parser",
     "VerbDetector",
     "TargetVerbDetector",
     "VerbDependentTokenIdentifier",

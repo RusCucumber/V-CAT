@@ -19,7 +19,7 @@ def vsf_frequency_table_maker(request):
 
 @pytest.fixture(scope="module")
 def nlp():
-    nlp = spacy.load("en_ud_L1_combined_trf")
+    nlp = spacy.load("en_ud_trf_l1")
 
     return nlp
 

@@ -294,21 +294,21 @@ requires-dist = [
 ]
 
 [[package]]
-name = "en-ud-l1-combined-trf"
-version = "1.0.2"
-source = { url = "https://huggingface.co/RusCucumber/en_ud_L1_combined_trf/resolve/main/en_ud_L1_combined_trf-1.0.2-py3-none-any.whl" }
+name = "en-ud-trf-l1"
+version = "1.0.0"
+source = { url = "https://huggingface.co/RusCucumber/en_ud_trf_l1/resolve/main/en_ud_trf_l1-1.0.0-py3-none-any.whl" }
 dependencies = [
     { name = "spacy" },
     { name = "spacy-transformers" },
 ]
 wheels = [
-    { url = "https://huggingface.co/RusCucumber/en_ud_L1_combined_trf/resolve/main/en_ud_L1_combined_trf-1.0.2-py3-none-any.whl", hash = "sha256:78c8165b14af7c81517ea374fb23782a605b11eb46af5ced332c30c8ebcde4b4" },
+    { url = "https://huggingface.co/RusCucumber/en_ud_trf_l1/resolve/main/en_ud_trf_l1-1.0.0-py3-none-any.whl", hash = "sha256:9d132f0b8860a1af4b7554a8e2485b269cbc6e532849cac34a13de4bc81f5e03" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "spacy", specifier = ">=3.5.3,<3.6.0" },
-    { name = "spacy-transformers", specifier = ">=1.2.3,<1.3.0" },
+    { name = "spacy", specifier = ">=3.5.4,<3.6.0" },
+    { name = "spacy-transformers", specifier = ">=1.2.5,<1.3.0" },
 ]
 
 [[package]]
@@ -1816,7 +1816,7 @@ dependencies = [
     { name = "anthropic" },
     { name = "en-core-web-sm" },
     { name = "en-core-web-trf" },
-    { name = "en-ud-l1-combined-trf" },
+    { name = "en-ud-trf-l1" },
     { name = "httpx" },
     { name = "marimo" },
     { name = "nltk" },
@@ -1847,7 +1847,7 @@ requires-dist = [
     { name = "anthropic", specifier = ">=0.52.0" },
     { name = "en-core-web-sm", url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.5.0/en_core_web_sm-3.5.0-py3-none-any.whl" },
     { name = "en-core-web-trf", url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_trf-3.5.0/en_core_web_trf-3.5.0-py3-none-any.whl" },
-    { name = "en-ud-l1-combined-trf", url = "https://huggingface.co/RusCucumber/en_ud_L1_combined_trf/resolve/main/en_ud_L1_combined_trf-1.0.2-py3-none-any.whl" },
+    { name = "en-ud-trf-l1", url = "https://huggingface.co/RusCucumber/en_ud_trf_l1/resolve/main/en_ud_trf_l1-1.0.0-py3-none-any.whl" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "marimo", specifier = ">=0.22.4" },
     { name = "nltk", specifier = ">=3.9.4" },

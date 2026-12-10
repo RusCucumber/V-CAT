@@ -1,0 +1,55 @@
+cff-version: 1.2.0
+message: "If you use V-CAT in your research, please cite the article below and the software."
+title: "V-CAT: Verb–Construction Analysis Tool"
+type: software
+version: 0.2.0
+repository-code: "https://github.com/RusCucumber/V-CAT"
+license: CC-BY-NC-SA-4.0
+authors:
+  - family-names: Matsuura
+    given-names: Ryuki
+    affiliation: Carnegie Mellon University
+    orcid: "https://orcid.org/0000-0002-9429-6257"
+  - family-names: Murao
+    given-names: Remi
+    affiliation: Graduate School of Humanities, Nagoya University
+    orcid: "https://orcid.org/0000-0002-0858-8385"
+abstract: >-
+  V-CAT extracts verb–argument constructions from English texts with a
+  transformer-based spaCy dependency parser, corrects over-tagged oblique arguments with
+  rule-based detection and a BERT semantic role labeling model, and builds
+  verb–construction frequency tables with the Delta P association measure.
+keywords:
+  - verb-argument constructions
+  - corpus linguistics
+  - second language acquisition
+  - frequency list
+  - dependency parsing
+preferred-citation:
+  type: article
+  title: "Beyond Single Words and Fixed Phrases: Developing a Verb–Construction Analysis Tool and Frequency List"
+  journal: Research Methods in Applied Linguistics
+  status: in-press
+  authors:
+    - family-names: Matsuura
+      given-names: Ryuki
+      affiliation: Carnegie Mellon University
+      orcid: "https://orcid.org/0000-0002-9429-6257"
+    - family-names: Murao
+      given-names: Remi
+      affiliation: Graduate School of Humanities, Nagoya University
+      orcid: "https://orcid.org/0000-0002-0858-8385"
+references:
+  - type: article
+    title: "Evaluating NLP models with written and spoken L2 samples"
+    authors:
+      - family-names: Kyle
+        given-names: Kristopher
+      - family-names: Eguchi
+        given-names: Masaki
+    journal: Research Methods in Applied Linguistics
+    year: 2024
+    volume: 3
+    issue: 2
+    start: 100120
+    doi: 10.1016/j.rmal.2024.100120

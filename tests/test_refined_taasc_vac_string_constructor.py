@@ -7,7 +7,7 @@ from v_cat.pipeline.vsf_constructor_modules.vsf_string_constructor import Refine
 
 @pytest.fixture(scope="module")
 def nlp():
-    nlp = spacy.load("en_ud_L1_combined_trf")
+    nlp = spacy.load("en_ud_trf_l1")
     return nlp
 
 
